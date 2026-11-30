@@ -71,6 +71,10 @@ Files and parts marked "From agentic-defaults" are replaced when the kit updates
 
 - Before changing code in any of the seven repositories, search `docs/_backlog/debt-overview.md` for the paths, symbols and codes the change touches. On a hit, read the issue and say in the PR whether the change fixes it, makes it worse or leaves it.
 
+### GitHub queries
+
+- Prefer the authenticated `gh` CLI for GitHub issues, pull requests, workflow runs, job logs and check-run annotations. Use web/API fallbacks only when the CLI is unavailable or cannot access the data; state the limitation if it blocks diagnosis. Never print authentication tokens.
+
 ### Planning
 
 Plan work that reaches several repositories with the `roadmap` skill. It runs [CONTRIBUTING.md § Planning ecosystem work](CONTRIBUTING.md#planning-ecosystem-work):
