@@ -36,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       docs_changed: ${{ steps.changes.outputs.docs_changed }}
+      markdown_files: ${{ steps.changes.outputs.markdown_files }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -54,13 +55,23 @@ jobs:
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
             changed_files=$(gh api \
               "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" \
-              --paginate --jq '.[].filename')
+              --paginate --jq '.[] | select(.status != "removed") | .filename')
           else
-            changed_files=$(git diff --name-only "${{ github.sha }}~1" "${{ github.sha }}")
+            changed_files=$(git diff --name-only --diff-filter=ACMRT "${{ github.sha }}~1" "${{ github.sha }}")
           fi
 
-          if echo "$changed_files" | grep -E '\.md$' > /dev/null; then
+          markdown_files=$(printf '%s\n' "$changed_files" | grep -E '\.md$' || true)
+          if [[ -n "$markdown_files" ]]; then
             echo "docs_changed=true" >> "$GITHUB_OUTPUT"
+            if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+              markdown_files=$(git ls-files '*.md')
+            fi
+            delimiter="EOF_${RANDOM}_${RANDOM}"
+            {
+              echo "markdown_files<<$delimiter"
+              printf '%s\n' "$markdown_files"
+              echo "$delimiter"
+            } >> "$GITHUB_OUTPUT"
           else
             echo "docs_changed=false" >> "$GITHUB_OUTPUT"
           fi
@@ -75,6 +86,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+
+      - name: Write changed Markdown file list
+        env:
+          MARKDOWN_FILES: ${{ needs.detect.outputs.markdown_files }}
+        run: printf '%s\n' "$MARKDOWN_FILES" > changed-markdown-files.txt
 
       # This repository's own blob/master links are checked against this checkout: the generated
       # agentic copies and the skills link the canon absolutely, and a change that adds or moves a
@@ -93,7 +109,8 @@ jobs:
             --host-concurrency 1
             --host-request-interval 1s
             --remap 'https://github\.com/AbsaOSS/living-doc/blob/master/(.*) file://${{ github.workspace }}/$1'
-            './**/*.md'
+            --remap 'https://github\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.*\.md)(#.*)? https://raw.githubusercontent.com/$1/$2/$3/$4$5'
+            --files-from changed-markdown-files.txt
           fail: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
