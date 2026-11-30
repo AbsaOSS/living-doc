@@ -90,6 +90,8 @@ jobs:
             --include-fragments
             --max-retries 3
             --retry-wait-time 5
+            --host-concurrency 1
+            --host-request-interval 1s
             --remap 'https://github\.com/AbsaOSS/living-doc/blob/master/(.*) file://${{ github.workspace }}/$1'
             './**/*.md'
           fail: true
