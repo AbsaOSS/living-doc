@@ -32,7 +32,8 @@ try:
 except ImportError:
     print(
         f"Error: shared library not found at {_lib_path} — this skill depends on skills/living-doc-shared/.\n"
-        "If you installed this skill standalone, also install the shared library skill:\n"
+        "Installed with agd: every skill pack brings the shared pack, and `agd status` lists missing files.\n"
+        "Installed with the skills CLI: also install the shared library skill:\n"
         "  npx skills add https://github.com/AbsaOSS/living-doc/tree/master/agentic -g --skill living-doc-shared\n"
         "(or use a full repo clone instead of a single-skill install).",
         file=sys.stderr,

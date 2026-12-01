@@ -1,0 +1,56 @@
+# The agentic layer as an agd kit: agentic/ mirrors a project's root. Each pack lists the files its
+# skills need at run time. Evals and test_*.py stay out, except the gap finder's worked example,
+# which its SKILL.md names. The kit-packs-check job in agentic-tests.yml fails on any other file
+# under agentic/.claude/ or agentic/.github/ that no pack lists.
+
+min-agd 0.5.1
+root agentic/
+
+pack shared
+  .claude/skills/living-doc-shared/SKILL.md
+  .claude/skills/living-doc-shared/lib/README.md
+  .claude/skills/living-doc-shared/lib/__init__.py
+  .claude/skills/living-doc-shared/lib/ac_tag.py
+  .claude/skills/living-doc-shared/lib/living_doc_id.py
+  .claude/skills/living-doc-shared/references/agentic-formats.md
+  .claude/skills/living-doc-shared/references/living-doc-bdd-schemas.md
+  .claude/skills/living-doc-shared/references/living-doc-glossary.md
+  .claude/skills/living-doc-shared/references/schemas/manifest.schema.json
+  .claude/skills/living-doc-shared/references/schemas/project-profile.schema.json
+  .claude/skills/living-doc-shared/references/schemas/seed.schema.json
+
+pack entities requires shared
+  .claude/skills/living-doc-create-user-story/SKILL.md
+  .claude/skills/living-doc-create-user-story/scripts/next_id.py
+  .claude/skills/living-doc-create-feature/SKILL.md
+  .claude/skills/living-doc-create-feature/scripts/next_id.py
+  .claude/skills/living-doc-create-functionality/SKILL.md
+  .claude/skills/living-doc-create-functionality/scripts/next_id.py
+  .claude/skills/living-doc-update/SKILL.md
+  .claude/skills/living-doc-update/scripts/validate_entity.py
+  .claude/skills/living-doc-gap-finder/SKILL.md
+  .claude/skills/living-doc-gap-finder/scripts/compute_gaps.py
+  .claude/skills/living-doc-gap-finder/evals/files/catalog-snapshot.json
+  .claude/skills/living-doc-impact-analysis/SKILL.md
+  .claude/skills/living-doc-impact-analysis/scripts/trace_impact.py
+
+pack bdd requires shared
+  .claude/skills/gherkin-step/SKILL.md
+  .claude/skills/gherkin-living-doc-sync/SKILL.md
+  .claude/skills/gherkin-living-doc-sync/scripts/scan_ac_links.py
+  .claude/skills/bdd-maintain/SKILL.md
+  .claude/skills/bdd-maintain/scripts/find_unused_po_components.py
+  .claude/skills/bdd-maintain/scripts/find_unused_po_methods.py
+  .claude/skills/bdd-maintain/scripts/find_unused_steps.py
+  .claude/skills/living-doc-scenario-creator/SKILL.md
+  .claude/skills/living-doc-scenario-creator/scripts/coverage_report.py
+
+pack pageobject requires shared
+  .claude/skills/living-doc-pageobject-scan/SKILL.md
+  .claude/skills/living-doc-pageobject-scan/scripts/manifest_diff.py
+  .claude/skills/living-doc-pageobject-scan/scripts/migrate_pageobject_headers.py
+  .claude/skills/living-doc-pageobject-scan/scripts/validate_artifacts.py
+  .claude/skills/data-cy-instrument/SKILL.md
+
+pack copilot-agent requires entities bdd pageobject
+  .github/agents/living-doc-bdd-copilot.agent.md

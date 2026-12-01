@@ -42,7 +42,8 @@ try:
 except ImportError:
     print(
         f"Error: shared library not found at {lib_path} — this skill depends on skills/living-doc-shared/.\n"
-        "If you installed this skill standalone, also install the shared library skill:\n"
+        "Installed with agd: every skill pack brings the shared pack, and `agd status` lists missing files.\n"
+        "Installed with the skills CLI: also install the shared library skill:\n"
         "  npx skills add https://github.com/AbsaOSS/living-doc/tree/master/agentic -g --skill living-doc-shared\n"
         "(or use a full repo clone instead of a single-skill install).",
         file=sys.stderr,
@@ -70,7 +71,8 @@ try:
 except ImportError:
     print(
         f"Error: shared library not found at {lib_path} — this skill depends on skills/living-doc-shared/.\n"
-        "If you installed this skill standalone, also install the shared library skill:\n"
+        "Installed with agd: every skill pack brings the shared pack, and `agd status` lists missing files.\n"
+        "Installed with the skills CLI: also install the shared library skill:\n"
         "  npx skills add https://github.com/AbsaOSS/living-doc/tree/master/agentic -g --skill living-doc-shared\n"
         "(or use a full repo clone instead of a single-skill install).",
         file=sys.stderr,
@@ -93,7 +95,8 @@ instead of a message that tells the user what to do about it.
 
 **Standalone installs:** `skills/living-doc-shared/` has its own `SKILL.md` ([living-doc-shared/SKILL.md](../SKILL.md))
 specifically so it can be installed as a normal, name-matching skill unit — a sibling
-directory alongside any dependent skill. A single-skill install of, say,
+directory alongside any dependent skill. agd installs it with every skill pack, because each
+pack in the repository's `packs.txt` requires `shared`. With the skills CLI, a single-skill install of, say,
 `living-doc-create-feature` still needs a second, explicit install of `living-doc-shared`:
 
 ```bash
@@ -101,7 +104,7 @@ npx skills add https://github.com/AbsaOSS/living-doc/tree/master/agentic -g --sk
 npx skills add https://github.com/AbsaOSS/living-doc/tree/master/agentic -g --skill living-doc-shared
 ```
 
-There's no dependency graph in the install tooling, so this has to be a documented
+The skills CLI has no dependency graph, so this has to be a documented
 manual step, not something the CLI resolves automatically. The full install-command
 list for every skill that needs `living-doc-shared` is kept centrally in
 [agentic/.github/agents/living-doc-bdd-copilot.agent.md](../../../../.github/agents/living-doc-bdd-copilot.agent.md)

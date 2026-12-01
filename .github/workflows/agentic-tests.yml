@@ -27,6 +27,7 @@ on:
       - "agentic/.github/**"
       - "docs/reference/glossary.md"
       - "docs/reference/authoring-formats.md"
+      - "packs.txt"
       - ".github/workflows/agentic-tests.yml"
   pull_request:
     types: [ opened, synchronize, reopened ]
@@ -36,6 +37,7 @@ on:
       - "agentic/.github/**"
       - "docs/reference/glossary.md"
       - "docs/reference/authoring-formats.md"
+      - "packs.txt"
       - ".github/workflows/agentic-tests.yml"
   workflow_dispatch:
 
@@ -77,6 +79,57 @@ jobs:
           fi
 
           echo "All canon copies match this commit's docs/."
+
+  # packs.txt at the repository root makes the layer an agd kit: agd installs only the files a pack
+  # lists. agd check fails on an error in packs.txt but only warns about a file in no pack, and such a
+  # file under agentic/.claude/ or agentic/.github/ is missing from every agd install. This job fails
+  # on it, except for evals/ and test_*.py, which stay out of the packs on purpose.
+  kit-packs-check:
+    name: Every shipped file is in an agd pack
+    runs-on: ubuntu-latest
+    env:
+      AGD_VERSION: 0.5.1
+      AGD_SHA256: 6c361845bb96b89af8193c57c0742cfabd96c773ae8b950ca3ea3128b5771457
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-tags: true # agd check fails without a v<major.minor.patch> release tag
+
+      - name: Install agd
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSLo "$HOME/.local/bin/agd" "https://github.com/Zejnilovic/agd/releases/download/v$AGD_VERSION/agd"
+          echo "$AGD_SHA256  $HOME/.local/bin/agd" | sha256sum -c -
+          chmod +x "$HOME/.local/bin/agd"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Check packs.txt, and that every file a skill or the agent needs is in a pack
+        run: |
+          set -euo pipefail
+
+          status=0
+          agd check >"$RUNNER_TEMP/agd-check.txt" || status=$?
+          cat "$RUNNER_TEMP/agd-check.txt"
+          if [ "$status" -ne 0 ]; then
+            echo "agd check found an error: fix packs.txt." >&2
+            exit "$status"
+          fi
+
+          # Warning paths are relative to the kit root, agentic/.
+          unpacked=$(sed -n "s/^warning  \(.*\) is in no pack, so it isn't installed$/\1/p" "$RUNNER_TEMP/agd-check.txt" \
+            | grep -E '^\.(claude|github)/' | grep -Ev '/evals/|/test_[^/]*\.py$' || true)
+          if [ -n "$unpacked" ]; then
+            echo >&2
+            echo "These files ship with the layer, but no pack in packs.txt lists them, so agd never installs them:" >&2
+            echo "$unpacked" | sed 's|^|  agentic/|' >&2
+            echo "List each in its skill's pack in packs.txt. Only evals/ and test_*.py stay out." >&2
+            exit 1
+          fi
+
+          echo "Every file a skill or the agent needs is in a pack."
 
   script-tests:
     name: Script tests (Python ${{ matrix.python-version }})

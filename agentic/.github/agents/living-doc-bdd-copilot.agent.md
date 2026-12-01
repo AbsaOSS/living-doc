@@ -23,9 +23,18 @@ Full living documentation agent. Owns both the catalog layer (requirements, enti
 This agent dispatches to all 12 skills listed under [Skills](#skills) below, several of
 which import from `living-doc-shared/lib/` (the canonical AC-ID grammar and entity-ID
 assignment logic — see [living-doc-shared/lib/README.md](../../.claude/skills/living-doc-shared/lib/README.md)).
-The install tooling has no dependency resolution — a single-skill install
-(`--skill <name>`) copies only that one folder — so a full install for this agent means
-running every command below, `living-doc-shared` included:
+
+With agd, one command in the project installs this agent with every skill it needs,
+`living-doc-shared` included:
+
+```bash
+agd init AbsaOSS/living-doc --with copilot-agent
+```
+
+The skills CLI has no dependency resolution — a single-skill install
+(`--skill <name>`) copies only that one folder — so a full install with it means
+running every command below, `living-doc-shared` included, and copying this file into
+`.github/agents/`:
 
 ```bash
 npx skills add https://github.com/AbsaOSS/living-doc/tree/master/agentic -g --skill living-doc-shared
@@ -301,7 +310,7 @@ Variant tag: `@AC:US-1-01/aspect:username-input`, or with the AC's named keyword
 
 ## Skills
 
-Each path is relative to the folder the skills are installed in: `.claude/skills/` in the project, or your user's skills folder after `npx skills add … -g`.
+Each path is relative to the folder the skills are installed in: `.claude/skills/` in the project, or your user's skills folder after `agd --home init` or `npx skills add … -g`.
 
 ### Catalog skills
 

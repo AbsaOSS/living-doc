@@ -336,9 +336,13 @@ Each component releases by its own `DEVELOPER.md` § Release. A release of the e
    - it moves `tests/collector/collector-pins.env` and the corpus checker's `living-doc-utilities` pin to the tags;
    - it regenerates the snapshots ([Regenerating the collector snapshots](#regenerating-the-collector-snapshots));
    - it files the go/no-go's record, with the tag check's output.
-6. This repository is tagged by its **Draft Release** workflow. Its release notes hold the compatibility table and
-   what is planned next. The table names the `living-doc-utilities` version, each component's tag and commit, and the
-   testbed commit, as in [`v0.1.0`](https://github.com/AbsaOSS/living-doc/releases/tag/v0.1.0).
+6. This repository is tagged by its **Draft Release** workflow, run from `master`. Its release notes hold the
+   compatibility table and what is planned next. The table names the `living-doc-utilities` version, each component's
+   tag and commit, and the testbed commit, as in [`v0.1.0`](https://github.com/AbsaOSS/living-doc/releases/tag/v0.1.0).
+   The tag is also the agentic layer's agd release ([`agentic/README.md` § With agd](agentic/README.md#with-agd)),
+   so the notes list the layer's changes too, with each manual step a project that installed it takes: for a removed
+   or renamed pack or file, and for a change to the agent's `tools:` line, which agd leaves to the project. A `v*` tag
+   is never moved or deleted: the repository's `Release tags` ruleset blocks it.
 
 These version rules hold for every package. How to pin and bump `living-doc-utilities` in detail is in its
 [§ Versioning](https://github.com/AbsaOSS/living-doc-utilities/blob/master/docs/api.md#versioning).

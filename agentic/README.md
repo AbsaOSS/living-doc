@@ -10,18 +10,91 @@ required.
 
 ## Install
 
-Two separate things, installed two different ways: the **skills** come from the skills CLI, the
-**agent** is a file you copy. The agent is useless without the skills, so do the skills first.
+[agd](https://zejnilovic.github.io/agd/) installs the layer from a living-doc release, `v0.2.1` or
+later, records the version in `.agd.lock`, and brings `living-doc-shared` along with every skill.
+The [skills CLI](#with-the-skills-cli) still works, one skill at a time.
 
 ### Prerequisites
 
 | To | You need |
 |---|---|
-| install a skill | Node, for `npx` |
+| install with agd | [agd](https://zejnilovic.github.io/agd/) 0.5.1 or newer, and git |
+| install with the skills CLI | Node, for `npx` |
 | run a skill's bundled scripts | Python 3.10+ with `PyYAML` and `jsonschema`, in an **activated virtual environment** — the commands in each skill are written as `python` |
 | use `living-doc-pageobject-scan`, or the agent's crawl, re-scan and healing modes | an MCP Playwright server connected in your editor; those modes stop without it |
 
-### Skills — 13 installs, because `living-doc-shared` counts
+### With agd
+
+The layer comes in packs. A pack brings the packs it requires.
+
+| Pack | Holds | Requires |
+|---|---|---|
+| `shared` | `living-doc-shared`: the library and the reference documents every skill reads | — |
+| `entities` | `living-doc-create-user-story`, `living-doc-create-feature`, `living-doc-create-functionality`, `living-doc-update`, `living-doc-gap-finder`, `living-doc-impact-analysis` | `shared` |
+| `bdd` | `gherkin-step`, `gherkin-living-doc-sync`, `bdd-maintain`, `living-doc-scenario-creator` | `shared` |
+| `pageobject` | `living-doc-pageobject-scan`, `data-cy-instrument` | `shared` |
+| `copilot-agent` | `@living-doc-bdd-copilot`, in `.github/agents/` | `entities`, `bdd`, `pageobject` |
+
+In a project, from its root:
+
+```bash
+agd init AbsaOSS/living-doc --with bdd
+```
+
+Commit `.agd.lock` with the installed files. Without `--with`, agd asks which packs you want;
+`agd add <pack>` adds one later. A skill installs with its `SKILL.md`, its scripts and the
+references it reads, not with its evals or script tests. The one exception is the worked example
+`living-doc-gap-finder` names, `evals/files/catalog-snapshot.json`.
+
+For yourself, in every project on your machine:
+
+```bash
+agd --home init AbsaOSS/living-doc --with entities,bdd,pageobject
+```
+
+agd installs only under `.claude/` in a home folder, so `copilot-agent` goes into each project
+that uses the agent, with `agd init AbsaOSS/living-doc --with copilot-agent`.
+
+`agd status` shows whether a newer release is out, and `agd update` moves to it. An update keeps
+what a project added in a `## This project` section at the end of a skill, and the agent's
+`model:` and `tools:` lines: when a release changes the agent's tools, its release notes say what
+to add.
+
+### Move from the skills CLI
+
+Move one project first ([Move from skills.sh](https://zejnilovic.github.io/agd/guides/from-skills-sh/)):
+
+- **Linked skills**, the skills CLI's default: `find .claude/skills -maxdepth 1 -type l` lists
+  them. agd leaves alone a path that is already taken, so remove them first, then install:
+
+  ```bash
+  npx skills remove living-doc-shared gherkin-step bdd-maintain   # every living-doc skill you installed
+  agd init AbsaOSS/living-doc --with bdd
+  ```
+
+- **Copies**, made with `--copy`: take them over without changing a file, then see what differs.
+  agd adopts each pack a copy belongs to, with the agent file you copied by hand, and the next
+  `agd update` adds the rest of those packs:
+
+  ```bash
+  agd adopt AbsaOSS/living-doc@v0.2.1
+  agd status
+  ```
+
+  agd doesn't manage the copies' `evals/` folders and `test_*.py` files: delete them, but keep
+  `living-doc-gap-finder/evals/files/catalog-snapshot.json`, which is part of the kit.
+- **Installed with `-g`**: agd doesn't adopt in a home folder. Remove the skills with
+  `npx skills remove -g <skill>...`, then run `agd --home init` as above.
+
+Then delete the project's `skills-lock.json` if no other skill still comes from the skills CLI.
+Don't run `npx skills update` on a skill agd manages: agd would report its changes as edits.
+
+### With the skills CLI
+
+Two separate things, installed two different ways: the **skills** come from the skills CLI, the
+**agent** is a file you copy. The agent is useless without the skills, so do the skills first.
+
+#### Skills — 13 installs, because `living-doc-shared` counts
 
 Skills install one at a time. See what the CLI finds here before you start:
 
@@ -58,7 +131,7 @@ Install only the ones you need — they work individually, as long as `living-do
 installs for your user, so every project sees them; drop it to install into the current project
 only.
 
-### Agent — copy the file
+#### Agent — copy the file
 
 The skills CLI installs skills, and `@living-doc-bdd-copilot` is not one: no `--skill` selector
 reaches it. Copy it into the `.github/agents/` directory of the repository you want to use it in:
@@ -77,10 +150,17 @@ curl -o .github/agents/living-doc-bdd-copilot.agent.md \
 of the twelve. Installed alone it will answer, route to a skill that is not there, and fail at the
 first real task.
 
+> **Why the URL ends in `agentic`.** The CLI looks for skills in a few standard folders at the
+> source's root, `skills/` and `.claude/skills/` among them, and searches deeper only when those
+> hold none. This repository's root `.claude/skills/` holds its own development skills, so the URL
+> names the `agentic` folder, whose `.claude/skills/` holds this layer's, and `--skill <name>`
+> selects by name.
+
 ### If something is missing
 
 - A script printing `shared library not found` means the `living-doc-shared` skill was not
-  installed, or not installed beside the skill that is calling it.
+  installed, or not installed beside the skill that is calling it: install the `shared` pack, or
+  the `living-doc-shared` skill.
 - An install made before the companion skill was renamed has a `shared` skill folder, which no
   script reads any more. Install `living-doc-shared` as above, then delete the `shared` folder
   from your skills folder. The old install URL, the repository root, lists this repository's own
@@ -89,12 +169,6 @@ first real task.
   not the virtual environment from the prerequisites.
 - `@living-doc-bdd-copilot` not responding to an `@`-mention means the agent file is not in
   `.github/agents/` of the repository you have open. It is never auto-triggered; only skills are.
-
-> **Why the URL ends in `agentic`.** The CLI looks for skills in a few standard folders at the
-> source's root, `skills/` and `.claude/skills/` among them, and searches deeper only when those
-> hold none. This repository's root `.claude/skills/` holds its own development skills, so the URL
-> names the `agentic` folder, whose `.claude/skills/` holds this layer's, and `--skill <name>`
-> selects by name.
 
 ## Skills
 
