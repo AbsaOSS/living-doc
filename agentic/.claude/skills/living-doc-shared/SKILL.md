@@ -15,7 +15,9 @@ license: Apache-2.0
 This is not a task skill — it has no workflow of its own and should never be selected to
 handle a user request. It exists so this folder is a normal, installable, name-matching
 skill unit (per `CONTRIBUTING.md`'s one-dir-one-skill convention), which lets it be
-installed as a **sibling** directory alongside any skill that depends on it:
+installed as a **sibling** directory alongside any skill that depends on it. agd installs it
+with every skill pack (`agd init AbsaOSS/living-doc --with <pack>`); the skills CLI needs it
+named:
 
 ```bash
 npx skills add https://github.com/AbsaOSS/living-doc/tree/master/agentic -g --skill <dependent-skill>

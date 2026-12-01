@@ -170,8 +170,11 @@ For concerns outside this agent's scope:
 
 ## Installation
 
+In the project you use the agent in, from its root:
+
 ```bash
-npx skills add https://github.com/AbsaOSS/living-doc/tree/master/agentic -g
+agd init AbsaOSS/living-doc --with copilot-agent
 ```
 
-See [the layer README](../../README.md) for the full install guide.
+It installs the agent with the skills it dispatches to. See [the layer README](../../README.md#install) for the
+full install guide, the skills CLI alternative included.

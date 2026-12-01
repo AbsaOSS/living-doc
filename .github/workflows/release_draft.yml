@@ -20,6 +20,14 @@ jobs:
   release-draft:
     runs-on: ubuntu-latest
     steps:
+      # The tag this run creates is also the agentic layer's agd release, which agd installs into
+      # projects, so it must name a reviewed commit: master's, which its ruleset protects.
+      - name: Run only from master
+        if: github.ref != 'refs/heads/master'
+        run: |
+          echo "Draft Release tags the commit it runs on. Run it from master, not $GITHUB_REF." >&2
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v7
         with:

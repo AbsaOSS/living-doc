@@ -40,9 +40,21 @@ After changing a canon page under `docs/`, regenerate the copies the skills read
 bash agentic/scripts/sync-canon-copies.sh all
 ```
 
-CI (`.github/workflows/agentic-tests.yml`) runs all three: the script tests on 3.10 and 3.14, the
-skill-format validation, and a canon-copy check that fails when a committed copy differs from what
-the script generates for that commit.
+After adding, renaming or removing a file a skill or the agent needs at run time, update its pack in
+the root [`packs.txt`](../packs.txt), which is what agd installs, and check it with
+[agd](https://zejnilovic.github.io/agd/) 0.5.1 or newer:
+
+```bash
+agd check
+```
+
+It fails on an error in `packs.txt` and warns about every file in no pack. Under `.claude/` and
+`.github/` only `evals/` and `test_*.py` stay out, and the gap finder's worked example
+`evals/files/catalog-snapshot.json` is in its pack because its `SKILL.md` names it.
+
+CI (`.github/workflows/agentic-tests.yml`) runs all four: the script tests on 3.10 and 3.14, the
+skill-format validation, a canon-copy check that fails when a committed copy differs from what
+the script generates for that commit, and the pack check, which fails on any other file in no pack.
 
 ## Testing a skill or the agent
 
@@ -123,7 +135,8 @@ For a change to a skill:
 - [ ] The eval run scoped to this change was done, and the PR states the result against
       the baseline — or says why this change needs none
 - [ ] `agentskills validate agentic/.claude/skills/<name>` passes
-- [ ] The skill is listed in the catalog table in [README.md](README.md)
+- [ ] The skill is listed in the catalog table in [README.md](README.md), and in a pack in
+      [`packs.txt`](../packs.txt) and the README's pack table
 
 For a change to the agent:
 
@@ -134,6 +147,9 @@ For a change to the agent:
 For any change here:
 
 - [ ] The script tests pass on 3.10 and 3.14
+- [ ] `agd check` shows no file in no pack under `.claude/` or `.github/` except `evals/` and `test_*.py`
+- [ ] The PR's release notes name each manual step for a project that installed the layer with agd:
+      a removed or renamed pack or file, or a change to the agent's `tools:` line
 - [ ] If a canon page changed, the copies are regenerated in the same commit
 - [ ] No hand edit to a generated copy under `.claude/skills/living-doc-shared/references/`
 - [ ] The layer writes the release canon: one dash in a structural position, the four AC states
