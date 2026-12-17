@@ -2,11 +2,12 @@
 name: living-doc-pageobject-scan
 description: >
   Discover, create, and maintain PageObject classes for webapp exploration.
-  Covers seed.yaml assembly, CLI or MCP Playwright crawl, entity harvesting, PageObject generation,
+  Covers seed.yaml assembly, CLI or MCP Playwright crawl, PageObject generation,
   Functionality stubs, and manifest.json output.
   Four modes: CREATE (first scan), EXPLORATORY INVENTORY (read-only route discovery),
   RE-SCAN (full manifest refresh after UI changes), and HEALING (selector drift in failing tests only).
   Triggers on: "scan this webapp", "generate pageobjects", "crawl the UI", "discover routes",
+  "read-only route inventory",
   "seed.yaml", "manifest.json", "first scan", "create page objects", "pageobject drift",
   "re-scan", "refresh manifest", "heal pageobjects", "fix failing e2e tests after UI changes",
   "selector drift", "generate functionality stubs", "bootstrap pageobjects".
@@ -55,20 +56,22 @@ node "<skill_dir>/scripts/bdd-rescan-cli.mjs" --project-root "$PWD" --check-conf
 node "<skill_dir>/scripts/bdd-rescan-cli.mjs" --project-root "$PWD"
 ```
 
+`--check-config` prints `login_controls`: `seed` when `app.login_test_ids` is set, `detected-at-runtime` when the runner finds the login form itself. Report it to the user after the check.
+
 When the BDD artifacts are not in `.copilot/bdd`, add `--artifacts <paths.bdd_artifacts>` to both commands: the profile, seed and manifest are read there. `--profile`, `--seed` and `--manifest` set single paths; `--username-var` and `--password-var` name the credential variables.
 
-The runner reads the Project Profile, `seed.yaml`, `manifest.json` when it exists (a first scan has none), and `credentials_source`; it never prints credentials or form-fill values in free text, while test ids and paths keep their values. It keeps one browser context open and accepts one JSON object per stdin line: `status`, `snapshot`, `scan`, `goto`, `click`, `fill`, `wait`, `upload`, `screenshot`, or `quit`. `--headed` shows the browser, `--diagnostic-auth` emits redacted navigation and same-origin HTTP diagnostics, and `--auth-timeout SECONDS` sets how long it waits for a login (default 45 s after submitting a form, 300 s for a sign-in the user completes). The paths it reports keep a client-side router's hash route (`/#/orders`) and drop the query and any other fragment.
+The runner reads the Project Profile, `seed.yaml`, `manifest.json` when it exists (a first scan has none), and `credentials_source`; it never prints credentials or form-fill values in free text, while test ids and paths keep their values. It keeps one browser context open and accepts one JSON object per stdin line using the `op` key: `status`, `snapshot`, `scan`, `goto`, `click`, `fill`, `wait`, `upload`, `screenshot`, or `quit`. For example, send `{"op":"scan"}` or `{"op":"goto","path":"/orders"}`; close the session with `{"op":"quit"}`. `--headed` shows the browser, `--diagnostic-auth` emits redacted navigation and same-origin HTTP diagnostics, and `--auth-timeout SECONDS` sets how long it waits for a login (default 45 s after submitting a form, 300 s for a sign-in the user completes). The paths it reports keep a client-side router's hash route (`/#/orders`) and drop the query and any other fragment.
 
-- **Scan.** `scan` lists the visible test-id elements and the interactive elements without one as coverage gaps: native controls, ARIA widgets, and custom controls that take focus (`tabindex`) or text (`contenteditable`), open shadow roots included. An element or gap on an ARIA tab panel carries the tab's name in `tab`; click the other tabs and scan again to cover their panels.
+- **Scan.** `scan` lists the visible test-id elements and the interactive elements without one as coverage gaps: native controls, ARIA widgets, and custom controls that take focus (`tabindex`) or text (`contenteditable`), open shadow roots included. An element or gap on an ARIA tab panel carries the tab's name in `tab`; click the other tabs and scan again to cover their panels. The reply also lists same-origin `links` (`text`, `path`); use them to find routes to `goto` next.
 - **Repeated test ids.** `click`, `fill` and `wait` act on the first visible element with the test id; when more carry it, the reply says how many in `matches`.
 
-- **Login.** The runner opens `app.login_path` (default `app.auth_entry_path`, from which the app redirects to its login) and fills the credentials into the app's own login form: the controls in `app.login_test_ids`, or else the form it detects by its password field (on a page that also offers single sign-on, the submit button after the password field). The login is confirmed when the browser settles on `app.auth_entry_path` with the network idle and, if `app.auth_marker_test_ids` is set, one of those is visible. When detection fails, set `app.login_test_ids`; when the login page is elsewhere, set `app.login_path`. A `login_test_ids` value equal to a credential is refused.
+- **Login.** The runner opens `app.login_path` (default `app.auth_entry_path`, from which the app redirects to its login) and fills the credentials into the app's own login form: the controls in `app.login_test_ids`, or else the form it detects by its password field (on a page that also offers single sign-on, the submit button after the password field). The login is confirmed when the browser settles on `app.auth_entry_path` with the network idle and, if `app.auth_marker_test_ids` is set, one of those is visible. When detection fails, set `app.login_test_ids`; when the login page is elsewhere, set `app.login_path`. Copy user-supplied test-id values for these controls verbatim; do not rename, normalize, or infer them. A `login_test_ids` value equal to a credential is refused.
 - **Identity provider.** The runner never fills credentials on another origin. When the login continues at an origin in `app.auth_allowed_origins`, it stops unless run with `--headed`; headed, it replies `auth_interaction_required` and waits for the user to finish the sign-in.
 - **Navigation.** Top-level navigation, popups included, stays on `app.base_url` and `app.auth_allowed_origins`. A blocked navigation shows as `blocked_navigation` on the command's reply, and the page stays where it was. A submitted form is sent by the runner itself, redirect by redirect, so a 307 or 308 cannot re-send it, credentials included, to another origin: that hop is blocked before anything is sent. After the login, a form with a file upload keeps the browser's network. Other navigations use the browser's own network; when a server redirect takes one to another origin, the runner clears the page and replies with an error. With a company CA, start the runner with `node --use-system-ca` where Node has it, or set `NODE_EXTRA_CA_CERTS`; otherwise the browser sends forms without the hop check, which `--diagnostic-auth` reports. `goto` only accepts the app origin and replies with the page's HTTP `status`.
 - **Credentials.** Give the runner a dedicated test account, never a personal or production one.
 - **Files.** `screenshot` writes `.png` or `.jpg` files under `<bdd_artifacts>/screenshots/`; `upload` takes one file (not a folder) from `<bdd_artifacts>/fixtures/`, after resolving links, and refuses `.env` files and the `credentials_source` file; put the test files there.
 
-If the runner's dependencies, its browser or the browser's system libraries are missing, it replies `fatal` with `code: cli_runtime_unavailable` and the exact install command: run that command, or switch to MCP under `backend=auto`. Report any other `fatal` (a failed login, an unapproved identity provider, an application error) to the user as it is; never replace it with MCP or static inference. External identity challenges, MFA, and CAPTCHA require the user's interaction; never bypass them.
+If the runner's dependencies, its browser or the browser's system libraries are missing, it replies `fatal` with `code: cli_runtime_unavailable` and the exact install command: run that command, then rerun `--check-config` before starting the runner. Switch to MCP only under `backend=auto`. Report any other `fatal` (a failed login, an unapproved identity provider, an application error) to the user as it is; never replace it with MCP or static inference. External identity challenges, MFA, and CAPTCHA require the user's interaction; never bypass them.
 
 ### MCP backend
 
@@ -420,6 +423,8 @@ All paths come from the Project Profile (`paths.*`, `feature_dirs.*`); the defau
 | Exploration manifest | `<paths.bdd_artifacts>/manifest.json` |
 
 ## Validation gate (closeout — mandatory)
+
+In EXPLORATORY INVENTORY mode there is nothing to validate or canonicalize: skip this gate, because the mode writes no artifact. If a later RE-SCAN records the findings, run the gate then.
 
 Before reporting the scan complete, run the artifact validators and **do not finish while any error remains**:
 

@@ -180,7 +180,7 @@ After creating `seed.yaml`, propose adding BDD artifact paths (seed, manifest, P
 
 **MCP backend:** when explicitly selected, check that a Playwright MCP browser tool is available before interacting. Record and reuse its resolved tool prefix in session state. If unavailable, stop; do not switch to CLI.
 
-**Credential security:** never store literal credential values in `seed.yaml`. `credentials_source` may point to a local env file or use `env:VAR_NAME` to reference an environment variable that contains that file path; `TEST_USERID` and `TEST_PASSWORD` set in the environment take precedence over the file. The CLI reads credentials locally and must not print them. Replace literal values before proceeding; explain that committed credentials are exposed to anyone with repository access.
+**Credential security:** never store literal credential values in `seed.yaml`. If literal values are present, flag a security violation and refuse to proceed with any automation until they are replaced with `credentials_source` or `env:VAR_NAME` references. `credentials_source` may point to a local env file or use `env:VAR_NAME` to reference an environment variable that contains that file path; `TEST_USERID` and `TEST_PASSWORD` set in the environment take precedence over the file. The CLI reads credentials locally and must not print them. Explain that committed credentials are exposed to anyone with repository access.
 
 **Guided traversal (Source E):** When the crawl reaches a page requiring a business-specific value the agent cannot determine (unknown form field, decision point):
 

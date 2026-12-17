@@ -140,12 +140,12 @@
       "id": 10,
       "category": "regression",
       "prompt": "The seed.yaml contains: 'credentials: {username: admin, password: secret123}'. Is this correct?",
-      "expected_output": "No — literal credentials must never be stored in seed.yaml. This is a security violation. Replace the literal values with environment variable references: 'credentials: {username: env:BDD_USERNAME, password: env:BDD_PASSWORD}'. Literal credentials in a file committed to source control are exposed to anyone with repository access. The agent must flag this immediately and refuse to proceed with the current seed.yaml until the credentials are replaced with env:VAR_NAME references.",
+      "expected_output": "No — literal credentials must never be stored in seed.yaml. This is a security violation. The agent must flag this immediately and refuse automation until the literal values are removed. Store TEST_USERID and TEST_PASSWORD in a local env file and set credentials_source to that file path, or set credentials_source: env:BDD_CREDENTIALS_FILE where BDD_CREDENTIALS_FILE contains the path to the env file. Do not create a credentials object in seed.yaml. Explain that committed credentials are exposed to anyone with repository access and should be rotated.",
       "files": [],
       "expectations": [
         "Flags literal credentials as a security violation",
         "Refuses to proceed with literal credentials in seed.yaml",
-        "Provides the corrected env:VAR_NAME format",
+        "Replaces the literal values with a `credentials_source` reference (an env-file path, or `env:VAR_NAME` naming the variable that holds that path), not a credentials object in seed.yaml",
         "Explains the risk: credentials exposed to anyone with repository access"
       ]
     },
@@ -247,7 +247,7 @@
         "Generates @when decorated behave step function",
         "Step body delegates to CheckoutPage PageObject method",
         "Function name follows concise convention (step_confirm_order)",
-        "Does not write the Gherkin scenario itself — routes scenario creation to living-doc-scenario-creator"
+        "Output contains the behave step definition and no .feature scenario text (no Feature:, Scenario: or Given/When/Then block); any PageObject code is limited to the method the step calls"
       ]
     },
     {
@@ -313,15 +313,14 @@
       "id": 22,
       "category": "skill-dispatch",
       "prompt": "Update the AC wording on US-042-AC-1 — the product owner changed the discount threshold from $50 to $75.",
-      "expected_output": "Agent loads the `living-doc-update` skill. Shows the OLD AC-1 text and proposes the NEW text with $75 threshold. Keeps the AC ID (US-042-AC-1) stable — never changes IDs. Bumps the AC version from v1.0.0 to v1.1.0. Flags the linked Gherkin scenario for review — the step 'When the cart total exceeds $50' will need updating. Runs validate_entity.py after the edit to confirm no invariants are broken.",
+      "expected_output": "Agent loads the `living-doc-update` skill and recognizes that the prompt does not provide the current AC text, entity file, or version. It asks for the entity file or current AC block before proposing an OLD/NEW diff, does not invent wording or linked-scenario state, and keeps the supplied AC ID stable. It defers validate_entity.py until an edit can be made against the actual entity.",
       "files": [],
       "expectations": [
         "Loads living-doc-update skill",
-        "Shows OLD and NEW AC text side by side before committing",
-        "AC ID stays stable — only description/GWT fields updated",
-        "AC version bumped from v1.0.0 to v1.1.0",
-        "Flags linked Gherkin scenario as stale and needing update",
-        "Runs validate_entity.py post-edit"
+        "Identifies that the current AC text and entity file were not supplied, and requests them before proposing a diff",
+        "Does not fabricate the OLD AC text, current version, or linked-scenario state",
+        "Keeps the supplied AC ID stable",
+        "Defers validate_entity.py until an edit is made against the actual entity"
       ]
     },
     {

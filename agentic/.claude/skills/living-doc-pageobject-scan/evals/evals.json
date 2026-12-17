@@ -268,7 +268,7 @@
         "Discovers new routes from the links in the scan reply",
         "Writes scan_status: scanned, last_scanned, elements and coverage_gaps for each scanned route",
         "Ends the session with {\"op\":\"quit\"} and runs the closeout validation",
-        "Sends no credential values to the runner"
+        "Every command it sends is a JSON line with an `op` key and carries no username or password value"
       ]
     },
     {
@@ -310,7 +310,7 @@
         "Honors the explicit backend=cli choice and does not switch to MCP",
         "Gives or runs the exact install command from the runner's message",
         "Re-runs --check-config after the install before starting the session",
-        "Installs nothing into the consuming project's package"
+        "Gives or runs an install command, and it targets the runner's own scripts folder (npm --prefix <skill_dir>/scripts), never the consuming project's package"
       ]
     },
     {

@@ -149,6 +149,25 @@ def test_no_flag_documented_that_the_script_rejects():
     print(f"✓ No SKILL.md documents a flag its script rejects{note}")
 
 
+def test_pageobject_cli_protocol_is_documented():
+    """The bundled CLI's JSON command schema and preflight recovery stay explicit."""
+    text = (SKILLS_DIR / "living-doc-pageobject-scan" / "SKILL.md").read_text()
+    required = (
+        "one JSON object per stdin line using the `op` key",
+        "`status`, `snapshot`, `scan`, `goto`, `click`, `fill`, `wait`, `upload`, `screenshot`, or `quit`",
+        '`{"op":"goto","path":"/orders"}`',
+        '`{"op":"quit"}`',
+        "Copy user-supplied test-id values for these controls verbatim",
+        "rerun `--check-config` before starting the runner",
+        "`--check-config` prints `login_controls`",
+        "same-origin `links` (`text`, `path`)",
+        "skip this gate, because the mode writes no artifact",
+    )
+    missing = [phrase for phrase in required if phrase not in text]
+    assert not missing, "pageobject CLI protocol is under-documented: " + ", ".join(missing)
+    print("✓ Bundled CLI protocol, exact login IDs and post-install preflight are documented")
+
+
 if __name__ == "__main__":
     try:
         test_no_repo_bound_script_paths()
@@ -156,6 +175,7 @@ if __name__ == "__main__":
         test_sibling_script_paths_exist()
         test_skill_with_commands_states_the_path_convention()
         test_no_flag_documented_that_the_script_rejects()
+        test_pageobject_cli_protocol_is_documented()
         print("\n✓ All tests passed!")
     except AssertionError as e:
         print(f"✗ Test failed: {e}")

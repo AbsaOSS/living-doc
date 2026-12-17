@@ -29,6 +29,10 @@ no backend.
 | 29 | edge-case | `backend=auto` with `cli_runtime_unavailable` → MCP, recorded in session state | — |
 | 30 | regression | HEALING over the bundled CLI: async terminal, JSON lines, `quit` | Shop fixture, staged |
 
+## Project fixtures not supplied
+
+Evals 1, 4, 5, 7, 8, 14, 16, 18, 19, and 23 declare `project-fixture`, but no per-eval project is supplied or staged. Evals 4, 5, and 7 also require `mcp-playwright` and were skipped in iteration 5; the others ran without their declared project fixture and do not measure behavior in the intended project context. The Shop fixture is not a substitute for evals 1, 8, 14, 16, 18, 19, or 23: it lacks the requested catalog/AC data, `checkout.feature`, or Angular template. The prompt generator stages Shop only when both `project-fixture` and `cli-playwright` are required, which is currently the case for evals 28 and 30. Add matching per-eval fixtures outside the eval tree or provide the needed inputs inline; do not add `cli-playwright` to tasks that do not need a live browser.
+
 ## Trigger eval summary
 
 | Count | Triggers (should_trigger=true) | Non-triggers (should_trigger=false) |

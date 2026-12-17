@@ -2,8 +2,7 @@
 
 ## Fixture files
 
-Eval 18 runs against the staged [Shop fixture](../../../../scripts/evals/fixtures/shop/README.md); every other
-eval is conversational or gives what it needs in the prompt.
+Eval 18 runs against the staged [Shop fixture](../../../../scripts/evals/fixtures/shop/README.md) and needs the bundled CLI; eval 6 needs a live MCP Playwright server. Evals 12 and 19–24 are answered from the prompt; every other eval is conversational or has its inputs inline.
 
 ## Eval to fixture mapping
 
@@ -21,7 +20,7 @@ need no backend.
 | 3 | happy-path | _(none)_ | Maintain mode: renamed data-testid selector → BREAKING CHANGE report |
 | 4 | regression | _(none)_ | Maintain mode: removed element → BREAKING comment, never auto-delete method |
 | 5 | negative | _(none)_ | Routing: BDD scenario generation → living-doc-scenario-creator |
-| 6 | paraphrase | _(none)_ | "Playwright tests failing after redesign" → Maintain mode |
+| 6 | paraphrase | _(MCP required)_ | "Playwright tests failing after redesign" → Maintain mode |
 | 7 | edge-case | _(none)_ | API endpoint: PageObjects are for UI only → living-doc-create-functionality |
 | 8 | output-format | _(none)_ | Python CheckoutPage skeleton: ALL_CAPS constants, method stubs, living-doc header |
 | 9 | happy-path | _(none)_ | Create mode Step 5: Functionality stubs from discovered behaviors |
@@ -41,9 +40,13 @@ need no backend.
 | 23 | edge-case | _(none)_ | CLI login at an unapproved identity provider: confirm the origin, `--headed`, never bypass MFA |
 | 24 | edge-case | _(none)_ | CLI login form not detected: `app.login_test_ids` in `seed.yaml` |
 
+## Comparison caveat
+
+Eval 18's Shop project is staged for both arms, but the baseline commit predates the bundled CLI. The `with_skill` arm can use the CLI while `old_skill` must use MCP or stop, so their scores are not a fair comparison of skill quality. Use the same backend for both arms when available; otherwise treat eval 18 as non-discriminating.
+
 ## Trigger eval summary
 
-18 entries: 14 `should_trigger=true`, 4 `should_trigger=false`
+31 entries: 16 `should_trigger=true`, 15 `should_trigger=false`
 
 | Routes to | Query count |
 | --- | --- |
