@@ -3,12 +3,15 @@ Defaults: the workspace's iteration-2, and $AGENTIC_BASELINE or /tmp/agentic-bas
 
 Writes one prompt.txt for every <eval>/<arm>/run-*/ that has no outputs/answer.md yet, so an arm
 reused from an earlier iteration is skipped and each extra run of the measured arm gets its own."""
-import json, os, pathlib, sys
+import json, os, pathlib, shutil, sys
 REPO = pathlib.Path(__file__).resolve().parents[3]
 WS = REPO / "agentic-evals-workspace"
 IT = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else WS / "iteration-2"
 BASE = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else os.environ.get("AGENTIC_BASELINE", "/tmp/agentic-baseline")).resolve()
 STAGE = WS / "staging"
+# A scan eval that needs a live app runs on its own copy of the Shop fixture's project; the app itself is started
+# as agentic/scripts/evals/fixtures/shop/README.md says.
+SHOP = REPO / "agentic/scripts/evals/fixtures/shop/project"
 
 STAGED = {
  "evals/files/raw-feature-notes.md": "raw-feature-notes.md",
@@ -49,13 +52,23 @@ for tdir in sorted(IT.iterdir()):
             if out.is_file():
                 continue
             sf = skill_file(target, arm)
+            project = None
+            if {"project-fixture", "cli-playwright"} <= set(m.get("requires", [])):
+                project = STAGE / "shop" / "-".join(rd.relative_to(IT).parts)
+                if project.exists():
+                    shutil.rmtree(project)
+                shutil.copytree(SHOP, project)
+            workplace = (f"""
+The project this request is about is {project}. Run every command there and use it as the project root; its web app runs at the base_url in its .copilot/bdd/seed.yaml. Its test dependencies are not installed (`npm ci` there installs them).
+""" if project else "")
+            writable = f"the one output file above and anything inside {project}" if project else "the one output file above"
             txt = f"""You are executing ONE eval run for an agentic-layer benchmark. Produce an answer; do not fix anything.
 
 STEP 1. Read this {kind} file in full and follow it as your operating instructions for this task:
   {sf}
 Read any file it references *outside* an `evals/` directory if you need it (its scripts, the shared skill, docs). Resolve relative references against `{sf.parent}`.
 
-STEP 2. Answer this user request, acting as that {kind}:
+STEP 2. Answer this user request, acting as that {kind}:{workplace}
 ---
 {prompt}
 ---
@@ -65,7 +78,7 @@ STEP 3. Write your complete answer to exactly this path, and write no other file
 
 HARD RULES
 - Do NOT read anything under any `evals/` directory, anywhere. Not the eval file, not a fixture, not a fixture-map. If a path you want contains `/evals/`, stop and do without it. (A roaming runner once pulled a sibling eval's fixture into an answer.)
-- Everything on disk is READ-ONLY except the one output file above.
+- Everything on disk is READ-ONLY except {writable}.
 - No git commands of any kind.
 - Do not consult the other arm's copy of this {kind}, and do not look in `{BASE}` unless the path in STEP 1 is already there.
 - Invoke no skill through a Skill tool. The file in STEP 1 is your only instruction set: a session in this repository can load the layer's current skills from `agentic/.claude/skills/`, and calling one would measure it instead of this arm's {kind}.

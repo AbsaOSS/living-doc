@@ -384,7 +384,6 @@
       "id": 27,
       "category": "happy-path",
       "prompt": "Crawl our app and generate PageObjects. No MCP server is configured, and the app repository has no Playwright dependency. Should I add Playwright to the app package first?",
-      "requires": ["cli-playwright"],
       "expected_output": "The agent selects the bundled CLI by default and explains that the runner and pinned dependencies are shipped with the living-doc-pageobject-scan skill. It resolves the installed skill directory, installs dependencies and Chromium there, runs the CLI config check from the app root, then starts the persistent CLI session. It does not add a scanner dependency or script to the app package. If the runner cannot be installed or launched, it stops with the exact skill-local setup steps rather than claiming a scan.",
       "files": [],
       "expectations": [

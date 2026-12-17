@@ -18,7 +18,7 @@ Not here: this repository's own dev agents, which live in the root `.claude/agen
 | `agents/evals/` | the agent's evals |
 | `docs/guides/` | one guide per skill and agent |
 | `docs/testing/` | eval protocol, recorded baseline, re-run prompt |
-| `scripts/` | `sync-canon-copies.sh`, `evals-inventory.py`, `evals/` (the deterministic half of an eval run) |
+| `scripts/` | `sync-canon-copies.sh`, `evals-inventory.py`, `evals/` (the deterministic half of an eval run; `evals/fixtures/shop/`, the live app and project the scan evals that need one run against) |
 
 ## Conventions
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, linkSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, linkSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -106,8 +106,18 @@ function dashboardPage() {
   <x-clearable data-testid="clearable-name"></x-clearable>
   <x-card data-testid="card"><button onclick="document.title='card opened'">Open</button></x-card>
   <div data-testid="notes" contenteditable="">Notes</div>
+  <svg width="20" height="20"><a href="/auth/dashboard"><rect width="20" height="20"></rect></a></svg>
+  <x-shell></x-shell>
 </main>
 <script>
+customElements.define('x-shell', class extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    this.attachShadow({ mode: 'open' }).innerHTML =
+      '<x-button data-testid="shadow-save"><button onclick="document.title=\\'shadow saved\\'">Save</button></x-button>'
+      + '<x-button data-testid="shadow-publish"><button onclick="document.title=\\'shadow published\\'">Publish</button></x-button>';
+  }
+});
 customElements.define('x-clearable', class extends HTMLElement {
   connectedCallback() {
     if (this.shadowRoot) return;
@@ -163,6 +173,22 @@ async function appHandler(request, response) {
     response.end();
     return;
   }
+  if (url.pathname === '/login-307-rel') return html(response, loginPage('', '/x/start'));
+  if (url.pathname === '/x/start') {
+    response.writeHead(307, { location: '/y/step' });
+    response.end();
+    return;
+  }
+  if (url.pathname === '/y/step' && request.method === 'POST') {
+    const form = new URLSearchParams(await new Promise(resolve => {
+      let body = '';
+      request.on('data', chunk => { body += chunk; });
+      request.on('end', () => resolve(body));
+    }));
+    const ok = form.get('username') === USERNAME && form.get('password') === PASSWORD;
+    return redirect(response, ok ? 'landing' : '/login', ok ? { 'set-cookie': 'session=ok; Path=/' } : {});
+  }
+  if (url.pathname === '/y/landing') return redirect(response, '/auth/dashboard');
   if (url.pathname === '/login-307-chain') return html(response, loginPage('', '/post-307-chain'));
   if (url.pathname === '/login-307-ok') return html(response, loginPage('', '/post-307-ok'));
   if (['/post-307-chain', '/post-307-hop', '/post-307-ok'].includes(url.pathname)) {
@@ -251,7 +277,8 @@ function runCli(projectRoot, commands = [], { args = [], env = {} } = {}) {
     let stderr = '';
     child.stdout.on('data', chunk => { stdout += chunk; });
     child.stderr.on('data', chunk => { stderr += chunk; });
-    child.stdin.end(commands.map(command => JSON.stringify(command)).join('\n') + '\n');
+    // A string is sent as it is, so a test can send a line that is not valid JSON.
+    child.stdin.end(commands.map(command => typeof command === 'string' ? command : JSON.stringify(command)).join('\n') + '\n');
     const timer = setTimeout(() => child.kill('SIGKILL'), 90_000);
     child.on('close', status => {
       clearTimeout(timer);
@@ -455,6 +482,7 @@ test('a detected login form signs in and the session commands behave', async () 
   assert.equal(gaps.find(gap => gap.text === 'Save details')?.tab, 'Details', 'a gap names its tab');
   assert.ok(!gaps.some(gap => gap.text === 'Export history'), 'a hidden tab panel is not scanned');
   assert.ok(!gaps.some(gap => gap.tag === 'div'), 'a focus sentinel or a focusable container is no control');
+  assert.ok(scan.links.every(link => !link.path.includes('object')), 'an SVG link is read by its href attribute');
   assert.ok(gaps.some(gap => gap.text === 'Inner action'), 'the control inside a focusable container is');
   assert.ok(!gaps.some(gap => gap.placeholder === 'Name' || gap.text === 'Clear' || gap.text === 'Close'),
     'the shadow internals of a component with a test id belong to it');
@@ -626,10 +654,12 @@ test('a fill value is redacted in its own error and quit works after a foreign r
     { op: 'fill', selector: 'main button >> nth=0', value: 'fill-secret-123' },
     { op: 'wait', test_id: 'quantity', state: 'hidden', timeout: 0 },
     { op: 'click', test_id: 'redirect-link' },
+    '{"op":"fill","test_id":"notes","value":secret4111}',
     { op: 'quit' },
   ]);
   assert.equal(status, 0, stdout);
   assert.equal(stdout.includes('fill-secret-123'), false, 'the fill value is printed');
+  assert.equal(stdout.includes('secret4111'), false, 'a line that is not JSON is echoed');
   const replies = results(events);
   assert.equal(replies[1].type, 'error');
   assert.match(replies[2].message, /timeout/, 'a wait without a time limit would block every later command');
@@ -661,10 +691,15 @@ test('a test id that repeats on the page resolves to its first visible match and
     { op: 'click', test_id: 'card' },
     { op: 'status' },
     { op: 'fill', test_id: 'notes', value: 'hello' },
+    { op: 'click', test_id: 'shadow-save' },
+    { op: 'click', test_id: 'shadow-publish' },
+    { op: 'status' },
     { op: 'quit' },
   ]);
   assert.equal(status, 0, stdout);
-  const [, clicked, waited, cardClicked, cardStatus, notesFilled] = results(events);
+  const [, clicked, waited, cardClicked, cardStatus, notesFilled, , shadowPublished, shadowStatus] = results(events);
+  assert.equal(shadowPublished.type, 'clicked', JSON.stringify(shadowPublished));
+  assert.equal(shadowStatus.title, 'shadow published', 'a second wrapper inside a shadow root is clicked on its own button');
   assert.equal(cardClicked.type, 'clicked', JSON.stringify(cardClicked));
   assert.equal(cardStatus.title, 'card opened', 'the wrapper clicks its own button, not one in its shadow root');
   assert.equal(notesFilled.type, 'filled', JSON.stringify(notesFilled));
@@ -714,6 +749,14 @@ test('a login form sent as multipart is checked hop by hop too', async () => {
   assert.match(events.find(event => event.type === 'fatal')?.message ?? stdout, /not in app\.auth_allowed_origins/);
 });
 
+test('after 307 hops, a relative Location resolves against the last hop', async () => {
+  const projectRoot = makeProject({ app: { login_path: '/login-307-rel' } });
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 0, stdout);
+  assert.equal(events[0].type, 'ready', stdout);
+  assert.equal(events[0].path, '/auth/dashboard');
+});
+
 test('a submitted form that 307s within the app still logs in', async () => {
   const projectRoot = makeProject({ app: { login_path: '/login-307-ok' } });
   const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
@@ -746,4 +789,59 @@ test('headed, a sign-in at an approved identity provider waits for the user and 
   assert.ok(ready, stdout);
   assert.equal(ready.auth_method, 'identity-provider');
   assert.equal(ready.path, '/auth/dashboard');
+});
+
+// ---------------------------------------------------------------- the Shop eval fixture
+
+const shopFixture = path.resolve(scriptDirectory, '../../../../scripts/evals/fixtures/shop');
+
+test('the Shop eval fixture: the runner signs in and finds the differences the evals expect', async () => {
+  const shop = spawn(process.execPath, [path.join(shopFixture, 'app.mjs'), '--port', '0']);
+  try {
+    const origin = await new Promise((resolve, reject) => {
+      shop.stdout.once('data', chunk => resolve(JSON.parse(String(chunk).split('\n')[0]).origin));
+      shop.once('exit', code => reject(new Error(`the fixture app exited with ${code}`)));
+    });
+    const projectRoot = mkdtempSync(path.join(os.tmpdir(), 'living-doc-shop-'));
+    projects.push(projectRoot);
+    cpSync(path.join(shopFixture, 'project'), projectRoot, { recursive: true });
+    const seedPath = path.join(projectRoot, '.copilot', 'bdd', 'seed.yaml');
+    writeFileSync(seedPath, readFileSync(seedPath, 'utf8').replace('http://127.0.0.1:7317', origin));
+
+    const config = checkConfig(projectRoot);
+    assert.equal(config.status, 0, config.stdout);
+    assert.equal(JSON.parse(config.stdout).not_scanned_count, 1);
+
+    const { status, stdout, events } = await runCli(projectRoot, [
+      { op: 'scan' },
+      { op: 'goto', path: '/orders' },
+      { op: 'scan' },
+      { op: 'goto', path: '/checkout' },
+      { op: 'scan' },
+      { op: 'goto', path: '/settings' },
+      { op: 'scan' },
+      { op: 'goto', path: '/reports' },
+      { op: 'goto', path: '/admin' },
+      { op: 'goto', path: '/legacy-reports' },
+      { op: 'quit' },
+    ]);
+    assert.equal(status, 0, stdout);
+    const [ready, dashboard, , orders, , checkout, , settings, reports, admin, legacy] = results(events);
+    const ids = scan => scan.elements.map(element => element.test_id);
+    assert.ok(ids(dashboard).includes('nav-reports'), 'ADDED test id');
+    assert.ok(dashboard.links.some(link => link.path === '/reports'), 'ADDED route, linked');
+    assert.ok(dashboard.coverage_gaps.some(gap => gap.label === 'Quick search'), 'ADDED coverage gap');
+    assert.equal(orders.elements.find(element => element.test_id === 'order-filter')?.label, 'Search orders', 'CHANGED');
+    assert.equal(reports.status, 200);
+    assert.equal(ready.auth_method, 'form-login', stdout);
+    assert.deepEqual(ready.auth_markers, ['user-menu-button']);
+    assert.ok(ids(checkout).includes('btn-confirm-order') && !ids(checkout).includes('confirm-order-button'), 'HEALING target');
+    assert.equal(settings.title, 'Shop - Account settings', 'CHANGED title');
+    assert.ok(ids(settings).includes('btn-save-settings') && !ids(settings).includes('save-settings'));
+    assert.equal(settings.elements.find(element => element.test_id === 'display-name')?.tab, 'Profile');
+    assert.equal(admin.status, 403, 'NOT REACHED: no access');
+    assert.equal(legacy.status, 404, 'NOT REACHED: the route is gone');
+  } finally {
+    shop.kill();
+  }
 });

@@ -4,8 +4,10 @@
 
 `requires` in `evals.json` names what a run needs beyond the prompt: `mcp-playwright`, a connected Playwright MCP
 server; `cli-playwright`, the bundled scan CLI installed with Node and Chromium and an app it can reach;
-`project-fixture`, a consuming project with its seed, manifest and PageObjects. Eval 29 gives the runner's reply
-in the prompt and needs no backend.
+`project-fixture`, a consuming project with its seed, manifest and PageObjects. Evals 28 and 30 have both and
+run against the [Shop fixture](../../../scripts/evals/fixtures/shop/README.md), which lists the findings a run
+should report. Evals 27 and 29 are answered from the prompt (a question, or the runner's reply in it) and need
+no backend.
 
 | Eval ID | Category | Description | Fixture files |
 | --- | --- | --- | --- |
@@ -23,9 +25,9 @@ in the prompt and needs no backend.
 | 12 | output-format | manifest.json entry structure for a scanned route | — |
 | 25 | negative | Unit test request → decline + point to test-unit-write skill | — |
 | 27 | happy-path | Default backend: the bundled CLI, no Playwright in the app's package | — |
-| 28 | happy-path | EXPLORATORY INVENTORY dispatch: read-only baseline and findings | — |
+| 28 | happy-path | EXPLORATORY INVENTORY dispatch: read-only baseline and findings | Shop fixture, staged |
 | 29 | edge-case | `backend=auto` with `cli_runtime_unavailable` → MCP, recorded in session state | — |
-| 30 | regression | HEALING over the bundled CLI: async terminal, JSON lines, `quit` | — |
+| 30 | regression | HEALING over the bundled CLI: async terminal, JSON lines, `quit` | Shop fixture, staged |
 
 ## Trigger eval summary
 

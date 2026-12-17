@@ -82,6 +82,10 @@ meaning or the owner's trust in it.
 3. Create the baseline worktree at the commit the baseline names.
 4. `scaffold.py <target> <workspace> <iteration>` per target. The agent's set needs the fourth
    argument (`agentic/agents/evals/<agent>/evals.json`).
+5. An eval whose fixture map names the Shop fixture needs a live app: install the CLI and start the app as
+   [its README](../../agentic/scripts/evals/fixtures/shop/README.md#stage-it-for-a-run) says before the
+   target's runs, and stop the app after them; `gen_runner_prompts.py` makes each run's copy of the
+   project. Without the app, record those evals as NON-DISCRIMINATING.
 
 ## Phase 2 — Run both arms, one target at a time
 
@@ -98,7 +102,8 @@ claims. Every runner prompt must carry:
   eval's fixture and use it as input; it has happened, and the answer silently contained another
   case's data. Where a prompt names a fixture path inside the eval tree, stage a copy outside it
   and point the runner at the copy;
-- everything on disk is read-only except its one output file;
+- everything on disk is read-only except its one output file and, for an eval on a staged project, that
+  run's own copy of the project, which is its working directory;
 - no git.
 
 ## Phase 3 — Timing, as each run lands

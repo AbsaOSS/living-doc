@@ -2,14 +2,17 @@
 
 ## Fixture files
 
-No fixture files for this skill. All evals are conversational or reference live webapp URLs.
+Eval 18 runs against the staged [Shop fixture](../../../../scripts/evals/fixtures/shop/README.md); every other
+eval is conversational or gives what it needs in the prompt.
 
 ## Eval to fixture mapping
 
 `requires` in `evals.json` names what a run needs beyond the prompt: `mcp-playwright`, a connected Playwright MCP
 server; `cli-playwright`, the bundled CLI installed with Node and Chromium and an app it can reach;
-`project-fixture`, a consuming project with its seed, manifest and PageObjects. Evals 19–24 give the runner's
-replies in the prompt and need no backend.
+`project-fixture`, a consuming project with its seed, manifest and PageObjects. Eval 18 has both and runs
+against the [Shop fixture](../../../../scripts/evals/fixtures/shop/README.md), which lists the findings a run
+should report. Evals 12 and 19–24 are answered from the prompt (a question, or the runner's replies in it) and
+need no backend.
 
 | Eval ID | Category | Fixture file(s) | Coverage |
 | --- | --- | --- | --- |
@@ -30,7 +33,7 @@ replies in the prompt and need no backend.
 | 15 | output-format | _(none)_ | Closeout validation gate: validate_artifacts.py on manifest (--canonicalize) and seed before reporting done |
 | 16 | happy-path | _(none)_ | Header migration: `migrate_pageobject_headers.py` report, then `--fix` |
 | 17 | edge | _(none)_ | Header migration: why `status: STUB` without `stub-reason:` needs a human |
-| 18 | happy-path | _(project fixture)_ | EXPLORATORY INVENTORY: read-only baseline, progress per route, ADDED / CHANGED / MISSING / NOT REACHED |
+| 18 | happy-path | _(Shop fixture, staged)_ | EXPLORATORY INVENTORY: read-only baseline, progress per route, ADDED / CHANGED / MISSING / NOT REACHED |
 | 19 | happy-path | _(none)_ | CLI RE-SCAN: `goto` and `scan` JSON lines, BREAKING CHANGE, `scan_status`, `quit` |
 | 20 | edge-case | _(none)_ | `backend=auto` with `cli_runtime_unavailable`: switch to MCP and say so |
 | 21 | negative | _(none)_ | `backend=auto` after a failed CLI login: no switch to MCP |

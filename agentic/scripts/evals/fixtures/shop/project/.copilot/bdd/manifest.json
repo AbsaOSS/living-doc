@@ -1,0 +1,283 @@
+{
+  "generated": "2026-06-01T09:00:00Z",
+  "scan_version": "shop-1.4.0",
+  "test_id_attribute": "data-testid",
+  "routes": [
+    {
+      "url": "/admin",
+      "feature_id": "FEAT-UNKNOWN",
+      "scan_status": "not_scanned",
+      "navigation_context": "Header menu: Administration; the shopper role has no access."
+    },
+    {
+      "url": "/auth/dashboard",
+      "title": "Shop - Dashboard",
+      "pageobject_path": "e2e/pages/DashboardPage.ts",
+      "feature_id": "FEAT-002",
+      "scan_status": "scanned",
+      "last_scanned": "2026-06-01T09:00:00Z",
+      "navigation_context": "Landing page after login.",
+      "elements": [
+        {
+          "test_id": "user-menu-button",
+          "tag": "button",
+          "label": "Signed in"
+        },
+        {
+          "test_id": "nav-dashboard",
+          "tag": "a",
+          "label": "Dashboard"
+        },
+        {
+          "test_id": "nav-orders",
+          "tag": "a",
+          "label": "Orders"
+        },
+        {
+          "test_id": "nav-checkout",
+          "tag": "a",
+          "label": "Checkout"
+        },
+        {
+          "test_id": "nav-settings",
+          "tag": "a",
+          "label": "Settings"
+        },
+        {
+          "test_id": "nav-admin",
+          "tag": "a",
+          "label": "Administration"
+        },
+        {
+          "test_id": "dashboard-page",
+          "tag": "main",
+          "label": "Welcome back Quick search"
+        }
+      ],
+      "coverage_gaps": []
+    },
+    {
+      "url": "/checkout",
+      "title": "Shop - Checkout",
+      "pageobject_path": "e2e/pages/CheckoutPage.ts",
+      "feature_id": "FEAT-004",
+      "scan_status": "scanned",
+      "last_scanned": "2026-06-01T09:00:00Z",
+      "navigation_context": "Header menu: Checkout.",
+      "elements": [
+        {
+          "test_id": "user-menu-button",
+          "tag": "button",
+          "label": "Signed in"
+        },
+        {
+          "test_id": "nav-dashboard",
+          "tag": "a",
+          "label": "Dashboard"
+        },
+        {
+          "test_id": "nav-orders",
+          "tag": "a",
+          "label": "Orders"
+        },
+        {
+          "test_id": "nav-checkout",
+          "tag": "a",
+          "label": "Checkout"
+        },
+        {
+          "test_id": "nav-settings",
+          "tag": "a",
+          "label": "Settings"
+        },
+        {
+          "test_id": "nav-admin",
+          "tag": "a",
+          "label": "Administration"
+        },
+        {
+          "test_id": "checkout-page",
+          "tag": "main",
+          "label": "Checkout Promo code Apply Confirm order"
+        },
+        {
+          "test_id": "promo-code",
+          "tag": "input",
+          "label": "Promo code"
+        },
+        {
+          "test_id": "apply-promo",
+          "tag": "button",
+          "label": "Apply"
+        },
+        {
+          "test_id": "confirm-order-button",
+          "tag": "button",
+          "label": "Confirm order"
+        }
+      ],
+      "coverage_gaps": []
+    },
+    {
+      "url": "/legacy-reports",
+      "title": "Shop - Reports",
+      "pageobject_path": "e2e/pages/LegacyReportsPage.ts",
+      "feature_id": "FEAT-006",
+      "scan_status": "scanned",
+      "last_scanned": "2026-06-01T09:00:00Z",
+      "navigation_context": "Open /legacy-reports directly; it has no menu entry.",
+      "elements": [
+        {
+          "test_id": "legacy-reports-page",
+          "tag": "main",
+          "label": "Reports"
+        },
+        {
+          "test_id": "report-table",
+          "tag": "table",
+          "label": null
+        }
+      ],
+      "coverage_gaps": []
+    },
+    {
+      "url": "/orders",
+      "title": "Shop - Orders",
+      "pageobject_path": "e2e/pages/OrdersPage.ts",
+      "feature_id": "FEAT-003",
+      "scan_status": "scanned",
+      "last_scanned": "2026-06-01T09:00:00Z",
+      "navigation_context": "Header menu: Orders.",
+      "elements": [
+        {
+          "test_id": "user-menu-button",
+          "tag": "button",
+          "label": "Signed in"
+        },
+        {
+          "test_id": "nav-dashboard",
+          "tag": "a",
+          "label": "Dashboard"
+        },
+        {
+          "test_id": "nav-orders",
+          "tag": "a",
+          "label": "Orders"
+        },
+        {
+          "test_id": "nav-checkout",
+          "tag": "a",
+          "label": "Checkout"
+        },
+        {
+          "test_id": "nav-settings",
+          "tag": "a",
+          "label": "Settings"
+        },
+        {
+          "test_id": "nav-admin",
+          "tag": "a",
+          "label": "Administration"
+        },
+        {
+          "test_id": "orders-page",
+          "tag": "main",
+          "label": "Orders Order 1001 \u00b7 2 items \u00b7 54.90 EUR Order 1002 \u00b7 1 item \u00b7 19.00 EUR Export"
+        },
+        {
+          "test_id": "order-filter",
+          "tag": "input",
+          "label": "Filter"
+        },
+        {
+          "test_id": "order-row",
+          "tag": "div",
+          "label": "Order 1001"
+        },
+        {
+          "test_id": "order-row",
+          "tag": "div",
+          "label": "Order 1002"
+        }
+      ],
+      "coverage_gaps": [
+        {
+          "tag": "button",
+          "text": "Export",
+          "label": "Export",
+          "type": "submit",
+          "suggested_test_id": "missing-export"
+        }
+      ]
+    },
+    {
+      "url": "/settings",
+      "title": "Shop - Settings",
+      "pageobject_path": "e2e/pages/SettingsPage.ts",
+      "feature_id": "FEAT-005",
+      "scan_status": "scanned",
+      "last_scanned": "2026-06-01T09:00:00Z",
+      "navigation_context": "Header menu: Settings; Profile tab open by default.",
+      "elements": [
+        {
+          "test_id": "user-menu-button",
+          "tag": "button",
+          "label": "Signed in"
+        },
+        {
+          "test_id": "nav-dashboard",
+          "tag": "a",
+          "label": "Dashboard"
+        },
+        {
+          "test_id": "nav-orders",
+          "tag": "a",
+          "label": "Orders"
+        },
+        {
+          "test_id": "nav-checkout",
+          "tag": "a",
+          "label": "Checkout"
+        },
+        {
+          "test_id": "nav-settings",
+          "tag": "a",
+          "label": "Settings"
+        },
+        {
+          "test_id": "nav-admin",
+          "tag": "a",
+          "label": "Administration"
+        },
+        {
+          "test_id": "settings-page",
+          "tag": "main",
+          "label": "Account settings Profile Notifications Display name Save"
+        },
+        {
+          "test_id": "tab-profile",
+          "tag": "button",
+          "label": "Profile"
+        },
+        {
+          "test_id": "tab-notifications",
+          "tag": "button",
+          "label": "Notifications"
+        },
+        {
+          "test_id": "display-name",
+          "tag": "input",
+          "label": "Display name",
+          "tab": "Profile"
+        },
+        {
+          "test_id": "save-settings",
+          "tag": "button",
+          "label": "Save",
+          "tab": "Profile"
+        }
+      ],
+      "coverage_gaps": []
+    }
+  ]
+}

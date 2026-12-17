@@ -17,6 +17,7 @@ const pollInterval = 250;
 const authenticatedSettleTime = 1_000;
 const editableSelector = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
 const clickTag = 'data-living-doc-click';
+let clickCount = 0;
 const maxFormRedirects = 10;
 // Credential values for this session. Fill values are never kept: they are redacted only in their own command's error.
 const credentialSecrets = new Set();
@@ -474,10 +475,11 @@ function createNavigationGuard(config, options) {
           return;
         }
         let url = request.url();
+        let target = null;
         for (let hop = 0; ; hop += 1) {
           const status = response.status();
           const location = status >= 300 && status < 400 ? response.headers().location : undefined;
-          const target = location ? new URL(location, url).href : null;
+          target = location ? new URL(location, url).href : null;
           if (target && !isAllowed(target)) {
             await block(route, target);
             return;
@@ -500,6 +502,9 @@ function createNavigationGuard(config, options) {
         // The fetched body is already decoded, and its cookies are already in the context, which shares one store.
         const headers = Object.fromEntries(Object.entries(response.headers())
           .filter(([name]) => !['content-encoding', 'content-length', 'transfer-encoding', 'set-cookie'].includes(name)));
+        // The browser gets the last hop's answer for the first URL: a relative Location must not resolve against it.
+        if (target) headers.location = target;
+        else if (url !== request.url()) traceAuth(options, 'form_answer_at_first_url', safeLocation(url));
         await route.fulfill({ response, headers });
       });
       // A route handler sees only the first URL of a redirect chain: watch the later hops here.
@@ -557,14 +562,15 @@ function fillable(page, testId) {
 async function clickable(page, testId) {
   const target = firstVisible(page.getByTestId(testId));
   // The button is tagged and found by the tag: a locator would also reach buttons in the wrapper's shadow root.
-  const wrapsOneButton = await target.evaluate((element, tag) => {
-    for (const tagged of document.querySelectorAll(`[${tag}]`)) tagged.removeAttribute(tag);
+  // Each click has its own tag value, as a tag left inside a shadow root cannot be found to clear it.
+  const token = String(++clickCount);
+  const wrapsOneButton = await target.evaluate((element, [tag, value]) => {
     const buttons = element.querySelectorAll('button');
     if (!element.localName.includes('-') || buttons.length !== 1) return false;
-    buttons[0].setAttribute(tag, '');
+    buttons[0].setAttribute(tag, value);
     return true;
-  }, clickTag, { timeout: readyTimeout });
-  return wrapsOneButton ? page.locator(`[${clickTag}]`) : target;
+  }, [clickTag, token], { timeout: readyTimeout });
+  return wrapsOneButton ? page.locator(`[${clickTag}="${token}"]`) : target;
 }
 
 function passwordControl(config, page) {
@@ -877,7 +883,15 @@ function scanPage(page, attribute) {
     const links = deepQuery(document, 'a[href]')
       .filter(visible)
       .map(element => {
-        const target = new URL(element.href, location.href);
+        // An SVG link's href is an SVGAnimatedString, not a string.
+        const href = typeof element.href === 'string' ? element.href : element.href?.baseVal;
+        if (!href) return null;
+        let target;
+        try {
+          target = new URL(href, location.href);
+        } catch {
+          return null;
+        }
         return target.origin === location.origin
           ? { text: labelOf(element), path: routeOf(target) }
           : null;
@@ -921,8 +935,8 @@ async function runCommand(command, page, config) {
       if (typeof command.path !== 'string') throw new Error('goto requires a path.');
       const destination = new URL(command.path, pageBase(page, config));
       if (destination.origin !== config.baseUrl.origin) throw new Error('goto is limited to the configured app origin.');
-      await page.goto(destination.href, { waitUntil: 'domcontentloaded' });
-      return { type: 'navigated', ...safeLocation(page.url()), title: await page.title() };
+      const response = await page.goto(destination.href, { waitUntil: 'domcontentloaded' });
+      return { type: 'navigated', ...safeLocation(page.url()), status: response?.status() ?? null, title: await page.title() };
     }
     case 'click': {
       const locator = command.test_id
@@ -1059,15 +1073,24 @@ async function main() {
   } catch (error) {
     throw browserLaunchError(error);
   }
-  // Requests a service worker answers bypass the context's routes, and with them the navigation guard.
-  const context = await browser.newContext({
-    baseURL: config.baseUrl.href,
-    viewport: { width: 1440, height: 900 },
-    serviceWorkers: 'block',
-  });
-  const guard = createNavigationGuard(config, options);
-  await guard.install(context);
-  const page = await context.newPage();
+  let context;
+  let guard;
+  let page;
+  try {
+    // Requests a service worker answers bypass the context's routes, and with them the navigation guard.
+    context = await browser.newContext({
+      baseURL: config.baseUrl.href,
+      viewport: { width: 1440, height: 900 },
+      serviceWorkers: 'block',
+    });
+    guard = createNavigationGuard(config, options);
+    await guard.install(context);
+    page = await context.newPage();
+  } catch (error) {
+    // An open browser keeps the process alive: close it before reporting.
+    await browser.close().catch(() => undefined);
+    throw error;
+  }
   if (options.diagnosticAuth) {
     page.on('framenavigated', frame => {
       if (frame === page.mainFrame()) traceAuth(options, 'navigation', safeLocation(frame.url()));
@@ -1111,7 +1134,12 @@ async function main() {
       if (!line.trim()) continue;
       let command = null;
       try {
-        command = JSON.parse(line);
+        try {
+          command = JSON.parse(line);
+        } catch {
+          // The parser's message quotes the line, which may hold a fill value.
+          throw new Error('Each line must be one JSON object.');
+        }
         if (!command || typeof command !== 'object' || Array.isArray(command)) throw new Error('Each line must be one JSON object.');
         emit(commandStartedEvent(command, page, config));
         if (command.op === 'quit') {

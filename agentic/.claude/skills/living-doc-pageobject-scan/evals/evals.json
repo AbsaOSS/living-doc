@@ -164,7 +164,6 @@
       "id": 12,
       "category": "happy-path",
       "prompt": "Scan a new app and generate PageObjects. No Playwright MCP server is configured, and the consuming project's package.json has no Playwright dependency. How do you proceed?",
-      "requires": ["cli-playwright"],
       "expected_output": "Agent selects the skill-bundled CLI by default. It resolves the installed living-doc-pageobject-scan skill directory, installs the skill's dependencies and Chromium using the documented commands, then runs the CLI from the consuming project root with --check-config before starting the persistent browser session. It does not add scanner dependencies or scripts to the consuming project's package.json. If the skill runtime cannot be installed or launched, it gives the exact setup command and stops; it does not claim a live scan from static route data.",
       "files": [],
       "expectations": [
