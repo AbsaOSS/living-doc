@@ -53,10 +53,33 @@ def test_main_reports_in_sync_when_paths_match():
     print("✓ main() reports in sync when disk and manifest paths match (Windows-safe)")
 
 
+def test_main_allows_declared_helper_pageobjects_without_routes():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        pageobjects = root / "playwright" / "pages"
+        pageobjects.mkdir(parents=True)
+        (pageobjects / "LoginPage.ts").write_text("", encoding="utf-8")
+        (pageobjects / "SharedNavigationPage.ts").write_text("", encoding="utf-8")
+        manifest = {
+            "routes": [{"url": "/login", "pageobject_path": "playwright/pages/LoginPage.ts"}],
+            "pageobjects_without_route": ["playwright/pages/SharedNavigationPage.ts"],
+        }
+        (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+        old_argv = sys.argv
+        sys.argv = ["manifest_diff.py", "--manifest", "manifest.json", "--root", str(root)]
+        try:
+            main()
+        finally:
+            sys.argv = old_argv
+    print("✓ main() accepts declared shared PageObjects without route entries")
+
+
 if __name__ == "__main__":
     try:
         test_find_pageobject_files_uses_forward_slashes()
         test_main_reports_in_sync_when_paths_match()
+        test_main_allows_declared_helper_pageobjects_without_routes()
         print("\n✓ All tests passed!")
     except AssertionError as e:
         print(f"✗ Test failed: {e}")

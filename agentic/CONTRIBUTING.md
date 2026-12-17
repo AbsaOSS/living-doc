@@ -24,6 +24,17 @@ find agentic/.claude/skills -type f -name "test_*.py" | sort | xargs -n1 python
 > `__test__ = False`, so `pytest` collects none of them and reports success. Use the command
 > above, which is what CI runs.
 
+The bundled PageObject scan CLI has an additional offline Node test. Install and run its
+skill-local package from the repository root:
+
+```bash
+npm --prefix agentic/.claude/skills/living-doc-pageobject-scan/scripts install
+npm --prefix agentic/.claude/skills/living-doc-pageobject-scan/scripts test
+```
+
+This installs dependencies inside the skill directory; consuming projects do not add them to
+their application package.
+
 They must pass on **Python 3.10** as well as 3.14: 3.10 is the floor `living-doc-utilities`
 declares, and a skill's scripts run under whatever interpreter the user's project has.
 
@@ -52,9 +63,10 @@ It fails on an error in `packs.txt` and warns about every file in no pack. Under
 `.github/` only `evals/` and `test_*.py` stay out, and the gap finder's worked example
 `evals/files/catalog-snapshot.json` is in its pack because its `SKILL.md` names it.
 
-CI (`.github/workflows/agentic-tests.yml`) runs all four: the script tests on 3.10 and 3.14, the
-skill-format validation, a canon-copy check that fails when a committed copy differs from what
-the script generates for that commit, and the pack check, which fails on any other file in no pack.
+CI (`.github/workflows/agentic-tests.yml`) runs all five: the Python script tests on 3.10 and
+3.14, the bundled CLI test on Node 22, the skill-format validation, a canon-copy check that fails
+when a committed copy differs from what the script generates for that commit, and the pack check,
+which fails on any other file in no pack.
 
 ## Testing a skill or the agent
 
@@ -94,10 +106,10 @@ The aim is not a passing score. It is a version of these skills and this agent t
 relied on by an author who will never read an eval result.
 
 | What you changed | What to re-run |
-|---|---|
+| --- | --- |
 | A skill's `SKILL.md` body | that skill's body evals |
 | A skill's `description:` | that skill's trigger evals |
-| A script under a skill's `scripts/` | that script's `test_*.py`, then the owning skill's body evals |
+| A script under a skill's `scripts/` | its focused script tests (`test_*.py` or skill-local package test), then the owning skill's body evals |
 | `living-doc-shared/lib/ac_tag.py` | `gherkin-living-doc-sync`, `living-doc-scenario-creator`, `living-doc-update` |
 | `living-doc-shared/lib/living_doc_id.py` | `gherkin-living-doc-sync`, `living-doc-update` and the three `living-doc-create-*` skills |
 | `living-doc-shared/references/agentic-formats.md` | `living-doc-pageobject-scan` (it owns the Project Profile, `seed.yaml` and `manifest.json` flows) |

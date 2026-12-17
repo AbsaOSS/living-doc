@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/AbsaOSS/living-doc/agentic/.claude/skills/living-doc-shared/references/schemas/manifest.schema.json",
   "title": "Exploration Manifest (manifest.json)",
-  "description": "Canonical machine contract for .copilot/bdd/manifest.json. routes is a JSON array. Element and coverage_gap objects use normalized 'test_id' (not attribute-specific) and 'suggested_test_id' keys. test_id_attribute at manifest root specifies what attribute (e.g. data-cy, data-testid) these keys map to downstream. Route and manifest levels allow additional properties. See agentic-formats.md > manifest.json.",
+  "description": "Canonical machine contract for .copilot/bdd/manifest.json. routes is a JSON array. Element and coverage_gap objects use normalized 'test_id' (not attribute-specific) and 'suggested_test_id' keys. test_id_attribute at manifest root specifies what attribute (e.g. data-cy, data-testid) these keys map to downstream. Routes declare scan_status; scanned routes require scan evidence. pageobjects_without_route lists existing shared/helper PageObjects without independent routes. See agentic-formats.md > manifest.json.",
   "type": "object",
   "required": ["generated", "scan_version", "test_id_attribute", "routes"],
   "additionalProperties": true,
@@ -13,6 +13,11 @@
       "type": "string",
       "minLength": 1,
       "description": "What attribute test_id maps to (e.g., data-cy, data-testid). Mirrors Project Profile test_id_attribute. Used by downstream generators to map normalized test_id keys to actual HTML attributes."
+    },
+    "pageobjects_without_route": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Shared/helper PageObject files without independent navigable routes; the drift checker verifies that each path exists."
     },
     "routes": {
       "type": "array",
@@ -27,9 +32,7 @@
         "title",
         "pageobject_path",
         "feature_id",
-        "last_scanned",
-        "elements",
-        "coverage_gaps",
+        "scan_status",
         "navigation_context"
       ],
       "additionalProperties": true,
@@ -38,6 +41,7 @@
         "title": { "type": "string" },
         "pageobject_path": { "type": "string", "minLength": 1 },
         "feature_id": { "type": "string", "pattern": "^FEAT-(\\d{3,}|UNKNOWN)$" },
+        "scan_status": { "type": "string", "enum": ["scanned", "not_scanned"] },
         "last_scanned": { "type": "string", "minLength": 1 },
         "note": { "type": "string" },
         "navigation_context": {
@@ -54,6 +58,7 @@
               "test_id": { "type": "string", "minLength": 1, "description": "Normalized test identifier. Maps to manifest root test_id_attribute (e.g., data-cy, data-testid) downstream." },
               "tag": { "type": "string", "minLength": 1 },
               "label": { "type": ["string", "null"] },
+              "tab": { "type": "string" },
               "note": { "type": "string" }
             }
           }
@@ -66,6 +71,8 @@
             "additionalProperties": false,
             "anyOf": [
               { "required": ["text"] },
+              { "required": ["label"] },
+              { "required": ["placeholder"] },
               { "required": ["ariaLabel"] },
               { "required": ["role"] },
               { "required": ["type"] }
@@ -73,6 +80,9 @@
             "properties": {
               "tag": { "type": "string" },
               "text": { "type": "string" },
+              "label": { "type": ["string", "null"] },
+              "placeholder": { "type": "string" },
+              "tab": { "type": "string" },
               "ariaLabel": { "type": "string" },
               "role": { "type": "string" },
               "type": { "type": "string" },
@@ -99,7 +109,16 @@
             }
           }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "scan_status": { "const": "scanned" } },
+            "required": ["scan_status"]
+          },
+          "then": { "required": ["last_scanned", "elements", "coverage_gaps"] }
+        }
+      ]
     }
   }
 }

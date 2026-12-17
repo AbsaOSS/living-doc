@@ -14,7 +14,16 @@
       "properties": {
         "name": { "type": "string", "minLength": 1 },
         "base_url": { "type": "string", "minLength": 1 },
-        "auth_entry_path": { "type": "string", "minLength": 1 }
+        "auth_entry_path": { "type": "string", "minLength": 1 },
+        "auth_allowed_origins": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact HTTP(S) origins permitted for browser-driven authentication redirects."
+          }
+        }
       }
     },
     "credentials_source": {

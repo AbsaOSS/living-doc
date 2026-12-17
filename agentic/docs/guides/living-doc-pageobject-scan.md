@@ -9,7 +9,7 @@ The `living-doc-pageobject-scan` skill discovers your webapp's UI surfaces, gene
 The skill produces PageObject classes and a manifest:
 
 | Output | When |
-|--------|------|
+| -------- | ------ |
 | **PageObject classes** | One per screen/page, with element selectors and action methods |
 | **manifest.json** | Inventory of routes, linked Features, element status |
 | **Selector fixes** | Ranked by reliability: `getByTestId()` → `getByRole()` → CSS |
@@ -38,10 +38,36 @@ test failures
 ## Three scopes
 
 | Scope | Time | When |
-|-------|------|------|
+| ------- | ------ | ------ |
 | **CREATE** | 30–45 min | First scan; bootstrap all PageObjects |
 | **RE-SCAN** | 20–30 min | UI changed; new Feature shipped |
 | **HEALING** | 10–15 min | Tests failing; fix broken selectors only |
+
+## Browser backends
+
+The bundled CLI is the default for live scans. Select `backend=mcp` to use Playwright MCP explicitly; `backend=auto` is an opt-in fallback that uses MCP only when the CLI runtime is unavailable. An authentication or application failure is not a reason to switch backends.
+
+### Bundled CLI
+
+The runner and pinned direct dependencies are part of the `living-doc-pageobject-scan` skill. Resolve the installed skill directory, then install its dependencies and Chromium once:
+
+```bash
+npm --prefix "<skill_dir>/scripts" install
+"<skill_dir>/scripts/node_modules/.bin/playwright" install chromium
+```
+
+From the consuming project root, validate the seed/profile/manifest wiring and start the persistent browser session:
+
+```bash
+node "<skill_dir>/scripts/bdd-rescan-cli.mjs" --project-root "$PWD" --check-config
+node "<skill_dir>/scripts/bdd-rescan-cli.mjs" --project-root "$PWD"
+```
+
+No Playwright dependency, scanner script, or npm command is added to the consuming project. The CLI reads the Project Profile, seed, manifest, and credential file locally; it emits redacted JSON-line progress and keeps one browser context open. Add only user-confirmed identity-provider origins to `app.auth_allowed_origins` for OAuth/OIDC redirects. Use `--headed` for interactive login challenges and `--diagnostic-auth` for redacted same-origin request diagnostics. Never bypass MFA or CAPTCHA.
+
+### MCP
+
+Use the browser tools only when `backend=mcp` is explicitly selected. Verify the selected server is available before navigating; if it is not, stop and report that backend as unavailable.
 
 ---
 
@@ -57,7 +83,11 @@ test failures
 
 ## Helper scripts
 
-Two Python utilities available in `skills/living-doc-pageobject-scan/scripts/`:
+The bundled Playwright CLI and its pinned Node dependencies are in `skills/living-doc-pageobject-scan/scripts/`.
+Install and launch them as described in the skill's [Browser backend selection](../../.claude/skills/living-doc-pageobject-scan/SKILL.md#browser-backend-selection) section. They run from a consuming project root and do not require scanner dependencies in that project's package.
+
+Two Python utilities are also available there:
+
 - **manifest_diff.py** — compare before/after manifests to track route and element changes
 - **validate_artifacts.py** — verify PageObject classes and manifest schema compliance
 
@@ -66,6 +96,7 @@ Two Python utilities available in `skills/living-doc-pageobject-scan/scripts/`:
 ## Testing Evals
 
 This skill has been validated with **15 test cases** covering:
+
 - CREATE mode: bootstrap PageObjects from scratch
 - RE-SCAN mode: refresh manifest after UI changes
 - HEALING mode: fix selector drift in failing tests

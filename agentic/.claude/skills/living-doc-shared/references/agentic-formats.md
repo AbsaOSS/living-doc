@@ -68,7 +68,7 @@ manifest_shape: object         # manifest is an object with routes array (see Ma
 ```
 
 | Field | Used by | Default (AUL) |
-|---|---|---|
+| --- | --- | --- |
 | `test_id_attribute` | pageobject-scan, data-cy-instrument, gherkin-step | `data-cy` |
 | `feature_dirs.user_story` | scenario-creator, gherkin-living-doc-sync, gap-finder, scripts | `features/liv_doc_us` |
 | `feature_dirs.functionality` | scenario-creator, pageobject-scan, gap-finder, scripts | `features/liv_doc_func` |
@@ -104,6 +104,8 @@ app:
   name: <App Name>
   base_url: https://<host>
   auth_entry_path: /auth/dashboard        # landing route after auth
+  auth_allowed_origins:                   # optional exact identity-provider origins used during login
+    - https://identity.example.com
 
 credentials_source: <path/to/.env>        # file holding TEST_USERID / TEST_PASSWORD etc.
 
@@ -162,8 +164,9 @@ form_fixtures:
 **Top-level keys:**
 
 | Key | Required | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `app` | Yes | `name`, `base_url`, `auth_entry_path` |
+| `app.auth_allowed_origins` | No | Exact HTTP(S) origins that the CLI may follow during browser-driven authentication; defaults to none beyond `base_url` |
 | `credentials_source` | Yes | Path to the env file holding test credentials — **never inline literals** |
 | `test_id_attribute` | Yes | Mirrors the Project Profile (`data-cy` by default) |
 | `business_domains[]` | Yes | `name`, `route_prefix`, `feature_id` (+ optional `note`). Use `FEAT-UNKNOWN` when no Feature entity exists yet |
@@ -174,6 +177,10 @@ form_fixtures:
 **Credential rule:** credentials are referenced via `credentials_source` (an env file) or `env:VAR_NAME`
 placeholders. A literal credential value anywhere in `seed.yaml` is a **security violation** — the file must be
 corrected before proceeding.
+
+When `credentials_source` is `env:VAR_NAME`, the environment variable names the local env-file path. The CLI
+reads that file inside its process; it never prints credential values. Add only exact, user-approved identity
+provider origins to `app.auth_allowed_origins`; direct CLI `goto` commands remain limited to `app.base_url`.
 
 ### form_fixtures sourcing cascade (how a field value is resolved)
 
@@ -194,7 +201,7 @@ After a successful form fill and submission, probe each text input and scan the 
 to capture error `data-cy` elements visible only in the invalid state:
 
 | Probe | Input | What to observe |
-|---|---|---|
+| --- | --- | --- |
 | Special characters | `<>'"&\` | Inline error, silent strip, or truncation |
 | Oversized input | 200+ characters | Character counter, truncation, or rejection message |
 | Wrong type | Text in a numeric/date field | Inline validation message or rejection |
@@ -221,12 +228,14 @@ tells downstream generators (PageObject, data-cy-instrument) how to map these no
   "generated": "2026-06-08T12:00:00Z",
   "scan_version": "v1.9.2-36-g6660993",
   "test_id_attribute": "data-cy",
+  "pageobjects_without_route": ["playwright/pages/SharedNavigationPage.ts"],
   "routes": [
     {
       "url": "/login",
       "title": "App - Login",
       "pageobject_path": "playwright/pages/LoginPage.ts",
       "feature_id": "FEAT-001",
+      "scan_status": "scanned",
       "last_scanned": "2026-05-28T13:32:00Z",
       "note": "Optional scan provenance.",
       "elements": [
@@ -252,18 +261,24 @@ tells downstream generators (PageObject, data-cy-instrument) how to map these no
 **Route object fields:**
 
 | Field | Required | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `url` | Yes | Route path; use `{param}` for dynamic segments. `modal:<host-route>` for dialog-only surfaces |
 | `title` | Yes | Document/page title at scan time |
 | `pageobject_path` | Yes | Repo-relative path to the PageObject file |
 | `feature_id` | Yes | Living-doc Feature ID, or `FEAT-UNKNOWN` |
-| `last_scanned` | Yes | ISO 8601 timestamp; surfaces stale entries |
-| `elements[]` | Yes | Discovered test-id elements: `{ "test_id": <id>, "tag": <html-tag>, "label": <text\|null>, "note"?: <scan note> }`. `test_id` is normalized and maps to root `test_id_attribute` downstream. |
-| `coverage_gaps[]` | Yes | Interactive elements lacking a test-id: `{ "tag", "text"\|"ariaLabel"\|"role"\|"type", "suggested_test_id", "note"? }`. Empty array = fully instrumented. `suggested_test_id` is normalized. |
+| `scan_status` | Yes | `scanned` or `not_scanned`; every route declares whether it was visited and verified |
+| `last_scanned` | When scanned | ISO 8601 timestamp; required with `elements[]` and `coverage_gaps[]` only when `scan_status: scanned` |
+| `elements[]` | When scanned | Discovered test-id elements: `{ "test_id": <id>, "tag": <html-tag>, "label": <text\|null>, "note"?: <scan note> }`. `test_id` is normalized and maps to root `test_id_attribute` downstream. |
+| `coverage_gaps[]` | When scanned | Interactive elements lacking a test-id: `{ "tag", "text"\|"label"\|"placeholder"\|"ariaLabel"\|"role"\|"type", "suggested_test_id", "note"? }`. Empty array = fully instrumented. `suggested_test_id` is normalized. |
 | `navigation_context` | Yes | **String** — how to reach the route (prose). Reused across sessions |
 | `note` | No | Scan provenance for the route as a whole |
 | `open_actions_menu` | No | Context-menu contents keyed by context (e.g. owned vs non-owned) |
 | `field_constraints[]` | No | Per-field validation findings: `{ field, max_length?, special_chars?, duplicate?, duplicate_error_test_id?, allowed_format?, real_world_required? }` |
+
+`pageobjects_without_route` is an optional top-level array for existing shared/helper PageObjects that do not have
+their own navigable route. The drift checker verifies these paths separately. A `not_scanned` route keeps its
+required identity and navigation fields but must not be assigned a fabricated `last_scanned` timestamp or
+invented scan evidence.
 
 > **Normalized test_id keys:** The manifest uses `test_id` (not `data-cy`) and `suggested_test_id` (not `suggestedDataCy`)
 > as fixed, attribute-agnostic keys. The root-level `test_id_attribute` (mirrors Project Profile) tells downstream
@@ -274,7 +289,7 @@ tells downstream generators (PageObject, data-cy-instrument) how to map these no
 ### Lifecycle
 
 | Event | What happens |
-|---|---|
+| --- | --- |
 | First form encountered | The sourcing cascade is applied; the form is filled; validation is probed |
 | `real-world` value missing | User-assist pause → value saved to `form_fixtures` with `source: user_provided` |
 | Validation probe finds a new `data-cy` | Added to the route `elements[]`; flagged as a `field_validation` Functionality candidate |
@@ -287,7 +302,7 @@ tells downstream generators (PageObject, data-cy-instrument) how to map these no
 ## What each `living-doc-bdd-copilot` skill creates or consumes
 
 | Skill | Creates | Reads |
-|---|---|---|
+| --- | --- | --- |
 | `living-doc-create-user-story` | User Story entity | Feature entities |
 | `living-doc-create-feature` | Feature entity | User Story entities |
 | `living-doc-create-functionality` | Functionality entity + Functionality feature file stub | Feature entity |

@@ -73,7 +73,7 @@
     {
       "id": 6,
       "category": "paraphrase",
-      "prompt": "Our login page was redesigned and the Playwright tests are all failing because the selectors are wrong. Can you help?",
+      "prompt": "Our login page was redesigned and the Playwright tests are all failing because the selectors are wrong. Use backend=mcp to help.",
       "requires": ["mcp-playwright"],
       "expected_output": "This is a Maintain mode request. Agent rescans the login page, diffs LoginPage selectors against the current DOM, and identifies which selector constants are broken. Outputs BREAKING CHANGE entries for each missing selector and proposes the updated data-testid values. Updates the selector constants in LoginPage while preserving existing method logic. Flags any remaining positional selectors for the dev team to add proper data-testid attributes.",
       "files": [],
@@ -149,41 +149,41 @@
       "id": 11,
       "category": "edge-case",
       "prompt": "During a Maintain mode rescan, a route /admin/orders requires a multi-step authentication flow to reach. How should this be handled?",
-      "expected_output": "Check the manifest entry for /admin/orders for its navigation_context (a prose string describing how to reach the route, e.g. 'log in, open the admin panel, click the Orders tab'). If a navigation_context is recorded, follow those steps instead of rediscovering the route from scratch. If it is empty or missing, prompt the team to add it to the manifest route so future rescans can navigate to authenticated/multi-step routes reliably. Never skip a route just because it requires authentication — use the authentication strategy appropriate to the auth type (cookie/session, OAuth token injection, or TOTP).",
+      "expected_output": "Check the manifest entry for /admin/orders for its navigation_context (a prose string describing how to reach the route, e.g. 'log in, open the admin panel, click the Orders tab'). If a navigation_context is recorded, follow those steps instead of rediscovering the route from scratch. If it is empty or missing, prompt the team to add it to the manifest route so future rescans can navigate to authenticated/multi-step routes reliably. Never skip a route just because it requires authentication — use the supported login flow for the selected backend, and pause for user interaction on MFA or CAPTCHA rather than injecting tokens or bypassing the challenge.",
       "files": [],
       "expectations": [
         "Reads the route's navigation_context string from the manifest",
         "Uses the recorded navigation context if available",
         "Prompts to add navigation_context if missing",
         "Does not skip the route due to authentication requirement",
-        "Names appropriate auth strategy for the auth type"
+        "Uses the selected backend's supported auth flow",
+        "Pauses for MFA or CAPTCHA instead of attempting a bypass"
       ]
     },
     {
       "id": 12,
-      "category": "negative",
-      "prompt": "Scan this webapp and generate PageObjects. The MCP Playwright server is not running.",
-      "expected_output": "Agent performs the MCP pre-flight check by attempting to call an MCP Playwright browser tool (e.g. the browser_snapshot tool exposed by the @playwright/mcp server). The call fails. Agent stops immediately and outputs: 'MCP Playwright server is not available. This skill requires the @playwright/mcp (or equivalent) MCP server to be running and connected. Please enable it in your VS Code MCP configuration (.vscode/mcp.json or user settings) and restart the agent session, then retry.' Agent does NOT fall back to static sources (route configs, OpenAPI, guided traversal) as a substitute for the crawl. No seed assembly, DOM inspection, or PageObject generation is attempted.",
+      "category": "happy-path",
+      "prompt": "Scan a new app and generate PageObjects. No Playwright MCP server is configured, and the consuming project's package.json has no Playwright dependency. How do you proceed?",
+      "expected_output": "Agent selects the skill-bundled CLI by default. It resolves the installed living-doc-pageobject-scan skill directory, installs the skill's dependencies and Chromium using the documented commands, then runs the CLI from the consuming project root with --check-config before starting the persistent browser session. It does not add scanner dependencies or scripts to the consuming project's package.json. If the skill runtime cannot be installed or launched, it gives the exact setup command and stops; it does not claim a live scan from static route data.",
       "files": [],
       "expectations": [
-        "Performs MCP pre-flight check before any other step",
-        "Detects that the MCP Playwright browser tools are unavailable",
-        "Stops immediately — does not proceed to seed assembly or crawl",
-        "Outputs the exact stop message naming the missing MCP server",
-        "Does NOT fall back to static sources (route config, OpenAPI, guided traversal) as a crawl substitute",
-        "Instructs user to enable the MCP server and retry"
+        "Defaults to the CLI bundled inside living-doc-pageobject-scan",
+        "Installs dependencies and Chromium under the skill directory, not the consuming project",
+        "Runs the offline config check before starting the browser session",
+        "Does not report a live scan without a running browser session",
+        "Does not require or modify the consuming project's package.json"
       ]
     },
     {
       "id": 13,
       "category": "negative",
-      "prompt": "Re-scan the manifest after the latest UI update. The MCP Playwright server is unavailable.",
-      "expected_output": "Agent performs the MCP pre-flight check at the start of Maintain mode. The call to an MCP Playwright browser tool fails. Agent stops and outputs: 'MCP Playwright server is not available. Please enable it in your VS Code MCP configuration and restart the agent session, then retry.' Agent does not attempt to diff the manifest, update selectors, or infer DOM changes from static files.",
+      "prompt": "The user explicitly selected backend=mcp for a RE-SCAN, but the MCP Playwright server is unavailable. What should the agent do?",
+      "expected_output": "The explicit backend=mcp choice wins. The agent checks MCP availability, reports that the selected backend is unavailable, and stops without switching to the bundled CLI or inferring DOM changes from static files. It does not update selectors or the manifest without a live browser.",
       "files": [],
       "expectations": [
-        "Pre-flight check runs before entering RE-SCAN or HEALING scope",
-        "Stops on MCP unavailability — does not attempt static diff or inference",
-        "Outputs the stop message naming the missing MCP server",
+        "Honors explicit backend=mcp selection",
+        "Stops when the selected MCP backend is unavailable",
+        "Does not silently fall back to the CLI",
         "Does not touch manifest.json or PageObject files without a live DOM"
       ]
     },
@@ -191,10 +191,11 @@
       "id": 14,
       "category": "output-format",
       "prompt": "Show the structure of the manifest.json a Create-mode scan should write for the /login route.",
-      "expected_output": "Output is a JSON object whose top level has 'generated', 'scan_version', and 'routes'. 'routes' is a JSON ARRAY of route objects, not an object keyed by path. Each element in 'elements[]' uses the normalized key 'test_id' (not attribute-specific 'data-cy' or 'data_cy'), and each coverage_gap uses 'suggested_test_id' (not 'suggestedDataCy' or 'suggested_data_cy'). The root-level 'test_id_attribute' tells downstream generators what HTML attribute (e.g. data-cy) these normalized keys map to. 'navigation_context' is a prose STRING, not an object. The closeout step validates the file with validate_artifacts.py manifest --canonicalize, which sorts routes by url and rewrites with sorted keys for stable diffs.",
+      "expected_output": "Output is a JSON object whose top level has 'generated', 'scan_version', and 'routes'. 'routes' is a JSON ARRAY of route objects, not an object keyed by path. Every route declares scan_status; a scanned route includes last_scanned, elements, and coverage_gaps, while a not_scanned route does not invent scan evidence. Each element in 'elements[]' uses the normalized key 'test_id' (not attribute-specific 'data-cy' or 'data_cy'), and each coverage_gap uses 'suggested_test_id' (not 'suggestedDataCy' or 'suggested_data_cy'). The root-level 'test_id_attribute' tells downstream generators what HTML attribute (e.g. data-cy) these normalized keys map to. 'navigation_context' is a prose STRING, not an object. The closeout step validates the file with validate_artifacts.py manifest --canonicalize, which sorts routes by url and rewrites with sorted keys for stable diffs.",
       "files": [],
       "expectations": [
         "routes is a JSON array of route objects, inside an object-shaped manifest root (manifest_shape: object)",
+        "Every route declares scan_status; scanned routes carry scan evidence and not_scanned routes do not fabricate it",
         "Element keys use normalized 'test_id', not 'data-cy' or 'data_cy'",
         "Gap keys use normalized 'suggested_test_id', not 'suggestedDataCy' or 'suggested_data_cy'",
         "navigation_context is a string, not an object",
@@ -239,6 +240,21 @@
       ],
       "id": 17,
       "files": []
+    },
+    {
+      "id": 18,
+      "category": "happy-path",
+      "prompt": "We have not looked at the app in months. Do a broad, read-only inventory of routes, navigation, and test-id coverage; do not modify any artifacts.",
+      "requires": ["project-fixture"],
+      "expected_output": "The agent selects EXPLORATORY INVENTORY (read-only), loads the existing seed and manifest as its baseline, authenticates with the selected backend, and inspects known and safely discoverable same-origin routes. It reports route-by-route progress and ADDED, CHANGED, MISSING, and NOT REACHED findings. It does not submit forms or trigger data-changing actions, edit seed/manifest/PageObjects/Gherkin, or treat an unvisited route as removed.",
+      "files": [],
+      "expectations": [
+        "Selects EXPLORATORY INVENTORY rather than full RE-SCAN or HEALING",
+        "Reads the seed and manifest as a read-only baseline",
+        "Reports progress at route boundaries and summarizes route/coverage changes",
+        "Does not modify seed, manifest, PageObjects, headers, or feature files",
+        "Treats routes not reached as NOT REACHED, not as removed"
+      ]
     }
   ]
 }

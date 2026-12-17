@@ -2,10 +2,10 @@
 name: living-doc-pageobject-scan
 description: >
   Discover, create, and maintain PageObject classes for webapp exploration.
-  Covers seed.yaml assembly, MCP Playwright crawl, entity harvesting, PageObject generation,
+  Covers seed.yaml assembly, CLI or MCP Playwright crawl, entity harvesting, PageObject generation,
   Functionality stubs, and manifest.json output.
-  Three scopes: CREATE (first scan), RE-SCAN (full manifest refresh after UI changes),
-  HEALING (fix selector drift in failing tests only).
+  Four modes: CREATE (first scan), EXPLORATORY INVENTORY (read-only route discovery),
+  RE-SCAN (full manifest refresh after UI changes), and HEALING (selector drift in failing tests only).
   Triggers on: "scan this webapp", "generate pageobjects", "crawl the UI", "discover routes",
   "seed.yaml", "manifest.json", "first scan", "create page objects", "pageobject drift",
   "re-scan", "refresh manifest", "heal pageobjects", "fix failing e2e tests after UI changes",
@@ -24,28 +24,46 @@ license: Apache-2.0
 
 **Scope:** UI Features only. API surfaces such as `/api/orders` use **Functionality** entities, not PageObjects — route them to `living-doc-create-functionality`. Before any mode, load `<bdd_artifacts_dir>/.project-profile.yaml` (default `.copilot/bdd/.project-profile.yaml`) for the test-id attribute, paths, and state vocabularies; create it from the [Project Profile schema](../living-doc-shared/references/agentic-formats.md#project-profile-config-driven-conventions) on first run. Default paths or `data-cy` yield to the profile. **Selector preference:** `getByTestId()` (profile `test_id_attribute`, default `data-cy`) > `aria-label`/role > CSS class; positional selectors are `FRAGILE`.
 
-## Two modes
+## Modes
 
 | Mode | Input | Use when |
-|---|---|---|
+| --- | --- | --- |
 | **Create** (initial scan) | App URL or test suite root | No PageObjects exist — bootstrapping or first session on a new app |
+| **EXPLORATORY INVENTORY** (read-only) | Existing seed/manifest + current app | After long inactivity or suspected app-wide changes; report candidates without editing artifacts |
 | **Maintain — RE-SCAN** | Existing PageObject files + current app | UI refactored, new feature shipped, or significant route changes — full manifest refresh |
 | **Maintain — HEALING** | Failing test names / scenario titles | Test suite failures due to selector drift — failing tests only, do not touch passing tests |
 
-## Pre-flight: MCP Playwright availability check
+## Browser backend selection
 
-Run this check **before any crawl, scan, re-scan or heal, in every mode** — that is, before any step that touches the live app. Answering a question does not need it (see the exception below):
-1. Call any MCP Playwright browser tool with a no-op argument (for example the `*browser_snapshot*` tool from `@playwright/mcp`). Tool names vary by server build (for example `mcp_playwright2_browser_snapshot`) — use the browser tools your environment exposes; do not hardcode a prefix.
-2. On the first successful call, record the working prefix (for example `mcp_playwright2_browser_`) in `<paths.bdd_artifacts>/.session-state.md` under `mcp_browser_prefix:` and reuse it for the session.
-3. If the call succeeds, continue. If it fails or no tool is available, **stop immediately** — no static fallbacks, route-config inference, seed assembly, guided traversal, or DOM interaction. Output exactly:
+Select the backend before touching the live app. An explicit `backend=cli` or `backend=mcp` choice wins. If omitted, use the bundled CLI. `backend=auto` is an opt-in fallback: try the CLI first and use MCP only when the CLI runtime is unavailable, never when login or the application fails. Do not silently switch away from an explicitly selected backend.
 
-   > **MCP Playwright server is not available.**
-   > This skill requires the `@playwright/mcp` (or equivalent) MCP server to be running and connected.
-   > Please enable it in your VS Code MCP configuration (`.vscode/mcp.json` or user settings) and restart the agent session, then retry.
+For browser-driven OAuth/OIDC login, add only the identity provider's exact origin to `app.auth_allowed_origins` in `seed.yaml`, after the user confirms it. The CLI blocks other cross-origin top-level navigation; its `goto` command remains limited to `app.base_url`.
 
-   Do not attempt any crawl, seed assembly, or DOM interaction until the user confirms the server is available.
+### Bundled CLI setup
 
-**Questions and example answers do not need MCP.** The hard stop gates *running* a crawl, scan, re-scan or heal against the live app. When the user instead asks how something works, what an output looks like, or what this skill would produce from details they supply — a route, the elements on it, a changed selector, a failing scenario — answer from those details, with the PageObject / manifest / stub / report shape filled in, and add one line saying that a real run needs the MCP server. Hard-stop only when the request is to actually run against the app and the server is unavailable; after the stop message you may add one line naming the mode and scope you identified and what it will need (for HEALING, the failing scenario titles).
+The runner and its dependencies are shipped in this skill's `scripts/` directory; do not add a scanner or scanner dependency to the consuming application's package. Resolve `<skill_dir>` from this skill's installed path, then run once:
+
+```bash
+npm --prefix "<skill_dir>/scripts" install
+"<skill_dir>/scripts/node_modules/.bin/playwright" install chromium
+```
+
+From the consuming project root, validate configuration without opening a browser, then start the persistent session:
+
+```bash
+node "<skill_dir>/scripts/bdd-rescan-cli.mjs" --project-root "$PWD" --check-config
+node "<skill_dir>/scripts/bdd-rescan-cli.mjs" --project-root "$PWD"
+```
+
+Add `--headed` to watch the browser or `--diagnostic-auth` to emit redacted navigation and same-origin HTTP diagnostics. The runner reads the Project Profile, seed, manifest, and `credentials_source`; it never prints credentials or form-fill values. It keeps one browser context open and accepts one JSON object per stdin line: `status`, `snapshot`, `scan`, `goto`, `click`, `fill`, `wait`, `upload`, `screenshot`, or `quit`. `goto` is restricted to the configured app origin and screenshots/uploads must stay within the project root.
+
+If the selected CLI dependencies or browser are unavailable, stop with the exact install command; do not replace a failed login or application request with MCP or static inference. External identity challenges, MFA, and CAPTCHA require the user's interaction; never bypass them.
+
+### MCP backend
+
+When `backend=mcp` is selected, call an available Playwright browser tool with a no-op argument before interacting. Tool names vary by server build; use the exposed tools rather than hard-coding a prefix. Record a working prefix in `<paths.bdd_artifacts>/.session-state.md` under `mcp_browser_prefix:` and reuse it for the session. If the selected MCP backend is unavailable, stop and say so; do not silently switch to the CLI.
+
+**Questions and examples do not need a browser backend.** Answer from supplied details and distinguish that from a live crawl.
 
 ## Indentation is significant
 
@@ -80,7 +98,7 @@ Before crawling: (1) find `seed.yaml` (`base_url:`) and `manifest.json` (`pageob
 Collect seed content from any available source:
 
 | Source | Behaviour |
-|---|---|
+| --- | --- |
 | **A — Living documentation** | Extract Feature names, US titles, AC texts, and primary routes. |
 | **B — Sitemap / route config** | Parse router config or `sitemap.xml` for URL paths. |
 | **C — OpenAPI / Swagger** | Extract endpoint paths; map REST resources to UI screens where obvious. |
@@ -91,7 +109,7 @@ Collect seed content from any available source:
 
 ### Step 1 — Crawl
 
-Navigate each route in `seed.yaml` via MCP Playwright. Snapshot the DOM; identify interactive elements, forms, links, and significant UI surfaces; follow links to routes not yet in the manifest.
+Navigate each route in `seed.yaml` via the selected backend. Snapshot the DOM; identify interactive elements, forms, links, and significant UI surfaces; follow links to routes not yet in the manifest.
 
 **Crawl rules:** record parameterised values read from the DOM (domain ID, version, feed ID, etc.) under `seed.yaml known_entities` with `id`, `version`, `name`, `status`, `owner`, `note`; before navigating `/path/{id}/{version}`, check `known_entities` for a value owned by the current test user and fall back to user-assist pause only if none exists; close modals/overlays (Cancel → × → Escape) before moving on.
 
@@ -100,31 +118,33 @@ Repeat until coverage plateau — no new surfaces in the last full iteration.
 ### Step 2 — Auth handling
 
 | Auth type | Strategy |
-|---|---|
-| Cookie/session | Log in once via Playwright `storageState`; reuse across routes. |
-| OAuth/OIDC | Inject a pre-issued test token via `localStorage` or `Authorization` header. |
-| MFA-protected | Use test account with MFA disabled, or TOTP library with known seed. |
-| Multi-step wizard | Parse existing step definitions to reconstruct navigation sequence. |
+| --- | --- |
+| Cookie/session | Use a project-provided storage state only when its source and scope are documented; otherwise use the real login flow. |
+| OAuth/OIDC | Follow the supported interactive login flow. Pause for an external identity challenge; do not inject or forge tokens. |
+| MFA-protected | Ask the user to complete the challenge or use a documented test account flow; never bypass MFA. |
+| Multi-step wizard | Read recorded `navigation_context` and existing step definitions to reconstruct the route. |
+
+With the CLI backend, the identity provider origin must be listed under `app.auth_allowed_origins`. Use `--headed` when the user needs to complete an interactive identity challenge. Never add an origin or bypass MFA/CAPTCHA without user direction.
 
 ### Step 3 — Form traversal (deep exploration)
 
 Resolve field values using the **`form_fixtures` sourcing cascade** (see [agentic-formats](../living-doc-shared/references/agentic-formats.md#form_fixtures-sourcing-cascade-how-a-field-value-is-resolved)): (1) `seed.yaml form_fixtures`; (2) copied/derived value from an existing entity; (3) inferred `fake` value from label + placeholder + tooltip; (4) user-assist pause for `real-world` fields and record `source: user_provided`.
 
-Skip `condition`-gated fields until the controlling field has the required value. After submit, probe each text input for special characters (`<>'"&\``), oversized input (200+ chars), wrong type, and duplicate value; after each probe, run the core scan to capture error elements (in the profile `test_id_attribute`) visible only in error state and record them in `field_constraints[]`.
+Skip `condition`-gated fields until the controlling field has the required value. After submit, probe each text input for special characters (`<>'"&\``), oversized input (200+ chars), wrong type, and duplicate value; after each probe, run the core scan to capture error elements (in the profile`test_id_attribute`) visible only in error state and record them in`field_constraints[]`.
 
 #### Angular CPS component interactions
 
 > **Angular-specific.** For React/Vue, adapt component resolution; all other steps stay the same.
 
 | Component | Correct interaction |
-|---|---|
-| `cps-radio-group` | `browser_click` the inner `<label>` or `<span>` matching option text. Do NOT use `fill()`. |
-| `cps-select` | `browser_click` to open portal, then `browser_click` `<li>` by text. |
-| `cps-autocomplete` | `browser_type` into inner `<input>`, wait for dropdown, `browser_click` option. |
-| `cps-switch` / `cps-checkbox` | `browser_click` the wrapper. |
-| `app-text-editor` (rich text) | `browser_click` `contenteditable` child, then `browser_type`. |
-| `cps-button` | `browser_click` the inner `<button>` (or `evaluate`: `el.querySelector('button').click()`). |
-| `input[type=file]` | the MCP browser file-upload tool or `page.setInputFiles()` with fixture path from `seed.yaml`. |
+| --- | --- |
+| `cps-radio-group` | Click the inner `<label>` or `<span>` matching option text. Do NOT use `fill()`. |
+| `cps-select` | Click to open the portal, then click the `<li>` by text. |
+| `cps-autocomplete` | Fill the inner `<input>`, wait for the dropdown, then click the option. |
+| `cps-switch` / `cps-checkbox` | Click the wrapper. |
+| `app-text-editor` (rich text) | Fill the `contenteditable` child. |
+| `cps-button` | Click the inner `<button>`; the bundled CLI resolves it when the test-id is on the wrapper. |
+| `input[type=file]` | Use the selected backend's upload operation with a fixture path from `seed.yaml`. |
 
 After interacting with a required field (e.g. `cps-radio-group`), re-check whether gated buttons (Continue, Save) are now enabled.
 
@@ -201,6 +221,7 @@ For each discovered behavior, propose a stub named `<Feature name> - <behavior p
 Output to `<feature_dirs.functionality>/func-<nnn>-<kebab>.feature` (default `features/liv_doc_func/`) with `@FUNC_ID:FUNC-UNKNOWN`. Promote via `living-doc-create-functionality` once IDs are assigned.
 
 **Post-Create pipeline:**
+
 - Non-empty `coverage_gaps` in the manifest → trigger `data-cy-instrument` to add missing `data-cy` attributes.
 - PageObjects with `FEAT-UNKNOWN` placeholders → create Feature entities using `living-doc-create-feature`.
 - Functionality stubs with `FUNC-UNKNOWN` → register Functionalities using `living-doc-create-functionality`.
@@ -212,7 +233,7 @@ Use when automated crawling cannot proceed: multi-step wizards, auth flows, role
 
 1. Screenshot and show the user what the agent sees.
 2. Ask: *"I've reached a decision point at [URL]. What should I do next?"*
-3. Execute the action via MCP Playwright.
+3. Execute the action via the selected browser backend.
 4. Append to `seed.yaml guided_steps`:
 
 ```yaml
@@ -224,16 +245,16 @@ guided_steps:
     note: "Test Visa card"
 ```
 
-5. Continue crawl.
+1. Continue crawl.
 
 **CAPTCHA:** pause, ask the user to solve it manually, continue after confirmation, record `action: captcha_solved`.
 
 ## Maintain mode
 
-**Pre-flight:** before re-visiting routes or healing, run the MCP availability check above; stop if unavailable. Migrating an existing header (below) is a static script and needs no MCP. Maintain mode has two scopes — activate the one that matches the trigger.
+**Pre-flight:** select and verify the backend above before re-visiting routes or healing. Migrating an existing header (below) is a static script and needs no browser backend. Maintain mode has two scopes — activate the one that matches the trigger.
 
 | Scope | Trigger | Breadth |
-|---|---|---|
+| --- | --- | --- |
 | **RE-SCAN** | New feature shipped, UI refactored, or significant route changes | Full manifest — all routes re-visited, new routes actively discovered |
 | **HEALING** | Test suite failures due to selector drift or PageObject mismatch | Failing tests only — do not touch passing tests or unrelated PageObjects |
 
@@ -290,7 +311,7 @@ Before navigating an authenticated or multi-step route (for example `/admin/orde
 Navigate each route using the recorded `navigation_context` if present. For each selector:
 
 | State | Action |
-|---|---|
+| --- | --- |
 | Present, unchanged — the selector resolves to the same element | No action |
 | Present, changed — the selector still resolves, but the element's recorded details (label, type, position) changed | Update constant; log `UPDATED` with new value |
 | Missing — the selector no longer resolves, including a test id that was renamed | Flag `BREAKING CHANGE`; annotate constant `# BREAKING`; if the same element is found under a new id, propose it as the replacement; never auto-delete |
@@ -298,6 +319,7 @@ Navigate each route using the recorded `navigation_context` if present. For each
 Propose additions for new elements. Update selector constants only; never auto-delete methods. If any remaining selector is positional, flag it `FRAGILE` and recommend adding a stable test-id/data-testid attribute.
 
 **Actively discover new routes** — do not limit discovery to routes already in `manifest.json`. On each snapshot:
+
 - Find all `<a href>` links that resolve to new paths not yet in the manifest.
 - Find buttons whose purpose suggests navigation (e.g. "Create order", "View details") — click them and record the resulting URL.
 - Find tab panels, side-nav items, and wizard steps that expose sub-routes.
@@ -326,6 +348,7 @@ Preferred phrasing: `Linked step: "When the customer confirms the order" (checko
 After confirming changes: set `last_scanned`, update `elements`, `coverage_gaps`, and `navigation_context`; add new surfaces; mark removed surfaces as `deprecated`; generate scenarios for newly discovered ACs via `living-doc-scenario-creator`.
 
 **Post-RE-SCAN pipeline:**
+
 - Non-empty `coverage_gaps` → trigger `data-cy-instrument` to add missing `data-cy` attributes.
 - New routes without PageObjects → continue in Create mode for those surfaces.
 - Deprecated surfaces → trigger `bdd-maintain` REMOVE mode to clean up associated automation files.
@@ -335,7 +358,7 @@ After confirming changes: set `last_scanned`, update `elements`, `coverage_gaps`
 **Before starting:** require the failing scenario titles; do not proceed without a confirmed scope.
 
 1. Trace each failing scenario to its PageObject and step definition.
-2. Navigate to the affected page via MCP Playwright; snapshot the current DOM.
+2. Navigate to the affected page via the selected backend; snapshot the current DOM.
 3. Find updated element IDs or selectors; update only the affected PageObject(s).
 4. Verify the step definition binding still resolves; fix if broken.
 5. Re-run only the previously failing tests to confirm healing. Do not re-run the full suite.
@@ -344,10 +367,10 @@ After confirming changes: set `last_scanned`, update `elements`, `coverage_gaps`
 
 ## Manifest schema
 
-`manifest.json` `routes` is a **JSON array** of route objects. Each entry uses normalized `test_id` for elements, `suggested_test_id` for gaps, and a **string** `navigation_context`. Root-level `test_id_attribute` metadata maps these keys to the configured HTML attribute. The authoritative schema (route fields, `coverage_gaps[]`, optional `open_actions_menu`, `field_constraints[]`) lives in [agentic-formats — manifest.json](../living-doc-shared/references/agentic-formats.md#manifestjson-exploration-manifest). Do not emit object-keyed routes, `test_id_*` snake-case variants, or object `navigation_context`.
+`manifest.json` `routes` is a **JSON array** of route objects. Each entry uses normalized `test_id` for elements, `suggested_test_id` for gaps, a `scan_status` (`scanned` or `not_scanned`), and a **string** `navigation_context`. A `scanned` route requires `last_scanned`, `elements`, and `coverage_gaps`; a `not_scanned` route must not be assigned fabricated scan evidence. Root-level `test_id_attribute` metadata maps normalized keys to the configured HTML attribute. The optional top-level `pageobjects_without_route` lists existing shared/helper PageObjects. The authoritative schema lives in [agentic-formats — manifest.json](../living-doc-shared/references/agentic-formats.md#manifestjson-exploration-manifest). Do not emit object-keyed routes, legacy attribute-specific keys, or object `navigation_context`.
 
 ```json
-{"test_id_attribute":"data-cy","routes":[{"elements":[{"test_id":"confirm-order-btn"}],"coverage_gaps":[{"suggested_test_id":"promo-info"}],"navigation_context":"log in, open checkout"}]}
+{"test_id_attribute":"data-cy","routes":[{"url":"/checkout","scan_status":"scanned","last_scanned":"<ISO-8601>","elements":[{"test_id":"confirm-order-btn","tag":"button"}],"coverage_gaps":[],"navigation_context":"log in, open checkout"}]}
 ```
 
 Before closeout, validate and canonicalize with `python scripts/validate_artifacts.py manifest <bdd_artifacts>/manifest.json --canonicalize`.
@@ -357,7 +380,7 @@ Before closeout, validate and canonicalize with `python scripts/validate_artifac
 All paths come from the Project Profile (`paths.*`, `feature_dirs.*`); the defaults below match the reference project.
 
 | Artifact | Location (default) |
-|---|---|
+| --- | --- |
 | PageObject files | `<paths.pageobjects>/<ScreenName>Page.ts` |
 | Feature link | Full living-doc header block in the PageObject file (see schema ref) |
 | Functionality stubs | `<feature_dirs.functionality>/func-<nnn>-<kebab>.feature` |
@@ -369,7 +392,7 @@ All paths come from the Project Profile (`paths.*`, `feature_dirs.*`); the defau
 Before reporting the scan complete, run the artifact validators and **do not finish while any error remains**:
 
 ```bash
-# Canonicalize (sort routes by url, elements by data-cy) AND validate in one step:
+# Canonicalize (sort routes by url, elements by test_id) AND validate in one step:
 python scripts/validate_artifacts.py manifest <bdd_artifacts>/manifest.json --canonicalize
 python scripts/validate_artifacts.py seed     <bdd_artifacts>/seed.yaml
 ```
@@ -384,7 +407,7 @@ python scripts/validate_artifacts.py seed     <bdd_artifacts>/seed.yaml
 This skill discovers or maintains PageObjects from a live UI. It does **not** generate Gherkin scenarios; use `living-doc-scenario-creator` for scenario generation from User Stories or ACs.
 
 | Request | Correct skill |
-|---|---|
+| --- | --- |
 | Generate BDD scenarios for a User Story | `living-doc-scenario-creator` |
 | Create a User Story for this screen | `living-doc-create-user-story` |
 | Resolve missing `data-cy` attributes | `data-cy-instrument` |

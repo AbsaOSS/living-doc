@@ -11,8 +11,8 @@ Not here: this repository's own dev agents, which live in the root `.claude/agen
 ## Layout
 
 | Path | Holds |
-|---|---|
-| `.claude/skills/<name>/` | `SKILL.md`, `scripts/` with `test_*.py` beside each script, `evals/` (body `evals.json`, `trigger-eval.json`, fixtures) |
+| --- | --- |
+| `.claude/skills/<name>/` | `SKILL.md`, `scripts/` with Python `test_*.py` checks and any skill-local runtime/tests, `evals/` (body `evals.json`, `trigger-eval.json`, fixtures) |
 | `.claude/skills/living-doc-shared/` | `lib/` (shared Python), `references/` (canon copies, `agentic-formats.md`, JSON schemas) |
 | `.github/agents/` | the shipped agent |
 | `agents/evals/` | the agent's evals |
@@ -23,6 +23,7 @@ Not here: this repository's own dev agents, which live in the root `.claude/agen
 ## Conventions
 
 - `test_*.py` files are standalone scripts with `__test__ = False`: run each with `python`, as CI does. A bare `pytest` collects none and passes.
+- The PageObject scan CLI has a skill-local Node package and offline test; install/run it with `npm --prefix agentic/.claude/skills/living-doc-pageobject-scan/scripts install` and `npm --prefix agentic/.claude/skills/living-doc-pageobject-scan/scripts test` (Node 22 in CI). Its dependencies do not belong in consuming application packages.
 - Scripts must run on Python 3.10 (the `living-doc-utilities` floor) and 3.14. Skill format validation needs 3.11+.
 - Skills write the release canon: one dash in a structural position, the four AC states with `(planned)` for backlog, authored status on User Stories and Functionalities only, no Feature status, no `descoped` or `future_release`.
 - A failing eval never justifies loosening the canon: fix the eval case.
