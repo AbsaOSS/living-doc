@@ -15,7 +15,9 @@ const defaultInteractiveAuthTimeout = 300_000;
 const readyTimeout = 15_000;
 const pollInterval = 250;
 const authenticatedSettleTime = 1_000;
-const editableSelector = 'input, textarea, [contenteditable="true"]';
+const editableSelector = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
+const clickTag = 'data-living-doc-click';
+const maxFormRedirects = 10;
 // Credential values for this session. Fill values are never kept: they are redacted only in their own command's error.
 const credentialSecrets = new Set();
 
@@ -259,13 +261,19 @@ async function loadConfig(options) {
   };
 }
 
-export function redact(value, secrets) {
+// Fields that name a route or a control keep their value: a username such as "admin" would otherwise rewrite test
+// ids and routes ("[redacted]-menu"). Free text, titles, labels and messages are redacted.
+// A suggested test id is made from page text, so it is redacted like that text.
+const structuralKeys = new Set(['test_id', 'path', 'target', 'auth_markers', 'file', 'origin']);
+
+export function redact(value, secrets, key = null) {
+  if (structuralKeys.has(key)) return value;
   if (typeof value === 'string') {
     return secrets.reduce((text, secret) => text.split(secret).join('[redacted]'), value);
   }
-  if (Array.isArray(value)) return value.map(item => redact(item, secrets));
+  if (Array.isArray(value)) return value.map(item => redact(item, secrets, key));
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redact(item, secrets)]));
+    return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, redact(item, secrets, name)]));
   }
   return value;
 }
@@ -345,7 +353,7 @@ function configOutput(config) {
   };
 }
 
-async function loadCredentials(config) {
+async function readCredentials(config) {
   const { usernameVar, passwordVar } = config.options;
   let username = process.env[usernameVar] || undefined;
   let password = process.env[passwordVar] || undefined;
@@ -361,6 +369,22 @@ async function loadCredentials(config) {
       if (error?.code !== 'ENOENT') throw new Error(`Unable to read the credentials_source file: ${error?.code ?? 'read error'}.`);
     }
   }
+  return { username, password, fileRead };
+}
+
+// A login id equal to a credential means the secret was written into seed.yaml: refuse it before it is printed.
+async function assertLoginIdsAreNotCredentials(config) {
+  if (!config.loginTestIds) return;
+  const { username, password } = await readCredentials(config);
+  const credentials = new Set([username, password].filter(Boolean));
+  if (Object.values(config.loginTestIds).some(testId => credentials.has(testId))) {
+    throw new Error('seed.yaml app.login_test_ids holds a credential value; it must name test ids. Values were not printed.');
+  }
+}
+
+async function loadCredentials(config) {
+  const { usernameVar, passwordVar } = config.options;
+  const { username, password, fileRead } = await readCredentials(config);
   if (username) credentialSecrets.add(username);
   if (password) credentialSecrets.add(password);
   traceAuth(config.options, 'credentials_resolved', {
@@ -384,6 +408,7 @@ function createNavigationGuard(config, options) {
   const allowedOrigins = new Set([config.baseUrl.origin, ...config.authAllowedOrigins]);
   const blocked = [];
   const redirected = [];
+  let signingIn = true;
   const isAllowed = rawUrl => {
     try {
       const url = new URL(rawUrl);
@@ -407,15 +432,75 @@ function createNavigationGuard(config, options) {
     // Context-level, so popups and new tabs are covered too. A 204 answer cancels the navigation and leaves the
     // page where it was; aborting would replace it with the browser's error page.
     async install(context) {
+      const block = async (route, url) => {
+        blocked.push(originOf(url));
+        traceAuth(options, 'navigation_blocked', safeLocation(url));
+        await route.fulfill({ status: 204, body: '' });
+      };
+      // A submitted form is sent by the runner itself: on a 307 or 308 the browser would send its body again,
+      // credentials included, and Playwright lets the browser follow every redirect hop after the first without
+      // asking the route. The runner follows those hops one by one and stops one that leaves the allowed origins
+      // before it is sent. Other navigations keep the browser's own network stack (company CAs, proxies,
+      // integrated sign-on, file uploads); their redirects are caught right after the fact.
+      // Until the login is confirmed every form goes this way, multipart too: page content can set a login form's
+      // enctype, and a login form has no files to lose. Afterwards a multipart form (a file upload) keeps the
+      // browser's network, which sends the file parts Node would not see.
+      const sendsForm = request => !['GET', 'HEAD'].includes(request.method())
+        && (signingIn || !/^multipart\//i.test(request.headers()['content-type'] ?? ''));
       await context.route('**/*', async route => {
         const request = route.request();
-        if (request.isNavigationRequest() && isTopLevel(request) && !isAllowed(request.url())) {
-          blocked.push(originOf(request.url()));
-          traceAuth(options, 'navigation_blocked', safeLocation(request.url()));
-          await route.fulfill({ status: 204, body: '' });
+        if (!request.isNavigationRequest() || !isTopLevel(request)) {
+          await route.continue();
           return;
         }
-        await route.continue();
+        if (!isAllowed(request.url())) {
+          await block(route, request.url());
+          return;
+        }
+        if (!sendsForm(request)) {
+          await route.continue();
+          return;
+        }
+        let response;
+        try {
+          response = await route.fetch({ maxRedirects: 0 });
+        } catch (error) {
+          // Node could not send it (a company CA, a proxy): the browser sends it, without the hop-by-hop check.
+          traceAuth(options, 'form_check_unavailable', {
+            ...safeLocation(request.url()),
+            reason: String(error?.message ?? error).split('\n')[0],
+          });
+          await route.continue();
+          return;
+        }
+        let url = request.url();
+        for (let hop = 0; ; hop += 1) {
+          const status = response.status();
+          const location = status >= 300 && status < 400 ? response.headers().location : undefined;
+          const target = location ? new URL(location, url).href : null;
+          if (target && !isAllowed(target)) {
+            await block(route, target);
+            return;
+          }
+          if (!target || ![307, 308].includes(status)) break;
+          if (hop >= maxFormRedirects) {
+            traceAuth(options, 'form_redirect_limit', safeLocation(url));
+            await route.abort('failed');
+            return;
+          }
+          url = target;
+          try {
+            response = await route.fetch({ url, maxRedirects: 0 });
+          } catch (error) {
+            traceAuth(options, 'form_redirect_failed', { ...safeLocation(url), reason: String(error?.message ?? error).split('\n')[0] });
+            await route.abort('failed');
+            return;
+          }
+        }
+        // The fetched body is already decoded, and its cookies are already in the context, which shares one store.
+        const headers = Object.fromEntries(Object.entries(response.headers())
+          .filter(([name]) => !['content-encoding', 'content-length', 'transfer-encoding', 'set-cookie'].includes(name)));
+        await route.fulfill({ response, headers });
       });
       // A route handler sees only the first URL of a redirect chain: watch the later hops here.
       context.on('request', request => {
@@ -426,6 +511,9 @@ function createNavigationGuard(config, options) {
     },
     drainBlocked() {
       return drain(blocked);
+    },
+    signedIn() {
+      signingIn = false;
     },
     // Origins the page reached although they are not allowed: after a server redirect, or because the page is there.
     drainEscapes(page) {
@@ -454,21 +542,29 @@ function authOriginError(origins) {
   );
 }
 
+// A test id can repeat (list rows, a hidden mobile copy): commands act on its first visible match.
+function firstVisible(locator) {
+  return locator.filter({ visible: true }).first();
+}
+
 function fillable(page, testId) {
   const target = page.getByTestId(testId);
-  return target.and(page.locator(editableSelector)).or(target.locator(editableSelector)).first();
+  return firstVisible(target.and(page.locator(editableSelector)).or(target.locator(editableSelector)));
 }
 
 // The inner button is clicked only when the test id sits on a custom-element wrapper around exactly one button;
 // a row, card or toolbar with a test id is clicked itself.
 async function clickable(page, testId) {
-  const target = page.getByTestId(testId);
-  const wrapsOneButton = await target.evaluate(
-    element => element.localName.includes('-') && element.querySelectorAll('button').length === 1,
-    undefined,
-    { timeout: readyTimeout },
-  );
-  return wrapsOneButton ? target.locator('button') : target;
+  const target = firstVisible(page.getByTestId(testId));
+  // The button is tagged and found by the tag: a locator would also reach buttons in the wrapper's shadow root.
+  const wrapsOneButton = await target.evaluate((element, tag) => {
+    for (const tagged of document.querySelectorAll(`[${tag}]`)) tagged.removeAttribute(tag);
+    const buttons = element.querySelectorAll('button');
+    if (!element.localName.includes('-') || buttons.length !== 1) return false;
+    buttons[0].setAttribute(tag, '');
+    return true;
+  }, clickTag, { timeout: readyTimeout });
+  return wrapsOneButton ? page.locator(`[${clickTag}]`) : target;
 }
 
 function passwordControl(config, page) {
@@ -535,9 +631,11 @@ async function detectLoginControls(page) {
       .at(-1);
     if (!username) return null;
     const buttons = [...document.querySelectorAll('button, input[type="submit"], input[type="image"]')];
-    const submit = (password.form
-      ? buttons.find(button => button.form === password.form && visible(button) && ['submit', 'image'].includes(button.type))
-      : undefined)
+    const formButtons = password.form
+      ? buttons.filter(button => button.form === password.form && visible(button) && ['submit', 'image'].includes(button.type))
+      : [];
+    // A form may also hold a single sign-on button: the one after the password field submits the password.
+    const submit = formButtons.find(button => follows(password, button)) ?? formButtons[0]
       ?? buttons.find(button => visible(button) && follows(password, button)
         && /^(log ?in|sign ?in|submit|continue|next)$/i.test((button.innerText || button.value || '').trim()));
     username.setAttribute(tag, 'username');
@@ -558,12 +656,27 @@ async function detectLoginControls(page) {
   };
 }
 
+// Without a submit id, Enter would submit with the form's first submit button, which may be single sign-on:
+// the submit button after the password field is the password form's own.
+async function submitAfter(page, password) {
+  const found = await password.evaluate((input, tag) => {
+    for (const tagged of document.querySelectorAll(`[${tag}="submit"]`)) tagged.removeAttribute(tag);
+    const shown = element => element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().height > 0;
+    const submits = [...(input.form?.elements ?? [])].filter(element => ['submit', 'image'].includes(element.type) && shown(element));
+    const button = submits.find(element => input.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) ?? submits[0];
+    button?.setAttribute(tag, 'submit');
+    return Boolean(button);
+  }, loginTag, { timeout: readyTimeout });
+  return found ? page.locator(`[${loginTag}="submit"]`) : null;
+}
+
 async function loginControls(config, page) {
   if (!config.loginTestIds) return detectLoginControls(page);
+  const password = fillable(page, config.loginTestIds.password);
   return {
     username: fillable(page, config.loginTestIds.username),
-    password: fillable(page, config.loginTestIds.password),
-    submit: config.loginTestIds.submit ? await clickable(page, config.loginTestIds.submit) : null,
+    password,
+    submit: config.loginTestIds.submit ? await clickable(page, config.loginTestIds.submit) : await submitAfter(page, password),
   };
 }
 
@@ -577,7 +690,7 @@ function assertOnAppOrigin(config, page) {
 
 // A marker id may repeat on the page, for example in a hidden mobile menu: the first visible one counts.
 function visibleMarker(page, testId) {
-  return page.getByTestId(testId).filter({ visible: true }).first();
+  return firstVisible(page.getByTestId(testId));
 }
 
 async function authenticate(config, page, guard) {
@@ -651,8 +764,23 @@ async function authenticate(config, page, guard) {
 
 function scanPage(page, attribute) {
   return page.evaluate(testIdAttribute => {
-    const candidateSelector = 'button,a[href],input:not([type="hidden"]),select,textarea,'
+    // Native controls, ARIA widgets, and custom controls that take focus or text without either.
+    const nativeSelector = 'button,a[href],input:not([type="hidden"]),select,textarea,'
       + '[role="button"],[role="link"],[role="tab"],[role="menuitem"]';
+    const candidateSelector = `${nativeSelector},[tabindex]:not([tabindex="-1"]),[contenteditable]:not([contenteditable="false"])`;
+    // Open shadow roots are scanned too, as Playwright's locators reach into them.
+    const deepQuery = (root, selector) => {
+      const found = [...root.querySelectorAll(selector)];
+      for (const host of [root, ...root.querySelectorAll('*')]) {
+        if (host.shadowRoot) found.push(...deepQuery(host.shadowRoot, selector));
+      }
+      return found;
+    };
+    const parentOf = element => element.parentElement ?? element.getRootNode().host ?? null;
+    const closestAcross = (element, matches) => {
+      for (let node = parentOf(element); node; node = parentOf(node)) if (matches(node)) return node;
+      return null;
+    };
     const visible = element => {
       const rect = element.getBoundingClientRect();
       const style = window.getComputedStyle(element);
@@ -673,21 +801,49 @@ function scanPage(page, attribute) {
     };
     // A control is covered by its own test id, or by a custom-element wrapper around it and nothing else.
     // A page, layout, row or card with a test id covers none of the controls inside it.
+    const hiddenFromUsers = element => element.matches('[aria-hidden="true"],[inert]')
+      || Boolean(closestAcross(element, node => node.matches('[aria-hidden="true"],[inert]')));
+    // A focusable or editable element without a native or ARIA role is a control only when it holds none and has
+    // a real box: a scroll container or a focus-trap sentinel is not.
+    const isControl = element => {
+      if (element.matches(nativeSelector)) return true;
+      const rect = element.getBoundingClientRect();
+      return rect.width > 1 && rect.height > 1 && deepQuery(element, candidateSelector).length === 0;
+    };
+    const shadowHostOf = node => (node.getRootNode() instanceof ShadowRoot ? node.getRootNode().host : null);
     const covered = element => {
       if (element.hasAttribute(testIdAttribute)) return true;
-      const holder = element.parentElement?.closest(`[${testIdAttribute}]`);
+      // A control inside the shadow tree of a component with a test id belongs to that component.
+      for (let host = shadowHostOf(element); host; host = shadowHostOf(host)) {
+        if (host.hasAttribute(testIdAttribute)) return true;
+      }
+      const holder = closestAcross(element, node => node.hasAttribute(testIdAttribute));
       return Boolean(holder) && holder.localName.includes('-') && holder.querySelectorAll(candidateSelector).length === 1;
     };
-    const elements = [...document.querySelectorAll(`[${testIdAttribute}]`)]
+    // The tab an element sits on: the ARIA tab that labels or controls its tab panel.
+    const tabOf = element => {
+      const panel = closestAcross(element, node => node.getAttribute('role') === 'tabpanel');
+      if (!panel) return null;
+      const root = panel.getRootNode();
+      const labelledBy = panel.getAttribute('aria-labelledby')?.split(/\s+/)[0];
+      const tab = (labelledBy && root.getElementById(labelledBy))
+        || (panel.id && root.querySelector(`[role="tab"][aria-controls~="${CSS.escape(panel.id)}"]`));
+      return tab ? (tab.innerText?.trim().replace(/\s+/g, ' ') || tab.getAttribute('aria-label') || null) : null;
+    };
+    const elements = deepQuery(document, `[${testIdAttribute}]`)
       .filter(shown)
-      .map(element => ({
-        test_id: element.getAttribute(testIdAttribute),
-        tag: element.localName,
-        label: labelOf(element),
-      }));
+      .map(element => {
+        const tab = tabOf(element);
+        return {
+          test_id: element.getAttribute(testIdAttribute),
+          tag: element.localName,
+          label: labelOf(element),
+          ...(tab ? { tab } : {}),
+        };
+      });
     const usedIds = new Set(elements.map(element => element.test_id));
-    const coverageGaps = [...document.querySelectorAll(candidateSelector)]
-      .filter(element => visible(element) && !covered(element))
+    const coverageGaps = deepQuery(document, candidateSelector)
+      .filter(element => visible(element) && !hiddenFromUsers(element) && isControl(element) && !covered(element))
       .map((element, index) => {
         const tag = element.localName;
         const label = labelOf(element);
@@ -703,18 +859,22 @@ function scanPage(page, attribute) {
         let suffix = 2;
         while (usedIds.has(suggestedTestId)) suggestedTestId = `missing-${slug || index + 1}-${suffix++}`;
         usedIds.add(suggestedTestId);
+        const tab = tabOf(element);
+        // A custom control with no text, label or role still needs a descriptor: an empty label says so.
+        const described = text || label || placeholder || ariaLabel || role || type;
         return {
           tag,
           ...(text ? { text } : {}),
-          ...(label ? { label } : {}),
+          ...(label || !described ? { label: label ?? null } : {}),
           ...(placeholder ? { placeholder } : {}),
           ...(ariaLabel ? { ariaLabel } : {}),
           ...(role ? { role } : {}),
           ...(type ? { type } : {}),
+          ...(tab ? { tab } : {}),
           suggested_test_id: suggestedTestId,
         };
       });
-    const links = [...document.querySelectorAll('a[href]')]
+    const links = deepQuery(document, 'a[href]')
       .filter(visible)
       .map(element => {
         const target = new URL(element.href, location.href);
@@ -732,6 +892,13 @@ function scanPage(page, attribute) {
       links,
     };
   }, attribute);
+}
+
+// How many elements carry the command's test id, when that is more than the one the command acted on.
+async function testIdMatches(page, command) {
+  if (!command.test_id) return {};
+  const count = await page.getByTestId(command.test_id).count();
+  return count > 1 ? { matches: count } : {};
 }
 
 // A path is the app's: from an identity-provider page or about:blank it resolves against app.base_url.
@@ -766,8 +933,9 @@ async function runCommand(command, page, config) {
             ? page.getByText(command.text, { exact: false }).first()
             : null;
       if (!locator) throw new Error('click requires test_id, selector, or text.');
+      const matches = await testIdMatches(page, command);
       await locator.click();
-      return { type: 'clicked', ...safeLocation(page.url()) };
+      return { type: 'clicked', ...safeLocation(page.url()), ...matches };
     }
     case 'fill': {
       if (typeof command.value !== 'string') throw new Error('fill requires a string value.');
@@ -777,12 +945,15 @@ async function runCommand(command, page, config) {
           ? page.locator(command.selector)
           : null;
       if (!locator) throw new Error('fill requires test_id or selector.');
+      const matches = await testIdMatches(page, command);
       await locator.fill(command.value);
-      return { type: 'filled', test_id: command.test_id ?? null, ...safeLocation(page.url()) };
+      return { type: 'filled', test_id: command.test_id ?? null, ...safeLocation(page.url()), ...matches };
     }
     case 'wait': {
+      const state = command.state ?? 'visible';
+      // Visible and hidden are about the first visible match; attached and detached about any match.
       const locator = command.test_id
-        ? page.getByTestId(command.test_id)
+        ? (['visible', 'hidden'].includes(state) ? firstVisible(page.getByTestId(command.test_id)) : page.getByTestId(command.test_id).first())
         : command.selector
           ? page.locator(command.selector)
           : null;
@@ -790,25 +961,27 @@ async function runCommand(command, page, config) {
       // Commands run one at a time: a wait without a limit (Playwright's 0) would block every later one.
       const timeout = command.timeout ?? readyTimeout;
       if (!Number.isFinite(timeout) || timeout <= 0) throw new Error('wait timeout must be a positive number of milliseconds.');
-      await locator.waitFor({ state: command.state ?? 'visible', timeout });
-      return { type: 'waited', ...safeLocation(page.url()) };
+      const matches = await testIdMatches(page, command);
+      await locator.waitFor({ state, timeout });
+      return { type: 'waited', ...safeLocation(page.url()), ...matches };
     }
     case 'upload': {
       if (typeof command.path !== 'string') throw new Error('upload requires a project-relative fixture path.');
+      // Uploads come from the fixtures folder only, so a page cannot ask for any other project file.
+      const fixturesPath = path.join(config.artifactsPath, 'fixtures');
+      const outsideFixtures = 'upload takes a file inside <bdd_artifacts>/fixtures/, links resolved.';
       const source = path.resolve(projectRoot, command.path);
-      if (!isInsideDirectory(projectRoot, source)) throw new Error('upload path must stay inside the project root.');
+      if (!isInsideDirectory(fixturesPath, source)) throw new Error(outsideFixtures);
       const relativePath = toPosix(path.relative(projectRoot, source));
       if (!existsSync(source)) throw new Error(`upload fixture not found: ${relativePath}`);
-      // The real file counts, so a link cannot lead out of the project or to the credentials.
+      // The real file counts, so a link cannot lead out of the fixtures or to the credentials.
       const realSource = realpathSync(source);
-      if (!isInsideDirectory(realpathSync(projectRoot), realSource)) {
-        throw new Error('upload path must stay inside the project root, links included.');
-      }
-      // A folder would be uploaded whole, past the checks below.
-      if (!statSync(realSource).isFile()) throw new Error('upload takes a file, not a folder.');
       if ([source, realSource].some(candidate => path.basename(candidate).startsWith('.env'))) {
         throw new Error('upload refuses .env files.');
       }
+      if (!isInsideDirectory(realpathSync(fixturesPath), realSource)) throw new Error(outsideFixtures);
+      // A folder would be uploaded whole, past the checks below.
+      if (!statSync(realSource).isFile()) throw new Error('upload takes a file, not a folder.');
       if (config.credentialsPath && existsSync(config.credentialsPath)) {
         const [file, credentials] = [statSync(realSource), statSync(config.credentialsPath)];
         if (file.dev === credentials.dev && file.ino === credentials.ino) {
@@ -872,6 +1045,7 @@ async function main() {
     return;
   }
   const config = await loadConfig(options);
+  await assertLoginIdsAreNotCredentials(config);
   if (options.checkConfig) {
     console.log(JSON.stringify(configOutput(config), null, 2));
     return;
@@ -918,6 +1092,7 @@ async function main() {
 
   try {
     const authMethod = await authenticate(config, page, guard);
+    guard.signedIn();
     const visibleMarkers = [];
     for (const testId of config.authMarkerIds) {
       if (await isVisible(visibleMarker(page, testId))) visibleMarkers.push(testId);

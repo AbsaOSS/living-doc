@@ -36,6 +36,7 @@ python scripts/trace_impact.py --diff changes.diff --catalog catalog.json --outp
 ```
 
 Feature registry format (add to your catalog JSON):
+
 ```json
 {
   "feature_registry": [
@@ -53,6 +54,7 @@ Feature registry format (add to your catalog JSON):
 > files and the whole impact report follows that wrong mapping.
 
 **Bootstrapping `feature_registry`:** If no registry exists, follow these steps:
+
 1. Run `living-doc-gap-finder` to list all Feature entities and their IDs.
 2. For each Feature, manually map its canonical source directory to its ID:
    - Angular: `"paths": ["src/app/pages/checkout/**"]` mirrors the module directory under `src/app/`.
@@ -78,7 +80,7 @@ If **all** changed files fall into one or more of these categories, issue a conc
 verdict and stop — do not generate a full Impact Map:
 
 | Scope | Examples | Verdict |
-|---|---|---|
+| --- | --- | --- |
 | Pure infrastructure | Kubernetes manifests, Helm charts, Terraform, Docker resource limits | **No living doc impact** |
 | Build / CI config | `Dockerfile`, GitHub Actions, `pom.xml` dependency bumps | **No living doc impact** |
 | Test-only | `*Test.java`, `*Spec.ts`, mock/stub files, test fixtures | **No living doc impact** (unless a test references an AC that no longer exists — flag that separately) |
@@ -119,6 +121,7 @@ Start from the code change (PR diff, renamed module, deleted endpoint):
    - If the module has no matching `feature_registry` entry, treat it as missing living doc coverage for impact-analysis purposes: flag a **High-impact gap**, recommend `living-doc-create-functionality`, and note that the registry mapping must be added.
 
 **Inference rule when catalog details are omitted from the prompt:** still produce the structured report using domain-derived labels rather than deferring. Examples:
+
 - `PromoService.java` → promotions / discounts Feature, promo validation / promo apply Functionalities, promo-related User Stories and ACs
 - `/v2/orders` → orders / checkout Feature, create-order / validate-order Functionalities, order creation User Stories and ACs
 - `CartValidation.java` → cart / checkout Feature, cart validation Functionalities, cart validation User Stories and ACs
@@ -173,7 +176,7 @@ that covers all affected Feature areas.
 ## Step 3 — Classify the impact level
 
 | Impact level | Criteria | Action required |
-|---|---|---|
+| --- | --- | --- |
 | **High** | AC or business rule directly changed or deleted | Must update living doc and re-run linked tests |
 | **Medium** | Module changed but business rule unchanged (refactor/rename) | Update living doc if method names referenced; confirm tests still pass |
 | **Low** | Config / infra change that alters a business flow | Update living doc if the flow change is documented; note in PR |
@@ -214,7 +217,7 @@ For re-test requests, include a **Linked Gherkin scenarios to re-run** section. 
 Before a release, confirm that all High-impact entities have been addressed:
 
 | Check | Status |
-|---|---|
+| --- | --- |
 | All High-impact ACs reviewed and updated if needed | ☐ |
 | Linked scenarios re-run to verify affected ACs | ☐ |
 | living-doc-update applied for any changed business rules | ☐ |
@@ -224,6 +227,7 @@ Produce this checklist as a PR comment or documentation artefact if requested.
 
 If the request asks for a release sign-off checklist but does not provide a concrete diff or file list, do **not** stop to ask for more data. Assume the named scope (for example "checkout refactor") includes its typical Feature areas, identify those concrete High-impact entities immediately, and produce the checklist without deferring for confirmation.
 For a checkout release/refactor, identify a concrete assumed High-impact set before the checklist, such as:
+
 - Feature: checkout / order placement
 - Functionalities: cart validation, payment processing, order confirmation
 - User Stories: place order, pay with saved payment method, declined-payment error path
@@ -267,14 +271,14 @@ Do not include speculative changes beyond the described scope.
 ## Anti-patterns to flag
 
 | Anti-pattern | Flag |
-|---|---|
+| --- | --- |
 | Changed domain logic with no Feature entity defined in the living doc | Missing living doc coverage — flag as a **High-impact gap** and recommend creating documentation with `living-doc-create-functionality` |
 | Impact analysis only covers unit/integration tests, not E2E scenarios | Incomplete impact — flag for test-e2e-standards review |
 
 ## Out-of-scope routing
 
 | Request type | Correct skill |
-|---|---|
+| --- | --- |
 | "Update a living doc entity / add a new AC" | `living-doc-update` — this skill analyses impact, it does not edit entities |
 | "Which Functionalities have no User Stories / find coverage gaps" | `living-doc-gap-finder` — gap discovery is a separate concern |
 | "Clean up BDD files for a deprecated feature" | `bdd-maintain` — deletes automation artifacts for removed entities |

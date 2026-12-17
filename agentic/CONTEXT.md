@@ -11,7 +11,7 @@ Not here: this repository's own dev agents, which live in the root `.claude/agen
 ## Layout
 
 | Path | Holds |
-|---|---|
+| --- | --- |
 | `.claude/skills/<name>/` | `SKILL.md`, `scripts/` with Python `test_*.py` checks and any skill-local runtime/tests, `evals/` (body `evals.json`, `trigger-eval.json`, fixtures) |
 | `.claude/skills/living-doc-shared/` | `lib/` (shared Python), `references/` (canon copies, `agentic-formats.md`, JSON schemas) |
 | `.github/agents/` | the shipped agent |

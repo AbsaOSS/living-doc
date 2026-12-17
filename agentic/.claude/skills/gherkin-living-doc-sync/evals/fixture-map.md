@@ -7,7 +7,7 @@ No fixture files for this skill. All evals are conversational — the skill oper
 ## Eval to fixture mapping
 
 | Eval ID | Category | Fixture file(s) | Coverage |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | happy-path | _(none — conversational)_ | Missing # AC: headers in checkout.feature — SYNC ACTION blocks per scenario |
 | 2 | happy-path | _(none)_ | AC description updated in living doc → propagate to # AC: comment in feature file |
 | 3 | happy-path | _(none)_ | Step text drift after UI rename → DRIFT DETECTED block with two fix options |
@@ -26,7 +26,7 @@ No fixture files for this skill. All evals are conversational — the skill oper
 20 entries: 14 `should_trigger=true`, 6 `should_trigger=false`
 
 | Routes to | Query count |
-|---|---|
+| --- | --- |
 | living-doc-scenario-creator | 2 |
 | gherkin-step | 1 |
 | living-doc-gap-finder | 1 |

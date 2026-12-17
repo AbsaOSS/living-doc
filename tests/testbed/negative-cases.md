@@ -31,7 +31,7 @@ One row per case in [`testbed_cases.py`](testbed_cases.py), in run order; the fu
 the full definition.
 
 | Case | Reports | What it proves |
-|---|---|---|
+| --- | --- | --- |
 | `misindented_ac_line` | `MISINDENTED_LINE` | an AC line that fits no indent level is reported at its line, with no other warning |
 
 `python tests/testbed/testbed_cases.py --list` prints the names the runner uses.

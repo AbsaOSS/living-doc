@@ -70,6 +70,8 @@ _LINK_CELL_RE = re.compile(
 )
 _NEXT_RE = re.compile(r'<(?P<url>[^>]+)>;\s*rel="next"')
 _CELL_SEPARATOR_RE = re.compile(r"(?<!\\)\|")
+# The table's separator row, `|---|` or markdownlint's `| --- |`.
+_SEPARATOR_ROW_RE = re.compile(r"^\|(?:\s*:?-+:?\s*\|)+\s*$")
 NO_WAKE = "—"
 
 
@@ -114,7 +116,7 @@ def parse_page(text: str) -> Page:
         if line.startswith("## "):
             in_table = line == "## Open debt"
             continue
-        if not in_table or not line.startswith("|") or line.startswith(("| Issue |", "|---")):
+        if not in_table or not line.startswith("|") or line.startswith("| Issue |") or _SEPARATOR_ROW_RE.match(line):
             continue
         cells = [cell.strip() for cell in _CELL_SEPARATOR_RE.split(line.strip().strip("|"))]
         link_m = _LINK_CELL_RE.match(cells[0]) if len(cells) == 4 else None

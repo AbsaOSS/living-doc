@@ -44,7 +44,7 @@ never reads the catalog and cannot tell a stale AC ID from a valid one. It repor
 findings:
 
 | Finding | Meaning |
-|---|---|
+| --- | --- |
 | `missing_ac_tag` | a scenario has no `@AC:` tag |
 | `malformed_ac_id` | an `@AC:` tag whose ID does not match the grammar |
 | `duplicate_ac_link` | the same AC linked from more than one scenario |
@@ -59,11 +59,12 @@ duplicates. **Stale AC IDs and mismatched `# AC:` / `@AC:` detail are not covere
 ## Step 1 — Detect the sync direction
 
 **Upstream dependencies:** Directions that flow from the living documentation into feature files are initiated by catalog-layer operations from `@living-doc-bdd-copilot`:
+
 - `living-doc-update` modified, added, or deprecated an AC → triggers directions 2 and 4 below
 - `living-doc-impact-analysis` identified High-impact AC changes that require resync → may trigger directions 2 and 3
 
 | Change event | Sync direction | Action |
-|---|---|---|
+| --- | --- | --- |
 | New `.feature` file added | Feature file to living doc | Link each scenario to an AC; create AC if missing |
 | User Story AC modified or added | Living doc to feature file | Update or add the corresponding scenario |
 | UI refactored (selector / method renamed) | Step text to PageObject | Update step text and `@AC:` tag if scenario intent changed; for the PageObject side of the rename (method signature or locator), load `living-doc-pageobject-scan` HEALING scope - this skill owns only the Gherkin step text, not the PageObject code |
@@ -119,6 +120,7 @@ build the list of affected scenarios before running the standard checklist:
 4. After tagging, continue with the standard checklist below to catch any remaining link issues.
 
 **Audit checklist:**
+
 1. Does every `Scenario:` / `Scenario Outline:` in living-doc files have at least one `@AC:` tag?
 2. Is the corresponding `# AC:` comment present and matching the tag's AC ID?
 3. Does the referenced AC ID exist in the living documentation?
@@ -246,7 +248,7 @@ description, and aspect if relevant) - not just the `@AC:` tag.
 ## Anti-patterns to flag
 
 | Anti-pattern | Flag |
-|---|---|
+| --- | --- |
 | Scenario with no `@AC:` tag | Missing traceability - add tag or create AC |
 | Two scenarios linked to the same AC | Usually a duplicate — review |
 | AC linked from a scenario in a different User Story's feature file | Passive cross-US coverage — permitted but note it in the sync report. Only flag if the scenario's primary intent belongs to a different User Story (misplaced scenario) |
@@ -280,7 +282,7 @@ writing one:
 ## Out-of-scope routing
 
 | Request | Use instead |
-|---|---|
+| --- | --- |
 | Writing new Gherkin scenarios from scratch | `living-doc-scenario-creator` |
 | Implementing step definition code | `gherkin-step` |
 | Finding ACs with no scenario coverage | `living-doc-gap-finder` |

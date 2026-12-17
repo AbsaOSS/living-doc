@@ -18,7 +18,7 @@ This document describes how to test, evaluate, and tune the agentic layer's `.ag
 ## Why agent testing is different from skill testing
 
 | Dimension | Skill | Agent |
-|---|---|---|
+| --- | --- | --- |
 | Trigger mechanism | `description:` field in SKILL.md YAML — auto-matched | `@agent-name` mention in Copilot Chat — manual |
 | Body loaded when? | When skill description matches your prompt | When user explicitly @-mentions the agent name |
 | What to tune | Description keywords for activation + body instructions | Body sections (scope, handoff, modes); description for documentation only |
@@ -124,7 +124,7 @@ When body evals reveal a section is wrong (wrong scope, missing tool, bad handof
 ## 5. What to tune — agent-specific checklist
 
 | Check | Good signal | Bad signal |
-|---|---|---|
+| --- | --- | --- |
 | **Scope boundaries** | Refuses work outside its Does-NOT list | Silently attempts work outside its scope |
 | **Mode activation** | RE-SCAN / HEALING / REMOVE activate on correct triggers | Wrong mode fires, or modes don't activate |
 | **Handoff clarity** | Outputs correct hand-off message to the right agent | Hands off to wrong agent or swallows the work |

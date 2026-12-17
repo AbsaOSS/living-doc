@@ -28,41 +28,46 @@ Why the ecosystem is designed as it is: the [decision archive](docs/_archive/dec
 
 ## Identifying and Reporting Bugs
 
-* **Ensure the bug has not already been reported** by searching our **[GitHub Issues](https://github.com/AbsaOSS/living-doc/issues)**.
-* If you cannot find an open issue describing the problem, use the **Bug Report** GitHub issue template to open a new one.
+- **Ensure the bug has not already been reported** by searching our **[GitHub Issues](https://github.com/AbsaOSS/living-doc/issues)**.
+- If you cannot find an open issue describing the problem, use the **Bug Report** GitHub issue template to open a new one.
 
 ## Proposing New Features
 
-* **Check if the feature has already been requested** by searching through our **[GitHub Issues](https://github.com/AbsaOSS/living-doc/issues)**.
-* If the feature request doesn't exist, feel free to create a new one, using the **Feature Request** GitHub issue template.
-* The planned epics and the known technical debt of the ecosystem's repositories are listed, by search keys, in the
+- **Check if the feature has already been requested** by searching through our **[GitHub Issues](https://github.com/AbsaOSS/living-doc/issues)**.
+- If the feature request doesn't exist, feel free to create a new one, using the **Feature Request** GitHub issue template.
+- The planned epics and the known technical debt of the ecosystem's repositories are listed, by search keys, in the
   [debt overview](docs/_backlog/debt-overview.md).
 
 ## Branch Naming
 
 Branches have to start with one of the allowed prefixes — `feature/`, `fix/`, `docs/`, `chore/` — followed immediately by the related issue number, then a short kebab-case scope: `<prefix>/<issue>-<scope>`.
 Examples:
+
 - `feature/128-add-hierarchy-support`
 - `fix/567-handle-empty-chapter`
 - `docs/203-improve-contribution-guide`
 - `chore/91-update-ci-python-version`
 
 Rename if needed before pushing:
+
 ```shell
 git branch -m fix/<issue>-<new-name>
 ```
+
 Use lowercase **kebab-case** and reflect actual scope. The issue number is required — CI (`check-pr-requirements`) rejects a branch without one.
 
 ## PR Naming
 
 PR titles have to carry the related issue number, using one of these formats: `#123: Title` or `123 - Title`.
 Examples:
+
 - `#567: Handle empty chapter`
 - `123 - Improve contribution guide`
 
 ## PR Description
 
 PR body has to also include these sections: `## Overview`, `## Release Notes`, `## Framework`, `## Related`.
+
 - **Overview** – what changed and why.
 - **Release Notes** – short, user-facing summary for the changelog.
 - **Framework** – tick one box: the change stays inside the frame of [Principles](docs/introduction/principles.md#the-frame), or names the row it bends and adds the exception there.
@@ -87,7 +92,7 @@ In every repository of the ecosystem, a PR also follows these rules:
 is needed.
 
 | Level | Pages | Rule |
-|---|---|---|
+| --- | --- | --- |
 | L0 | `README.md` | what this is, where to start |
 | L1 | `docs/introduction/` | the concept and the shape of the system |
 | L2 | `docs/guides/`, and `docs/examples/README.md`, the corpus guide | how to do one thing; may show YAML and inputs; links every reference fact |
@@ -121,7 +126,7 @@ own rules, in [`agentic/CONTRIBUTING.md`](agentic/CONTRIBUTING.md)), `tests/`, t
 4. Then only the parts the page needs:
 
 | Part | Form |
-|---|---|
+| --- | --- |
 | Principle | at most five short sentences: the core idea |
 | Fact or decision list | one line per item |
 | Option list | every available option with a one-line meaning; complete |
@@ -139,6 +144,11 @@ Two kinds of page are exempt:
 
 A new page goes into `PAGES`, `CARDS` or `REDIRECTS` in `tests/docs/pages.py`; the check fails on a tracked page
 that is on no list.
+
+**Markdown style.** Every Markdown file follows markdownlint's rules as `.markdownlint-cli2.jsonc` sets them, so an
+editor with the markdownlint extension changes nothing on save; the file lists the rules it turns off and the files it
+leaves alone (agd kit files, collector fixtures, generator output, generated copies) with the reason for each. Check
+with `npx --yes markdownlint-cli2@0.24.2 "**/*.md"`; add `--fix` to apply the fixable rules.
 
 ## Regenerating the collector snapshots
 

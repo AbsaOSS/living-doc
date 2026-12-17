@@ -69,7 +69,7 @@ Default paths are relative to the step's working directory. Where each step take
 [`generator-markdown` files](https://github.com/AbsaOSS/living-doc-generator-markdown/blob/master/docs/action.md#files).
 
 | File | Default path | Written by | Read by |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `doc-source.json` | `output/collector-gh/doc-source/doc-source.json` | `collector-gh`, mode `doc-source` | `toolkit` `normalize-docs`, `normalize-tests` and `coverage-matrix` |
 | `ui-tests.json` | `output/collector-gh/ui-tests/ui-tests.json` | `collector-gh`, mode `ui-tests` | `toolkit` `normalize-tests` and `coverage-matrix` |
 | `generator-ready.json` | none: the `toolkit` step's `output` names it | `toolkit` `normalize-docs` | `generator-markdown`, document type `technical-project` |
@@ -83,7 +83,7 @@ The three `toolkit` commands, one step each, and the document type each one's fi
 ([`toolkit` commands](https://github.com/AbsaOSS/living-doc-toolkit/blob/master/docs/action.md#commands)):
 
 | Command | Reads | Writes | Feeds `document-type` |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `normalize-docs` | `doc-source.json` | `generator-ready.json` | `technical-project` |
 | `normalize-tests` | `doc-source.json` and `ui-tests.json` | `ui-test-catalog.json` | `ui-test-catalog` |
 | `coverage-matrix` | `doc-source.json` and `ui-tests.json` | `coverage-matrix.json` | `coverage-matrix` |

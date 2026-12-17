@@ -3,13 +3,13 @@
 ## Fixture files
 
 | File | Description |
-|---|---|
+| --- | --- |
 | `evals/files/raw-feature-notes.md` | Discovery session notes for the Notifications Centre screen — used by the file-based eval (id=9) |
 
 ## Eval to fixture mapping
 
 | Eval ID | Category | Fixture file(s) | Coverage |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | happy-path | _(none — conversational)_ | UI surface: Checkout Page — full elicitation workflow |
 | 2 | happy-path | _(none)_ | API surface: Orders API — surface type identification |
 | 3 | regression | _(none)_ | Feature-without-a-User-Story warning (no User Stories, no Functionalities) |
@@ -30,7 +30,7 @@
 29 entries: 13 `should_trigger=true`, 16 `should_trigger=false`
 
 | Routes to | Query count |
-|---|---|
+| --- | --- |
 | living-doc-create-user-story | 1 |
 | living-doc-create-functionality | 2 |
 | living-doc-pageobject-scan | 1 |

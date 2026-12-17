@@ -9,7 +9,7 @@ The `data-cy-instrument` skill resolves missing `data-cy` (or `data-testid`) att
 The skill updates templates and PageObjects:
 
 | Output | Description |
-|--------|-------------|
+| -------- | ------------- |
 | **Gap audit** | Find all elements missing test IDs |
 | **Template instrumentation** | Add `data-cy`/`data-testid` attributes |
 | **PageObject sync** | Update selectors to `getByTestId()` |
@@ -35,7 +35,7 @@ coverage gaps
 ## Supported frameworks
 
 | Framework | Test ID | Scope |
-|-----------|---------|-------|
+| ----------- | --------- | ------- |
 | **Angular** | `data-cy` | Full: template + host binding |
 | **React** | `data-testid` | Template + PageObject sync |
 | **Vue** | `data-test` | Template + PageObject sync |
@@ -55,9 +55,8 @@ coverage gaps
 ## Testing Evals
 
 This skill has been validated with **12 test cases** covering:
+
 - Gap audit workflows
 - Angular/React/Vue template instrumentation
 - PageObject selector updates
 - Functionality promotion scenarios
-
-

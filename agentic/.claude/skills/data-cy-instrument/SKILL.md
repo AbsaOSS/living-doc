@@ -32,10 +32,12 @@ Resolves missing test-id attributes end-to-end: gap discovery in `manifest.json`
 > `data-cy` while Playwright still resolves `data-testid` (or the reverse) makes **every**
 > `getByTestId` locator fail, at run time, with nothing in the error pointing at the mismatch.
 > Before finishing, check that the runner config agrees with the profile and say so in the answer:
+>
 > ```ts
 > // playwright.config.ts — must equal the profile's test_id_attribute
 > use: { testIdAttribute: 'data-cy' }
 > ```
+>
 > If they disagree, report it as a blocker rather than instrumenting one side of a mismatch.
 
 ---
@@ -73,6 +75,7 @@ Build a prioritised gap list before editing:
    - **Third-party component that does not forward attributes:** do **not** silently skip it. Mark it ⚠️ `needs lib support` and add a `WORK_LOG.md` §4 row with status ⚠️, element description, library name + version, and an issue-tracker link.
 
 **For “what next after a Phase 1 scan?” answers, use this explicit decision tree:**
+
 1. Decide whether each target is native/app-owned or third-party.
 2. If native/app-owned, add the configured test-id attribute in the template.
 3. If third-party and forwarding is blocked, add the ⚠️ `WORK_LOG.md` §4 row with element description, library name + version, and issue-tracker link — never silently skip it.
@@ -80,6 +83,7 @@ Build a prioritised gap list before editing:
 For this question shape, use the user-facing labels `Instrument` (template) and `Sync` (PageObject), not the internal Phase numbers.
 
 **Skip list — do not attempt to instrument these:**
+
 - Elements inside third-party library internals where the host attribute is confirmed not to propagate (e.g. `cps-table` inner paginator buttons, `cps-tab` inner `<li role="tab">`). Mark these ⚠️ "needs lib support" — add a WORK_LOG.md §4 row with status ⚠️, element description, library name/version, and a library-issue link. Do not leave silent skips.
 - Elements that require authenticated roles to render — flag as needing an integration test fixture, not a data-cy change.
 
@@ -88,6 +92,7 @@ Example `WORK_LOG.md` §4 row for a lib-limited element:
 ```md
 | ⚠️ | Checkout confirm button | MatButton (Angular Material <version>) | Cannot forward data-cy; tracked at <library issue URL> |
 ```
+
 When asked for the expected row format, emit this row shape with a specific element description (for example `Checkout confirm button`), not a generic placeholder.
 **Fill the version and the issue link only from evidence** — the version from the project's
 `package.json` or lockfile, the link from the user or the library's tracker. Never write a made-up
@@ -120,7 +125,7 @@ Before writing any test-id value, validate the candidate name.
 **Naming prefix rules:**
 
 | Prefix | Use for | Example |
-|---|---|---|
+| --- | --- | --- |
 | `btn-` | Any CTA button (`<cps-button>`, `<button>`) | `btn-request-access-rights` |
 | `tab-` | Tab host element (`<cps-tab>`, `<li role="tab">`) | `tab-version-management` |
 | `filter-` | Filter control (toggle group, dropdown used to filter) | `filter-access-status` |
@@ -133,6 +138,7 @@ Before writing any test-id value, validate the candidate name.
 | `select-` | Dropdown / select used to choose a value | `select-country-code` |
 
 **Format rules:**
+
 - Kebab-case only — no underscores, no camelCase.
 - Must be unique in the workspace: run `grep_search` for the candidate value across the app's templates (`src/**/*.html`) before writing. If already present, append a disambiguating suffix (e.g. `-header`, `-row`, `-footer`).
 - Must be descriptive enough to understand the element's purpose without context.
@@ -144,6 +150,7 @@ Before writing any test-id value, validate the candidate name.
 Add `data-cy` to the **host** Angular component element, not the inner native element.
 
 **The rule:**
+
 ```html
 <!-- ✅ correct: data-cy on the CPS host -->
 <cps-button data-cy="btn-create-draft-version" label="Create new draft version" ...>
@@ -158,6 +165,7 @@ Add `data-cy` to the **host** Angular component element, not the inner native el
 **Placement:** Add `data-cy` as the second attribute after the component tag name (or after any structural directive like `*ngIf`, `@if`, `[ngClass]`). Preserve existing attributes and indentation.
 
 **Multi-line component elements:**
+
 ```html
 <!-- Before -->
 <cps-button
@@ -176,6 +184,7 @@ Add `data-cy` to the **host** Angular component element, not the inner native el
 ```
 
 **Inline component elements:**
+
 ```html
 <!-- Before -->
 <cps-button (clicked)="openViewAccessReqSidenav(item)" color="prepared" label="View" type="borderless">
@@ -212,6 +221,7 @@ When answering a locator-conversion question, explicitly say: replace the old lo
 **Remove stub markers:** Delete any comment lines containing `⚠️ PROPOSED`, `⚠️ NOT YET IN TEMPLATE`, or `will resolve once template is updated` that relate to the now-instrumented elements.
 
 **If `coverage_gaps` is still non-empty after Sync, check in this order:**
+
 1. Did **Instrument** actually add the configured test-id attribute to the template?
 2. Did **Sync** update the PageObject locator to `getByTestId('<same-value>')`?
 3. Is the element conditionally rendered (for example `*ngIf`) and therefore absent during the scan?
@@ -219,6 +229,7 @@ When answering a locator-conversion question, explicitly say: replace the old lo
 If all four checks pass and the gap remains, add or update a `WORK_LOG.md` §4 row so the remaining blocker is tracked.
 
 **Update PageObject header comments:**
+
 - Remove the `stub-reason:` line if no un-instrumented elements remain — a PageObject header carries no `status:` field to flip; the surface is instrumented once `stub-reason:` is gone.
 
 ---
@@ -280,7 +291,7 @@ Report the following at the end of the run:
 ## Interaction with other skills
 
 | Skill | Relationship |
-|---|---|
+| --- | --- |
 | `living-doc-pageobject-scan` | Upstream — produces `manifest.json` with `coverage_gaps` and may leave `⚠️ PROPOSED` locator comments when test-id attributes are missing. `data-cy-instrument` consumes both signals, adds the attributes to templates, and updates PageObjects to use `getByTestId()`. |
 | `living-doc-pageobject-scan` RE-SCAN scope | Upstream — re-generates `coverage_gaps` after a UI change. Trigger this skill after RE-SCAN if new gaps appear. |
 | `living-doc-scenario-creator` | Downstream — after Functionalities are promoted from `planned` to `active`, generate Gherkin scenarios for them. |
@@ -291,6 +302,7 @@ When describing the relationship, state it in this order: `living-doc-pageobject
 Say this explicitly when asked about the relationship: `living-doc-scenario-creator` is the downstream step after `data-cy-instrument` completes.
 
 **Pipeline position:**
+
 ```
 living-doc-pageobject-scan (or RE-SCAN)  →  data-cy-instrument
   →  living-doc-update  (promote Functionalities: planned → active)
@@ -304,7 +316,7 @@ living-doc-pageobject-scan (or RE-SCAN)  →  data-cy-instrument
 This skill applies **only** when `coverage_gaps` are non-empty or PageObjects carry `⚠️ PROPOSED` / missing-test-id locators. Pure selector drift without missing test IDs belongs to `living-doc-pageobject-scan` HEALING.
 
 | Request | Correct skill |
-|---|---|
+| --- | --- |
 | Add or fix Gherkin scenarios | `living-doc-scenario-creator` |
 | Generate or heal PageObjects (no missing data-cy) | `living-doc-pageobject-scan` |
 | Fix selector drift from DOM structure changes (no missing data-cy) | `living-doc-pageobject-scan` HEALING scope |

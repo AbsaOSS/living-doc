@@ -9,7 +9,7 @@ The `living-doc-create-feature` skill helps you document a system surface (UI sc
 The skill produces a Feature entity:
 
 | Output | Description |
-|--------|-------------|
+| -------- | ------------- |
 | **Feature definition** | Type, description, ownership |
 | **Functionalities** | List of atomic behaviors in this Feature |
 | **Dependencies** | External services, databases, APIs it depends on |
@@ -37,7 +37,7 @@ feature dependencies
 Only two surface types exist — each requires the matching test abstraction to actually exist for this surface:
 
 | Type | Example | Eventual test-abstraction anchor |
-|------|---------|------------------|
+| ------ | --------- | ------------------ |
 | **UI** | Login, Dashboard, Checkout | A PageObject for the screen (create together with the Feature if it doesn't exist yet, e.g. via `living-doc-pageobject-scan`) |
 | **API** | POST /orders, GET /users/:id, including a backend service's public contract (REST/GraphQL or an annotated message-broker contract) | An annotated endpoint method, or an annotated event handler |
 
@@ -57,6 +57,7 @@ A worker, module, or service with neither anchor achievable is not a Feature yet
 ## Helper scripts
 
 One Python utility available in `skills/living-doc-create-feature/scripts/`:
+
 - **next_id.py** — generate sequential Feature entity IDs (FEAT-XXX)
 
 ---
@@ -64,6 +65,7 @@ One Python utility available in `skills/living-doc-create-feature/scripts/`:
 ## Testing Evals
 
 This skill has been validated with **17 test cases** covering:
+
 - Feature entity creation
 - Feature types (UI, API)
 - Ownership and dependency tracking

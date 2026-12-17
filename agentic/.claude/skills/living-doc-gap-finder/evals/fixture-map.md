@@ -3,14 +3,14 @@
 ## Fixture files
 
 | File | Description |
-|---|---|
+| --- | --- |
 | `evals/files/catalog-snapshot.json` | Snapshot of the living doc catalog + webapp inventory showing: 8 uncovered US ACs, 5 uncovered Functionality ACs, 1 undocumented screen after normalisation, 2 Features without a User Story, 1 orphan User Story, 3 orphan tests, and 2 Features without a Functionality |
 | `evals/files/gap-report.json` | Expected gap report output produced by compute_gaps.py before normalisation — used as reference for output-format eval |
 
 ## Eval to fixture mapping
 
 | Eval ID | Category | Fixture file(s) | Coverage |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | happy-path | `catalog-snapshot.json` | Full gap analysis: all 9 gap types, severity levels, normalisation rules, coverage % |
 | 2 | happy-path | _(none)_ | Coverage metric formula and separate US vs Functionality reporting |
 | 3 | happy-path | _(none)_ | ORPHAN_TEST resolution: link or create Functionality, never delete |
@@ -29,7 +29,7 @@
 19 entries: 13 `should_trigger=true`, 6 `should_trigger=false`
 
 | Routes to | Query count |
-|---|---|
+| --- | --- |
 | living-doc-create-user-story | 1 |
 | living-doc-create-feature | 1 |
 | living-doc-update | 1 |

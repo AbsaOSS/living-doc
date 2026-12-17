@@ -9,6 +9,8 @@ undocumented on Windows.
 """
 __test__ = False  # pytest: ignore this helper script
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -153,6 +155,42 @@ def test_main_skips_pageobject_paths_outside_the_root():
     print("✓ main() checks a PageObject path outside the root without searching there")
 
 
+def _run_main_output(root: Path) -> tuple[int, str]:
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        code = _run_main(root)
+    return code, buffer.getvalue()
+
+
+def test_main_also_searches_the_profile_pageobjects_folder():
+    """PageObjects may sit in several folders: the profile's paths.pageobjects is searched besides the manifest's."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "e2e" / "pages").mkdir(parents=True)
+        (root / "e2e" / "objects").mkdir(parents=True)
+        (root / "e2e" / "pages" / "LoginPage.ts").write_text("", encoding="utf-8")
+        (root / "e2e" / "objects" / "ReportsPage.ts").write_text("", encoding="utf-8")
+        (root / ".project-profile.yaml").write_text("paths:\n  pageobjects: e2e/objects\n", encoding="utf-8")
+        manifest = {"routes": [{"url": "/login", "pageobject_path": "e2e/pages/LoginPage.ts"}]}
+        (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        code, output = _run_main_output(root)
+        assert code == 1 and "e2e/objects/ReportsPage.ts" in output, output
+    print("✓ main() searches the profile's paths.pageobjects folder besides the manifest's folders")
+
+
+def test_main_says_when_no_pageobject_folder_exists():
+    """When every folder is gone the agent asks the user, instead of reading the empty search as a clean slate."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        manifest = {"routes": [{"url": "/login", "pageobject_path": "old/pages/LoginPage.ts"}]}
+        (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        code, output = _run_main_output(root)
+        assert code == 1, output
+        assert "NO PAGEOBJECT FOLDER FOUND" in output and "old/pages" in output, output
+        assert "ask the user" in output, output
+    print("✓ main() reports that no PageObject folder exists and tells the agent to ask the user")
+
+
 if __name__ == "__main__":
     try:
         test_find_pageobject_files_uses_forward_slashes()
@@ -162,6 +200,8 @@ if __name__ == "__main__":
         test_main_reports_missing_helper_as_stale()
         test_main_reports_undocumented_pageobject_in_helper_directory()
         test_main_skips_pageobject_paths_outside_the_root()
+        test_main_also_searches_the_profile_pageobjects_folder()
+        test_main_says_when_no_pageobject_folder_exists()
         print("\n✓ All tests passed!")
     except AssertionError as e:
         print(f"✗ Test failed: {e}")

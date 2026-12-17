@@ -16,7 +16,7 @@ Numbers keep their original value and have gaps: the decisions on task order, dr
 out, and the merged pull requests record them.
 
 | No. | Date | Decision | Why | Rule lives in |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | DEC-1 | 2026-09-27 | A page that describes a step no tool ships yet says so on the page. | That disclosure is what keeps documenting a planned part ahead of its code honest. | [Writing documentation][wd] |
 | DEC-3 | 2026-09-27 | `living-doc-toolkit` keeps its `SPEC.md` process and `living-doc-collector-gh` its empty `SPEC.md`; no other repository gets one. | The first says when a prospective spec is needed, and the second anchors that rule in its repository. | [toolkit `SPEC.md`][t-spec] |
 | DEC-5 | 2026-09-27 | Every page opens with `## Purpose`, and a project card has no `## Contents`. | A card is too short for a contents list, so no check may ask it for one. | [Writing documentation][wd] |

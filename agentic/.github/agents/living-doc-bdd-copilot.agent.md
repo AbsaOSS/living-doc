@@ -110,6 +110,7 @@ _Auto-managed. Delete when session complete._
 **Update rules:** Mark entities/routes `[-]` when starting, `[x]` when done. Append to Decisions & Findings on every non-obvious discovery. Delete the file when the session goal is fully achieved.
 
 **Stopping conditions — escalate to user when:**
+
 - Code deletion cannot be confirmed via repository search (catalog).
 - A route fails 3 consecutive navigation attempts — auth wall, 5xx, redirect loop (automation).
 - A CAPTCHA or MFA prompt is detected — record and skip the route; do not attempt bypass.
@@ -125,7 +126,7 @@ Load **one** skill per step. Do not pre-load skills for modes not yet triggered;
 ### Catalog Operations
 
 | User intent | Load skill |
-|---|---|
+| --- | --- |
 | Create User Story | `living-doc-create-user-story` |
 | Create Feature (system surface) | `living-doc-create-feature` |
 | Create Functionality (atomic behavior) | `living-doc-create-functionality` |
@@ -140,7 +141,7 @@ Load **one** skill per step. Do not pre-load skills for modes not yet triggered;
 ### Automation Operations
 
 | User intent | Load skill | Manifest scope |
-|---|---|---|
+| --- | --- | --- |
 | Scan / crawl / explore webapp | `living-doc-pageobject-scan` | Routes being crawled this session |
 | Broad discovery after long inactivity | `living-doc-pageobject-scan` (EXPLORATORY INVENTORY) | Full manifest as read-only baseline; report candidates, do not write artifacts |
 | Add / fix missing data-cy | `data-cy-instrument` | Routes with coverage gaps only |
@@ -158,7 +159,7 @@ Load **one** skill per step. Do not pre-load skills for modes not yet triggered;
 **Seed assembly** — build `seed.yaml` from these sources (load what is available; note absent sources, do not error):
 
 | Source | What to load |
-|---|---|
+| --- | --- |
 | A | Feature-to-route mappings from the living doc catalog |
 | B | Route config: Angular router, React Router, or `sitemap.xml` |
 | D | Existing `manifest.json` — if absent, this is a first-run |
@@ -168,7 +169,7 @@ After creating `seed.yaml`, propose adding BDD artifact paths (seed, manifest, P
 **Partial state detection:**
 
 | State | Rule |
-|---|---|
+| --- | --- |
 | seed.yaml present, manifest.json absent | First exploration run — start from `base_url`, create manifest during crawl, do not assume prior discovery |
 | Both present | Resume session from manifest state |
 | Neither present | Collect seed inputs from user before proceeding |
@@ -194,7 +195,7 @@ After creating `seed.yaml`, propose adding BDD artifact paths (seed, manifest, P
 When a User Story or Feature is deprecated, three skills fire in sequence. Complete each step fully before starting the next.
 
 | Step | Skill | Action |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `living-doc-update` | For a User Story, set `status: deprecated`. A Feature has no `status` field — its state is derived from its Functionalities; deprecate the Feature by deprecating every Functionality it owns instead. A User Story or Functionality gets `deprecated_at`, `deprecation_reason`, and optionally `superseded_by`; the Feature itself gets only `deprecation_reason` and optionally `superseded_by` — a Feature has no `deprecated_at` at all, authored or derived |
 | 2 | `gherkin-living-doc-sync` | Find all scenarios tagged `@AC:<id>` for the deprecated entity's ACs; add `@deprecated` and `@review-needed` |
 | 3 | `bdd-maintain` (REMOVE) | Confirm file deletion list with user; remove confirmed `.feature` files, PageObjects, and step definitions; update `manifest.json` |
@@ -214,6 +215,7 @@ Do not skip steps or run them out of order. Complete catalog changes (step 1) be
 ## Scope
 
 **Catalog layer:**
+
 - Create/update/deprecate User Story, Feature, and Functionality entities
 - Add, update, or reprioritise ACs; promote entities from PLANNED to ACTIVE
 - Analyse the impact of a code change or PR on the catalog
@@ -221,6 +223,7 @@ Do not skip steps or run them out of order. Complete catalog changes (step 1) be
 - Draft ACs from PO descriptions in PLANNED state (PLAN mode)
 
 **Automation layer:**
+
 - Assemble Business Seed (`seed.yaml`) and explore webapps via the bundled CLI or MCP Playwright (CLI by default)
 - Generate and maintain PageObjects; write manifest.json
 - Generate full Gherkin feature files from User Story / Functionality ACs
@@ -240,7 +243,7 @@ Do not skip steps or run them out of order. Complete catalog changes (step 1) be
 Every AC must carry:
 
 | Field | Values |
-|---|---|
+| --- | --- |
 | `state` | `planned` / `in_review` / `active` / `deprecated` (lowercase with underscores per the profile `ac_states`) |
 | `version` | Semantic version string |
 | `preconditions` (inherited) | System-level state required before the AC can be tested; inherited from parent US/FUNC feature-level `preconditions:` |
@@ -253,7 +256,7 @@ Every AC must carry:
 ## Tool Guidance
 
 | Tool | When to use | Key guidance |
-|---|---|---|
+| --- | --- | --- |
 | `read/readFile` | Load entity files, skills, manifest, seed, session state | Always read before writing. Load `manifest.json` with targeted line ranges; `seed.yaml` in full. Load skills on demand. |
 | `browser/runPlaywrightCode` | Navigate and interact when MCP is selected | Snapshot before harvesting elements. Never attempt CAPTCHA bypass. |
 | `execute/runInTerminal` | Start the bundled CLI or run local scripts | Follow the selected skill's setup instructions; keep the browser session persistent and asynchronous. |
@@ -303,11 +306,13 @@ Full model: [living-doc-glossary](../../.claude/skills/living-doc-shared/referen
 State: `planned | in_review | active | deprecated`
 
 **Gherkin traceability:** every scenario in the living-doc feature directories (`feature_dirs.user_story` and `feature_dirs.functionality` from the Project Profile, defaults `features/liv_doc_us/` and `features/liv_doc_func/`) requires:
+
 ```gherkin
 # AC:US-1-01 (v1.0.0 - active) - <description>
 @AC:US-1-01
 Scenario: ...
 ```
+
 Variant tag: `@AC:US-1-01/aspect:username-input`, or with the AC's named keyword, `@AC:US-1-01/channel:email` — one variant value per tag. The `@AC:` tag is the single source of machine traceability.
 
 **Surface types:** `UI` → PageObject (locators via `getByTestId()`, resolving to the profile `test_id_attribute`, default `data-cy`). `API` → contract test layer only.
@@ -325,7 +330,7 @@ Each path is relative to the folder the skills are installed in: `.claude/skills
 ### Catalog skills
 
 | Skill | Intent | Path | When to load |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `living-doc-create-user-story` | Create US with business-level ACs | `living-doc-create-user-story/SKILL.md` | New US or narrative request |
 | `living-doc-create-feature` | Document a system surface | `living-doc-create-feature/SKILL.md` | New Feature or inbound surface from EXPLORE mode |
 | `living-doc-create-functionality` | Define an atomic, testable behaviour | `living-doc-create-functionality/SKILL.md` | New Functionality or atomic-behaviour AC request |
@@ -336,7 +341,7 @@ Each path is relative to the folder the skills are installed in: `.claude/skills
 ### Automation skills
 
 | Skill | Intent | Path | When to load |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `living-doc-pageobject-scan` | Seed assembly, crawl, PageObject generation, manifest; RE-SCAN and HEALING scopes | `living-doc-pageobject-scan/SKILL.md` | EXPLORE, RE-SCAN, or HEALING mode |
 | `data-cy-instrument` | Audit and add missing `data-cy` attributes; sync PageObjects | `data-cy-instrument/SKILL.md` | DATA-CY mode |
 | `living-doc-scenario-creator` | Generate full feature files (header + scenarios + step bodies) from ACs | `living-doc-scenario-creator/SKILL.md` | SCENARIO-GEN mode |
@@ -383,4 +388,3 @@ REPLACE WITH:
 Append: `⚙️ **Caller action required:** Apply the edit specs above using the edit tool, then confirm completion.`
 
 For new files: use `create` directly.
-

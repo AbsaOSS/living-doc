@@ -27,7 +27,7 @@ license: Apache-2.0
 ## Modes
 
 | Mode | Input | Use when |
-|---|---|---|
+| --- | --- | --- |
 | **Create** (initial scan) | App URL or test suite root | No PageObjects exist — bootstrapping or first session on a new app |
 | **EXPLORATORY INVENTORY** (read-only) | Existing seed/manifest + current app | After long inactivity or suspected app-wide changes; report candidates without editing artifacts |
 | **Maintain — RE-SCAN** | Existing PageObject files + current app | UI refactored, new feature shipped, or significant route changes — full manifest refresh |
@@ -57,13 +57,16 @@ node "<skill_dir>/scripts/bdd-rescan-cli.mjs" --project-root "$PWD"
 
 When the BDD artifacts are not in `.copilot/bdd`, add `--artifacts <paths.bdd_artifacts>` to both commands: the profile, seed and manifest are read there. `--profile`, `--seed` and `--manifest` set single paths; `--username-var` and `--password-var` name the credential variables.
 
-The runner reads the Project Profile, `seed.yaml`, `manifest.json` when it exists (a first scan has none), and `credentials_source`; it never prints credentials or form-fill values. It keeps one browser context open and accepts one JSON object per stdin line: `status`, `snapshot`, `scan`, `goto`, `click`, `fill`, `wait`, `upload`, `screenshot`, or `quit`. `--headed` shows the browser, `--diagnostic-auth` emits redacted navigation and same-origin HTTP diagnostics, and `--auth-timeout SECONDS` sets how long it waits for a login (default 45 s after submitting a form, 300 s for a sign-in the user completes). The paths it reports keep a client-side router's hash route (`/#/orders`) and drop the query and any other fragment.
+The runner reads the Project Profile, `seed.yaml`, `manifest.json` when it exists (a first scan has none), and `credentials_source`; it never prints credentials or form-fill values in free text, while test ids and paths keep their values. It keeps one browser context open and accepts one JSON object per stdin line: `status`, `snapshot`, `scan`, `goto`, `click`, `fill`, `wait`, `upload`, `screenshot`, or `quit`. `--headed` shows the browser, `--diagnostic-auth` emits redacted navigation and same-origin HTTP diagnostics, and `--auth-timeout SECONDS` sets how long it waits for a login (default 45 s after submitting a form, 300 s for a sign-in the user completes). The paths it reports keep a client-side router's hash route (`/#/orders`) and drop the query and any other fragment.
 
-- **Login.** The runner opens `app.login_path` (default `app.auth_entry_path`, from which the app redirects to its login) and fills the credentials into the app's own login form: the controls in `app.login_test_ids`, or else the form it detects by its password field. The login is confirmed when the browser settles on `app.auth_entry_path` with the network idle and, if `app.auth_marker_test_ids` is set, one of those is visible. When detection fails, set `app.login_test_ids`; when the login page is elsewhere, set `app.login_path`.
+- **Scan.** `scan` lists the visible test-id elements and the interactive elements without one as coverage gaps: native controls, ARIA widgets, and custom controls that take focus (`tabindex`) or text (`contenteditable`), open shadow roots included. An element or gap on an ARIA tab panel carries the tab's name in `tab`; click the other tabs and scan again to cover their panels.
+- **Repeated test ids.** `click`, `fill` and `wait` act on the first visible element with the test id; when more carry it, the reply says how many in `matches`.
+
+- **Login.** The runner opens `app.login_path` (default `app.auth_entry_path`, from which the app redirects to its login) and fills the credentials into the app's own login form: the controls in `app.login_test_ids`, or else the form it detects by its password field (on a page that also offers single sign-on, the submit button after the password field). The login is confirmed when the browser settles on `app.auth_entry_path` with the network idle and, if `app.auth_marker_test_ids` is set, one of those is visible. When detection fails, set `app.login_test_ids`; when the login page is elsewhere, set `app.login_path`. A `login_test_ids` value equal to a credential is refused.
 - **Identity provider.** The runner never fills credentials on another origin. When the login continues at an origin in `app.auth_allowed_origins`, it stops unless run with `--headed`; headed, it replies `auth_interaction_required` and waits for the user to finish the sign-in.
-- **Navigation.** Top-level navigation, popups included, stays on `app.base_url` and `app.auth_allowed_origins`. A blocked navigation shows as `blocked_navigation` on the command's reply, and the page stays where it was. A server redirect to another origin cannot be stopped before the browser follows it: the runner then clears the page and replies with an error. `goto` only accepts the app origin.
-- **Credentials.** Give the runner a dedicated test account, never a personal or production one. A server redirect with status 307 or 308 after the login form is submitted re-sends the form, credentials included, to its target before the runner can stop it.
-- **Files.** `screenshot` writes `.png` or `.jpg` files under `<bdd_artifacts>/screenshots/`; `upload` takes one file (not a folder) inside the project root, after resolving links, and refuses `.env` files and the `credentials_source` file.
+- **Navigation.** Top-level navigation, popups included, stays on `app.base_url` and `app.auth_allowed_origins`. A blocked navigation shows as `blocked_navigation` on the command's reply, and the page stays where it was. A submitted form is sent by the runner itself, redirect by redirect, so a 307 or 308 cannot re-send it, credentials included, to another origin: that hop is blocked before anything is sent. After the login, a form with a file upload keeps the browser's network. Other navigations use the browser's own network; when a server redirect takes one to another origin, the runner clears the page and replies with an error. With a company CA, start the runner with `node --use-system-ca` where Node has it, or set `NODE_EXTRA_CA_CERTS`; otherwise the browser sends forms without the hop check, which `--diagnostic-auth` reports. `goto` only accepts the app origin.
+- **Credentials.** Give the runner a dedicated test account, never a personal or production one.
+- **Files.** `screenshot` writes `.png` or `.jpg` files under `<bdd_artifacts>/screenshots/`; `upload` takes one file (not a folder) from `<bdd_artifacts>/fixtures/`, after resolving links, and refuses `.env` files and the `credentials_source` file; put the test files there.
 
 If the runner's dependencies, its browser or the browser's system libraries are missing, it replies `fatal` with `code: cli_runtime_unavailable` and the exact install command: run that command, or switch to MCP under `backend=auto`. Report any other `fatal` (a failed login, an unapproved identity provider, an application error) to the user as it is; never replace it with MCP or static inference. External identity challenges, MFA, and CAPTCHA require the user's interaction; never bypass them.
 
@@ -106,7 +109,7 @@ Before crawling: (1) find `seed.yaml` (`base_url:`) and `manifest.json` (`pageob
 Collect seed content from any available source:
 
 | Source | Behaviour |
-|---|---|
+| --- | --- |
 | **A — Living documentation** | Extract Feature names, US titles, AC texts, and primary routes. |
 | **B — Sitemap / route config** | Parse router config or `sitemap.xml` for URL paths. |
 | **C — OpenAPI / Swagger** | Extract endpoint paths; map REST resources to UI screens where obvious. |
@@ -126,7 +129,7 @@ Repeat until coverage plateau — no new surfaces in the last full iteration.
 ### Step 2 — Auth handling
 
 | Auth type | Strategy |
-|---|---|
+| --- | --- |
 | Cookie/session | Use a project-provided storage state only when its source and scope are documented; otherwise use the real login flow. |
 | OAuth/OIDC | Follow the supported interactive login flow. Pause for an external identity challenge; do not inject or forge tokens. |
 | MFA-protected | Ask the user to complete the challenge or use a documented test account flow; never bypass MFA. |
@@ -145,7 +148,7 @@ Skip `condition`-gated fields until the controlling field has the required value
 > **Angular-specific.** For React/Vue, adapt component resolution; all other steps stay the same.
 
 | Component | Correct interaction |
-|---|---|
+| --- | --- |
 | `cps-radio-group` | Click the inner `<label>` or `<span>` matching option text. Do NOT use `fill()`. |
 | `cps-select` | Click to open the portal, then click the `<li>` by text. |
 | `cps-autocomplete` | Fill the inner `<input>`, wait for the dropdown, then click the option. |
@@ -229,6 +232,7 @@ For each discovered behavior, propose a stub named `<Feature name> - <behavior p
 Output to `<feature_dirs.functionality>/func-<nnn>-<kebab>.feature` (default `features/liv_doc_func/`) with `@FUNC_ID:FUNC-UNKNOWN`. Promote via `living-doc-create-functionality` once IDs are assigned.
 
 **Post-Create pipeline:**
+
 - Non-empty `coverage_gaps` in the manifest → trigger `data-cy-instrument` to add missing `data-cy` attributes.
 - PageObjects with `FEAT-UNKNOWN` placeholders → create Feature entities using `living-doc-create-feature`.
 - Functionality stubs with `FUNC-UNKNOWN` → register Functionalities using `living-doc-create-functionality`.
@@ -276,7 +280,7 @@ Use it after long inactivity, or when the user suspects app-wide changes and wan
 **Pre-flight:** select and verify the backend above before re-visiting routes or healing. Migrating an existing header (below) is a static script and needs no browser backend. Maintain mode has two scopes — activate the one that matches the trigger.
 
 | Scope | Trigger | Breadth |
-|---|---|---|
+| --- | --- | --- |
 | **RE-SCAN** | New feature shipped, UI refactored, or significant route changes | Full manifest — all routes re-visited, new routes actively discovered |
 | **HEALING** | Test suite failures due to selector drift or PageObject mismatch | Failing tests only — do not touch passing tests or unrelated PageObjects |
 
@@ -320,14 +324,17 @@ Read `manifest.json`. Sort by `last_scanned` ascending, `not_scanned` routes fir
 python scripts/manifest_diff.py --manifest .copilot/bdd/manifest.json --root .
 ```
 
-The script takes only `--manifest` and `--root` (the project root the manifest's paths are
-relative to, default `.`). It always reports both directions — manifest entries whose
-`pageobject_path` is missing on disk, and PageObject files no manifest entry references — and
-exits 1 when it finds drift, 0 when manifest and disk agree. A path in `pageobjects_without_route`
-that is missing on disk is drift too. It looks for unreferenced PageObjects (`*Page.*`,
-`*PageObject.*`) only in the directories that hold the manifest's PageObjects and helpers, not in
-the whole project, so an application's own `*Page.tsx` components are not taken for them. There is
-no `--diff` or `--pages-dir` option.
+The script takes `--manifest`, `--root` (the project root the manifest's paths are relative to,
+default `.`) and `--profile` (default: `.project-profile.yaml` next to the manifest). It always
+reports both directions — manifest entries whose `pageobject_path` is missing on disk, and
+PageObject files no manifest entry references — and exits 1 when it finds drift, 0 when manifest
+and disk agree. A path in `pageobjects_without_route` that is missing on disk is drift too. It looks
+for unreferenced PageObjects (`*Page.*`, `*PageObject.*`) in the folders that hold the manifest's
+PageObjects and helpers and in the profile's `paths.pageobjects`, not in the whole project, so an
+application's own `*Page.tsx` components are not taken for them. There is no `--diff` or
+`--pages-dir` option. When it reports `NO PAGEOBJECT FOLDER FOUND`, none of those folders exists:
+ask the user whether the PageObjects moved or the project starts anew, and do not drop manifest
+entries on your own.
 
 #### Steps 1–3 — Diff, detect, update
 
@@ -336,7 +343,7 @@ Before navigating an authenticated or multi-step route (for example `/admin/orde
 Navigate each route using the recorded `navigation_context` if present. For each selector:
 
 | State | Action |
-|---|---|
+| --- | --- |
 | Present, unchanged — the selector resolves to the same element | No action |
 | Present, changed — the selector still resolves, but the element's recorded details (label, type, position) changed | Update constant; log `UPDATED` with new value |
 | Missing — the selector no longer resolves, including a test id that was renamed | Flag `BREAKING CHANGE`; annotate constant `# BREAKING`; if the same element is found under a new id, propose it as the replacement; never auto-delete |
@@ -344,6 +351,7 @@ Navigate each route using the recorded `navigation_context` if present. For each
 Propose additions for new elements. Update selector constants only; never auto-delete methods. If any remaining selector is positional, flag it `FRAGILE` and recommend adding a stable test-id/data-testid attribute.
 
 **Actively discover new routes** — do not limit discovery to routes already in `manifest.json`. On each snapshot:
+
 - Find all `<a href>` links that resolve to new paths not yet in the manifest.
 - Find buttons whose purpose suggests navigation (e.g. "Create order", "View details") — click them and record the resulting URL.
 - Find tab panels, side-nav items, and wizard steps that expose sub-routes.
@@ -372,6 +380,7 @@ Preferred phrasing: `Linked step: "When the customer confirms the order" (checko
 After confirming changes: set `last_scanned`, update `elements`, `coverage_gaps`, and `navigation_context`; add new surfaces; mark removed surfaces as `deprecated`; generate scenarios for newly discovered ACs via `living-doc-scenario-creator`.
 
 **Post-RE-SCAN pipeline:**
+
 - Non-empty `coverage_gaps` → trigger `data-cy-instrument` to add missing `data-cy` attributes.
 - New routes without PageObjects → continue in Create mode for those surfaces.
 - Deprecated surfaces → trigger `bdd-maintain` REMOVE mode to clean up associated automation files.
@@ -403,7 +412,7 @@ Before closeout, validate and canonicalize with `python scripts/validate_artifac
 All paths come from the Project Profile (`paths.*`, `feature_dirs.*`); the defaults below match the reference project.
 
 | Artifact | Location (default) |
-|---|---|
+| --- | --- |
 | PageObject files | `<paths.pageobjects>/<ScreenName>Page.ts` |
 | Feature link | Full living-doc header block in the PageObject file (see schema ref) |
 | Functionality stubs | `<feature_dirs.functionality>/func-<nnn>-<kebab>.feature` |
@@ -430,7 +439,7 @@ python scripts/validate_artifacts.py seed     <bdd_artifacts>/seed.yaml
 This skill discovers or maintains PageObjects from a live UI. It does **not** generate Gherkin scenarios; use `living-doc-scenario-creator` for scenario generation from User Stories or ACs.
 
 | Request | Correct skill |
-|---|---|
+| --- | --- |
 | Generate BDD scenarios for a User Story | `living-doc-scenario-creator` |
 | Create a User Story for this screen | `living-doc-create-user-story` |
 | Resolve missing `data-cy` attributes | `data-cy-instrument` |

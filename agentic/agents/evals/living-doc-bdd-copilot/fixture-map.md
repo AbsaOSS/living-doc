@@ -8,7 +8,7 @@ server; `cli-playwright`, the bundled scan CLI installed with Node and Chromium 
 in the prompt and needs no backend.
 
 | Eval ID | Category | Description | Fixture files |
-|---------|----------|-------------|---------------|
+| --- | --- | --- | --- |
 | 1 | happy-path | Business Seed assembly — seed.yaml structure | — |
 | 2 | happy-path | Create mode: PageObject generation from crawled surface | — |
 | 3 | happy-path | Scenario generation from US ACs | — |
@@ -30,7 +30,7 @@ in the prompt and needs no backend.
 ## Trigger eval summary
 
 | Count | Triggers (should_trigger=true) | Non-triggers (should_trigger=false) |
-|-------|-------------------------------|--------------------------------------|
+| --- | --- | --- |
 | 44 total | 22 true | 22 false |
 
 > No fixture files — all evals use inline prompt/expected_output; agent behavior is assessed against the agent.md operating rules and skill definitions.

@@ -1,7 +1,7 @@
 # Living Doc Impact Analysis — Evals Fixture Map
 
 | Test ID | Category | Fixture |
-|---|---|---|
+| --- | --- | --- |
 | 1 | happy-path | *(no file — PR domain logic impact map scenario)* |
 | 2 | regression | *(no file — API contract change scenario re-run list)* |
 | 3 | regression | *(no file — release sign-off checklist scenario)* |
@@ -12,7 +12,7 @@
 | 8 | paraphrase | *(no file — "what needs re-testing" re-test checklist framing)* |
 | 9 | edge-case | *(no file — shared utility MoneyUtils fan-out to all consumers)* |
 | 10 | output-format | *(no file — code-level impact report: method signature change format)* |
-| 11 | file-based | `changed-notification-service.py` | Impact of NotificationClient.send() signature change |
+| 11 | file-based | `changed-notification-service.py` — impact of NotificationClient.send() signature change |
 | 12 | edge-case | *(no file — test-only PR: None impact level)* |
 | 13 | happy-path | *(no file — PR with domain service + REST controller: fan-out trace)* |
 | 14 | regression | *(no file — shared utility rounding change fan-out across three Features)* |
@@ -30,7 +30,7 @@
 ## Rules exercised
 
 | Rule | Eval ID |
-|---|---|
+| --- | --- |
 | Map changed file → Feature → US → scenarios | 1, 13 |
 | API contract change impact trace | 2 |
 | Release sign-off checklist | 3 |

@@ -11,7 +11,7 @@ Not here: each tool's own docs (its repository) and the agentic layer's guides (
 ## Layout
 
 | Path | Holds |
-|---|---|
+| --- | --- |
 | `introduction/` | concept, quickstart, architecture, principles (the frame) |
 | `guides/` | how-tos: building a pipeline, choosing a documentation source, authoring, document types, collection; four redirect stubs (the two moved canon pages, `getting-started.md` and `choosing-a-generator.md`, merged into `build-a-pipeline.md`) |
 | `reference/` | the canon: glossary, authoring formats, rendering rules; and three summaries of `living-doc-utilities`: data flows, contracts, error codes |

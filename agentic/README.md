@@ -17,7 +17,7 @@ The [skills CLI](#with-the-skills-cli) still works, one skill at a time.
 ### Prerequisites
 
 | To | You need |
-|---|---|
+| --- | --- |
 | install with agd | [agd](https://zejnilovic.github.io/agd/) 0.5.1 or newer, and git |
 | install with the skills CLI | Node, for `npx` |
 | run a skill's bundled scripts | Python 3.10+ with `PyYAML` and `jsonschema`, in an **activated virtual environment** — the commands in each skill are written as `python` |
@@ -28,7 +28,7 @@ The [skills CLI](#with-the-skills-cli) still works, one skill at a time.
 The layer comes in packs. A pack brings the packs it requires.
 
 | Pack | Holds | Requires |
-|---|---|---|
+| --- | --- | --- |
 | `shared` | `living-doc-shared`: the library and the reference documents every skill reads | — |
 | `entities` | `living-doc-create-user-story`, `living-doc-create-feature`, `living-doc-create-functionality`, `living-doc-update`, `living-doc-gap-finder`, `living-doc-impact-analysis` | `shared` |
 | `bdd` | `gherkin-step`, `gherkin-living-doc-sync`, `bdd-maintain`, `living-doc-scenario-creator` | `shared` |
@@ -173,7 +173,7 @@ first real task.
 ## Skills
 
 | Skill | What it does | Guide |
-|---|---|---|
+| --- | --- | --- |
 | `living-doc-create-user-story` | Creates a well-formed User Story with business-level ACs | [guide](docs/guides/living-doc-create-user-story.md) |
 | `living-doc-create-feature` | Defines a system surface (UI screen or API endpoint) as a Feature | [guide](docs/guides/living-doc-create-feature.md) |
 | `living-doc-create-functionality` | Defines an atomic, testable behaviour with its ACs | [guide](docs/guides/living-doc-create-functionality.md) |
@@ -204,7 +204,7 @@ this repository? If no, it goes to `.claude/agents/`, with no guide and no eval 
 `.claude/skills/living-doc-shared/references/` holds what every skill reads:
 
 | File | Source |
-|---|---|
+| --- | --- |
 | `living-doc-glossary.md` | **Generated** from `docs/reference/glossary.md` |
 | `living-doc-bdd-schemas.md` | **Generated** from `docs/reference/authoring-formats.md` |
 | `agentic-formats.md` | Hand-maintained: the Project Profile, `seed.yaml`, `manifest.json` and the skill matrix — formats the layer owns |

@@ -38,6 +38,9 @@ This installs dependencies inside the skill directory, whose `.gitignore` keeps 
 out of git; consuming projects do not add them to their application package. After changing a
 dependency in its `package.json`, commit the regenerated `package-lock.json` with it.
 
+One test opens a headed browser: on Linux without a display, run the test under `xvfb-run -a`, as CI
+does, or it is skipped.
+
 They must pass on **Python 3.10** as well as 3.14: 3.10 is the floor `living-doc-utilities`
 declares, and a skill's scripts run under whatever interpreter the user's project has.
 
@@ -109,7 +112,7 @@ The aim is not a passing score. It is a version of these skills and this agent t
 relied on by an author who will never read an eval result.
 
 | What you changed | What to re-run |
-|---|---|
+| --- | --- |
 | A skill's `SKILL.md` body | that skill's body evals |
 | A skill's `description:` | that skill's trigger evals |
 | A script under a skill's `scripts/` | its focused script tests (`test_*.py` or skill-local package test), then the owning skill's body evals |

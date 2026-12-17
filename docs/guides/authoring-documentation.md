@@ -438,7 +438,7 @@ not guess it: it drops what it cannot read and reports a warning with the file a
 ([codes](https://github.com/AbsaOSS/living-doc-utilities/blob/master/docs/contracts/errors.md#codes)).
 
 | You wrote | The warning | What happens |
-|---|---|---|
+| --- | --- | --- |
 | A criterion with no version, `AC:US-001-01 (active)`, or a short one, `(v1 - active)` | `MALFORMED_AC` | The criterion is dropped. Only `planned` goes without a version, and `v1` has no minor part to complete. |
 | A misspelt state in a criterion header, `(v1.0.0 - actve)` | `MALFORMED_AC` | The criterion is dropped. Case and separators are corrected; spelling never is. |
 | A misspelt status, `status: actve` | `MALFORMED_STATUS`, then `MISSING_STATUS` | The value is dropped, and the status is derived from the entity's own criteria. |

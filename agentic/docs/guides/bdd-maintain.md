@@ -9,7 +9,7 @@ The `bdd-maintain` skill removes deprecated BDD artifacts (feature files, step d
 The skill identifies and removes or reports on artifacts:
 
 | Task | Output |
-|------|--------|
+| --- | --- |
 | **REMOVE** | Safely delete all files linked to a deprecated entity |
 | **DEAD CODE AUDIT** | Find unused steps, PageObject methods, unused PageObject classes |
 
@@ -34,6 +34,7 @@ dead po components
 ## Helper scripts
 
 Three Python utilities available in `skills/bdd-maintain/scripts/`:
+
 - **find_unused_steps.py** — audit step definitions with no matching scenarios
 - **find_unused_po_methods.py** — identify PageObject methods never called by steps
 - **find_unused_po_components.py** — report PageObject classes never instantiated
@@ -51,9 +52,8 @@ Three Python utilities available in `skills/bdd-maintain/scripts/`:
 ## Testing Evals
 
 This skill has been validated with **10 test cases** covering:
+
 - REMOVE mode: deprecated entity cleanup
 - DEAD CODE AUDIT mode: unused artifact detection
 - File deletion verification
 - Traceability validation
-
-

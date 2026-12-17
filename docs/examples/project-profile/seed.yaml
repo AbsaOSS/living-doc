@@ -6,6 +6,7 @@ app:
   name: Example Store
   base_url: https://store.example.com
   auth_entry_path: /account/dashboard
+  login_path: /login                # optional; without it the scan CLI opens auth_entry_path and follows the redirect
 
 credentials_source: .env            # holds TEST_USERID / TEST_PASSWORD — never inline literals
 

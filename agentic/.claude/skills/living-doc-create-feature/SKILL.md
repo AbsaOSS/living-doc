@@ -26,10 +26,12 @@ license: Apache-2.0
 Before asking, **scan the conversation context** for a surface name, surface type, and owning team already stated by the user. If the prompt already gives enough information to draft the entity, infer the obvious details and propose the Feature directly instead of blocking on follow-up questions. Ask only for what is still missing or ambiguous.
 
 If the user asks to **create/document/add** a named Feature, do **both** in the same reply:
+
 1. Ask only the missing follow-up questions.
 2. Still emit a **starter Feature draft immediately** — never stop at questions only.
 
 When information is missing, phrase the discovery as a short numbered checklist that explicitly covers every missing category:
+
 1. purpose/scope (*what does it own / not own?*)
 2. User Story links
 3. Functionalities
@@ -38,6 +40,7 @@ When information is missing, phrase the discovery as a short numbered checklist 
 6. surface type, if still ambiguous
 
 When details are missing but the surface name makes the domain obvious, infer a sensible starter draft instead of blocking — purpose, `surface_type`, and `external_dependencies` can be inferred confidently from the surface name. `user_stories` and `functionalities` are the exception: leave them `[]` unless the catalog already contains the linked entity (see Step 3 and Step 4). Common examples:
+
 - `Checkout Page` → `surface_type: "UI"`; dependencies often include `payment-gateway` and `order-service`.
 - `Orders API` / REST controller → `surface_type: "API"`; dependencies often include `order-db` and `notification-service`.
 - `Notification Service` / async notification worker → if it exposes a REST/GraphQL endpoint with an annotated endpoint method, or a message-broker contract (e.g. a Kafka topic) with an AsyncAPI (or equivalent schema-registry) annotation on the producer/consumer handler, `surface_type: "API"` documenting that contract; do **not** simply mirror the word "Service" into `surface_type` — there is no separate `Service` or `Worker` type. If it has neither an annotated endpoint method nor an annotated event handler, it has no canonical test-abstraction anchor yet (see table below) — do **not** create a Feature for it; instead record it as an `external_dependencies` entry on the Feature(s) that publish to or consume it. Dependencies often include `smtp-relay` and `template-store`.
@@ -48,7 +51,7 @@ Ask only for what is missing: *What system surface does this Feature represent?*
 Select the surface type — only two exist, and each is paired with a matching test abstraction that anchors it as a Feature:
 
 | Type | Examples | Eventual test-abstraction anchor |
-|---|---|---|
+| --- | --- | --- |
 | `UI` | A web page, modal, or named screen (e.g. Checkout Page, Login Screen) | A PageObject for the screen — create it together with the Feature (e.g. via `living-doc-pageobject-scan`) if it doesn't exist yet |
 | `API` | A REST/GraphQL endpoint or endpoint group, including a backend service's public contract (e.g. Orders API, Payment Gateway API), or a message-broker topic (e.g. Kafka) documented via an AsyncAPI (or equivalent) specification | An **annotated endpoint method** (OpenAPI annotation, JSDoc, etc.) for request/response, or an **annotated event handler** (AsyncAPI or equivalent schema-registry annotation on the producer/consumer) for event-driven — either serves as the living contract anchor, see [living-doc-glossary](../living-doc-shared/references/living-doc-glossary.md) |
 
@@ -61,6 +64,7 @@ Feature names should be **noun phrases** that name the surface. If it could plau
 ## Step 2 — Describe purpose and scope
 
 Ask:
+
 - *What user interactions or system calls does this Feature own?*
 - *What does it NOT own?* (helps define boundaries)
 
@@ -91,15 +95,17 @@ FUNC entries), leave the array as `[]` and add a warning:
 ## Step 5 — Identify owners and dependencies
 
 | Field | What to capture |
-|---|---|
+| --- | --- |
 | `owners` | Team name(s) or individual(s) responsible for this surface |
 | `external_dependencies` | Services or systems this Feature calls that are **not** documented Features (e.g. payment-gateway, order-service) |
 
 `external_dependencies` is no longer the only place a dependency is recorded. Before writing a name into it, check whether the catalog already documents that system as a Feature:
+
 - **Not a documented Feature** — no canonical anchor, so nothing in the catalog can carry its contract. Record it here, by name.
 - **Already a documented `API` Feature** — leave it out of `external_dependencies`. The call is a `feature_dependencies` edge, authored on the Functionality that makes the call, not on this Feature (whose value is derived from its Functionalities). Note the target's `FEAT-<nnn>` for `living-doc-create-functionality`, or for `living-doc-update` if the calling Functionality already exists. See [living-doc-glossary — Functionality](../living-doc-shared/references/living-doc-glossary.md#functionality-func).
 
 For starter drafts, prefer **provisional inferred values** over empty strings when the domain is obvious:
+
 - `owners`: always emit an array, even for one owner: `["team-identity"]`
 - `external_dependencies`: infer the systems this kind of surface typically calls (e.g. `payment-gateway`, `order-service`), minus any the catalog already documents as a Feature
 
@@ -111,9 +117,11 @@ For starter drafts, prefer **provisional inferred values** over empty strings wh
 
 > **ID assignment:** Feature IDs must be numeric and assigned from the catalog using
 > `scripts/next_id.py`. Always run:
+>
 > ```bash
 > python scripts/next_id.py --type FEAT --catalog catalog.json
 > ```
+>
 > and use the returned ID (for example `FEAT-012`) in the Feature entity.
 >
 > If no catalog is available or the script cannot run, ask the user for the catalog path **and
@@ -139,6 +147,7 @@ For starter drafts, prefer **provisional inferred values** over empty strings wh
 Output the entity as a **single fenced `json` code block** whenever you have enough information to draft it. The block must contain **only** the JSON object — no prose, no bullets, no warnings inside the fence. The literal first line of the block must be ````json` and the closing line must be ``` . Code fences are required plain text, not optional formatting. Keep any warnings or follow-up questions **outside** the code block. If the user gives a named surface but not all metadata, ask the missing questions and still include a starter draft in the same reply, using inferred purpose/surface type/external_dependencies, and `[]` for `user_stories`/`functionalities` unless the catalog already backs the link. A Feature never carries a `status` field — its state is derived from its Functionalities, never authored. If the request explicitly asks to create the entity from the given details, emit the draft immediately.
 
 Use this exact output shape for create/document requests:
+
 - Optional brief line with only the missing questions.
 - Then one fenced `json` block containing only:
   - `type`
@@ -153,6 +162,7 @@ Use this exact output shape for create/document requests:
 - Then any warnings or follow-up lines **after** the code fence closes.
 
   Literal example:
+
   ```json
   {
     "type": "Feature",
@@ -170,6 +180,7 @@ Use this exact output shape for create/document requests:
   Do not replace the fenced block with raw JSON. Do not emit `owners` as a string. Use a spaced noun phrase for the `name` field (for example `Payment Event Processor`, not `PaymentEventProcessor`).
 
 Worked starter patterns:
+
 - `Checkout Page` starter links: explicitly ask *What user interactions does it own? Which User Stories rely on it? What Functionalities does it own? Who owns it? What external dependencies does it call?* Run next_id.py to get the numeric ID, then use `id: "FEAT-001"` (or next number), `user_stories: []` and `functionalities: []` unless the catalog already contains the linked entities (repeat the Step 3/Step 4 warnings), `owners: ["team-checkout"]`, `external_dependencies: ["payment-gateway", "order-service"]`
 - `Orders API` starter links: `user_stories: []`, `functionalities: []` unless the catalog already contains the linked entities
 - `Notification Service` starter draft: explicitly ask: *Does it expose a REST/GraphQL endpoint (e.g. a trigger-notification call), or a message-broker topic with an annotated event handler (a producer/consumer documented via AsyncAPI or an equivalent schema-registry annotation)? Which User Stories rely on it? What Functionalities does it own? Who owns it? What are the external dependencies (SMTP relay, template store, message broker, etc.)?* If it exposes either an annotated endpoint method or an annotated event handler, run next_id.py to get the numeric ID, then emit a Feature JSON with `surface_type: "API"` documenting that contract (the REST/GraphQL endpoint, or the AsyncAPI-annotated producer/consumer handler), `user_stories: []` and `functionalities: []` unless the catalog already contains the linked entities, `owners: ["team-notifications"]`, and `external_dependencies: ["smtp-relay", "template-store"]`. Only if the prompt still describes purely asynchronous alert delivery with **neither** an annotated endpoint **nor** an annotated event handler (no documented AsyncAPI/schema-registry contract at all) after those questions, do **not** create a Feature — explain there is no `UI`/`API` test-abstraction anchor for it, and record it as an `external_dependencies` entry on the Feature(s) that publish to or consume it instead.
@@ -177,7 +188,7 @@ Worked starter patterns:
 Canonical JSON fields:
 
 | Field | Required | Value |
-|---|---|---|
+| --- | --- | --- |
 | `type` | Yes | `Feature` |
 | `id` | Yes | `FEAT-NNN` (zero-padded numeric ID from catalog, e.g. `FEAT-001`) |
 | `name` | Yes | Noun phrase (e.g. "Login Page") |
@@ -193,7 +204,7 @@ If `user_stories` is `[]`, repeat the orphan warning from Step 3 outside the JSO
 ## Anti-patterns to flag
 
 | Anti-pattern | Warning |
-|---|---|
+| --- | --- |
 | Feature covers multiple unrelated screens | Split into one Feature per distinct screen |
 | Feature name is a verb (e.g. "Process Payment") | Feature names should be nouns — name the surface. Verb phrases describe *what the surface does*, which belongs in a Functionality entity (use **living-doc-create-functionality**). If it could be a PageObject or service/module class name, it is usually a better Feature name. |
 | Feature has no User Stories and no Functionalities | A Feature without a User Story — it contributes no traceable business value. Link at least one User Story once one exists, or delete it if it is no longer relevant. A Feature has no `status` field to flag it as exploratory with; living-doc-gap-finder reports it as a `FEATURE_WITHOUT_USER_STORY` condition instead. |
@@ -206,14 +217,14 @@ If `user_stories` is `[]`, repeat the orphan warning from Step 3 outside the JSO
 ## Out-of-scope routing
 
 | Request type | Use instead |
-|---|---|
+| --- | --- |
 | Creating a User Story | **living-doc-create-user-story** |
 | Defining an atomic behavior (Functionality) | **living-doc-create-functionality** |
 
 ## Next steps after creation
 
 | Action | Skill |
-|---|---|
+| --- | --- |
 | Define atomic behaviors for this Feature | **living-doc-create-functionality** |
 | Link to an existing User Story | **living-doc-update** (add Feature to the User Story's `features` list) |
 | Generate BDD PageObjects for a UI Feature | **living-doc-pageobject-scan** |

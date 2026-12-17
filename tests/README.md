@@ -25,7 +25,7 @@ Next: [Negative testbed cases](testbed/negative-cases.md).
 ## Stages
 
 | Stage | Workflow · job | Reads | Asserts |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | static | `examples-check.yml` · `examples-check` | `docs/examples/`, without a collector; the authoring guide and `docs/reference/errors.md` | the corpus's grammar and cross-references; each before/after pair of the guide is its `living-doc-utilities` normalisation case at the installed version's tag, fetched; the page's codes are the installed registry's |
 | pages | `examples-check.yml` · `examples-check`, on a change to `README.md`, `CONTRIBUTING.md` or `docs/**` | every page of this repository | the page rules of [CONTRIBUTING.md § Writing documentation](../CONTRIBUTING.md#writing-documentation): Purpose then Contents, the `Contents` links, the cards and redirects (no page links a redirect), no YAML on a conceptual page, no anchor but on the debt overview, every page within three links of `README.md`, every page under a path filter of `examples-check.yml` |
 | snapshot | `real-collector.yml` · `real-collector-snapshot` | the components' and the corpus checker's `living-doc-utilities` pins; `docs/examples/`, mined, then through the toolkit | one `living-doc-utilities` minor across the pins; the corpus's first-stage content, the toolkit's output, then no diff against `docs/examples/_expected/` |
@@ -125,7 +125,7 @@ it is the release go/no-go. No workflow runs it; CI runs only its offline
 tests. How to run it and record the run: [Integration runs](../docs/_integration/README.md#run-the-chain).
 
 | File | Stage | Holds |
-|---|---|---|
+| --- | --- | --- |
 | [`collector/collector-gh.sh`](collector/collector-gh.sh) | snapshot, testbed | the pinned collector, its venv and its run; both runners source it |
 | [`collector/toolkit.sh`](collector/toolkit.sh) | snapshot, testbed | the pinned toolkit, its venv and its runs; both runners source it |
 | [`collector/collector-pins.env`](collector/collector-pins.env) | snapshot, testbed, retired names | the pins, `COLLECTOR_GH_REF`, `TOOLKIT_REF` and `GENERATOR_MARKDOWN_REF` |
@@ -236,7 +236,7 @@ tests/testbed/run-testbed-stage.sh ../living-doc-testbed   # reads a checkout yo
 ## Read a testbed failure
 
 | Output | Meaning | Fix in |
-|---|---|---|
+| --- | --- | --- |
 | `FAIL doc-source: …` or `FAIL ui-tests: …` under `testbed core: N invariant(s) failed` | the collector mined `core` wrongly, or `core` left the canon | the collector or `living-doc-utilities` (an issue there); or the testbed |
 | `nothing to assert: the checkout has no …` | `core` no longer holds a construct a check needs | the testbed, or the check here if the construct was dropped on purpose |
 | `ERROR: case … could not be applied` | the case found no target in `core` | the case here |

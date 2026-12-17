@@ -79,7 +79,7 @@ a search would use: a path, a symbol, a code. A row only points to its issue, wh
 ## Open debt
 
 | Issue | Topics | Anchors | Wakes on |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | [living-doc#110](https://github.com/AbsaOSS/living-doc/issues/110) | `epic` `api-endpoint` | `feature_dependencies` `UNRESOLVED_RELATION` `PageRef` `surface_type` `doc-source` | — |
 | [living-doc#111](https://github.com/AbsaOSS/living-doc/issues/111) | `epic` `input-checks` | `living-doc-check` `normalize()` `REQUIRED_FEATURE_KEYS` `MALFORMED_AC` `MISSING_ENTITY_ID` `tests/examples/examples_check.py` | — |
 | [living-doc#112](https://github.com/AbsaOSS/living-doc/issues/112) | `epic` `agentic-scripts` | `compute_gaps.py` `trace_impact.py` `summarize_snapshot.py` `find_unused_steps.py` `step_matcher.py` `living-doc-shared/lib/` | — |

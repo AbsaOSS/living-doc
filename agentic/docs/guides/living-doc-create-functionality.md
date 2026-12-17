@@ -9,7 +9,7 @@ The `living-doc-create-functionality` skill helps you define atomic, testable be
 The skill produces a Functionality entity:
 
 | Output | Description |
-|--------|-------------|
+| -------- | ------------- |
 | **Atomic behavior** | Verb-phrase naming (e.g., "Calculate discount for membership tier") |
 | **ACs** | Testable acceptance criteria scoped to unit/integration test level |
 | **Test type** | Guidance on Unit vs. Integration vs. Component testing |
@@ -35,7 +35,7 @@ review this functionality
 ## Test types
 
 | Type | Scope | Example |
-|------|-------|---------|
+| ------ | ------- | --------- |
 | **Unit** | Single function/method | Discount calculation returns correct %; |
 | **Integration** | Multiple components + state | Cart updates when item quantity changes |
 | **Component** | UI component + logic | Modal opens/closes on button click |
@@ -54,6 +54,7 @@ review this functionality
 ## Helper scripts
 
 One Python utility available in `skills/living-doc-create-functionality/scripts/`:
+
 - **next_id.py** — generate sequential Functionality entity IDs within a Feature
 
 ---
@@ -61,6 +62,7 @@ One Python utility available in `skills/living-doc-create-functionality/scripts/
 ## Testing Evals
 
 This skill has been validated with **16 test cases** covering:
+
 - Functionality entity creation
 - Test type selection (unit/integration/component)
 - AC definition workflows

@@ -216,7 +216,8 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run bundled CLI tests
-        run: npm --prefix agentic/.claude/skills/living-doc-pageobject-scan/scripts test
+        # xvfb gives the headed identity-provider test a display; Playwright's --with-deps installs it.
+        run: xvfb-run -a npm --prefix agentic/.claude/skills/living-doc-pageobject-scan/scripts test
 
   skill-lint:
     name: Skill format validation

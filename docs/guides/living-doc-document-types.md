@@ -28,7 +28,7 @@ Read before: [Build a pipeline](build-a-pipeline.md) · Next: [Rendering rules](
 ## At a glance
 
 | Document type | Answers | Built from | Needs |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | [Technical project](#technical-project) | *What are we building, and what's the status?* | User Stories, Features, Functionalities + their ACs | One collector source |
 | [Test catalog](#test-catalog) | *What behaviours do our tests cover?* | Gherkin `.feature` files | Gherkin scenarios in the repo |
 | [Coverage matrix](#coverage-matrix) | *Which acceptance criteria actually have a test?* | Technical project **×** test catalog | Both of the above, for the same project |
@@ -57,7 +57,7 @@ See the [relationship diagram](../reference/glossary.md#relationship-diagram) fo
 **Built from** — one of:
 
 | Input | Collector mode | Status |
-|---|---|---|
+| --- | --- | --- |
 | Source-code header blocks (see [Authoring formats](../reference/authoring-formats.md)) | `collector-gh` `doc-source` | Available |
 | GitHub issues labelled as US / Feature / Functionality | `collector-gh` `doc-issues` | Planned |
 | Azure DevOps work items | `collector-ad` `work-items` | Planned |
@@ -175,7 +175,7 @@ output.
 ## Prerequisite matrix
 
 | To produce… | You need | Which in turn needs |
-|---|---|---|
+| --- | --- | --- |
 | Technical project | A collector source: source code (issues and work items are planned) | Entities authored in the [documented format](../reference/authoring-formats.md) |
 | Test catalog | Gherkin `.feature` files with `@AC:` tags | nothing further |
 | Coverage matrix | Technical project **+** test catalog, same project | Both of the above; AC IDs consistent across the two |

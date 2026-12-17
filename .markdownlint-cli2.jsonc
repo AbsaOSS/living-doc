@@ -1,0 +1,47 @@
+// The Markdown style of this repository: markdownlint's defaults, minus the rules below.
+// Editors with the markdownlint extension read this file; so does the local check in AGENTS.md:
+//   npx --yes markdownlint-cli2@0.24.2 "**/*.md"   (add --fix to apply the fixable rules)
+{
+  "config": {
+    "default": true,
+    // Tabs inside code blocks belong to the documented formats (docs/guides/authoring-documentation.md).
+    "MD010": { "code_blocks": false },
+    // Prose is wrapped by hand; tables, links and commands run longer.
+    "MD013": false,
+    // Sections of one page repeat sub-headings such as "Example".
+    "MD024": { "siblings_only": true },
+    // Its fix rewrites heading text.
+    "MD026": false,
+    // Callouts in a row are separate blockquotes on purpose.
+    "MD028": false,
+    // HTML is used on purpose: <details>, <br>, anchors.
+    "MD033": false,
+    // Bold run-in labels ("**Why:**") are not headings.
+    "MD036": false,
+    // Its fix reads "F_ — exception E_" as emphasis and deletes a space.
+    "MD037": false,
+    // Its fix strips meaningful spaces from code spans such as `# `.
+    "MD038": false,
+    // Picking a language for each unlabelled fence is a content decision, not a format fix.
+    "MD040": false,
+    // Skill and agent files start with YAML front matter, not a heading.
+    "MD041": false
+  },
+  "gitignore": true,
+  "ignores": [
+    // agd kit files, replaced when the kit updates: never edited here.
+    ".claude/**",
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".local_context/**",
+    // Authoring-format fixtures the collector reads, and generator output.
+    "docs/examples/**",
+    "docs/_integration/go-no-go/testbed-core/**",
+    "tests/testbed/fixtures/**",
+    // Eval inputs, untidy on purpose.
+    "**/evals/files/**",
+    // Copies written by agentic/scripts/sync-canon-copies.sh from docs/reference/.
+    "agentic/.claude/skills/living-doc-shared/references/living-doc-glossary.md",
+    "agentic/.claude/skills/living-doc-shared/references/living-doc-bdd-schemas.md"
+  ]
+}

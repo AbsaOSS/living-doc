@@ -10,7 +10,7 @@ the grader model and the run count all changed.
 ## Validity
 
 | | |
-|---|---|
+| --- | --- |
 | Measured state (`with_skill`) | commit **`4999b05`**, branch `feature/52-agentic-layer` — `git diff 4999b05 -- agentic/skills agentic/agents` empty for every run |
 | Baseline arm (`old_skill`) | commit **`23b36a3`** (pre-fix skills). Its answers are iteration 2's `with_skill` answers, **reused** (`prepare_iteration.py`): no eval prompt changed in the fix pass, only assertions and expected outputs, so the reused answers were re-graded against the current assertions |
 | Runs per arm | `with_skill` **2**, `old_skill` **1** |
@@ -50,7 +50,7 @@ Fixed for this baseline and every later comparison against it — a different gr
 graders, not skills.
 
 | Role | Model |
-|---|---|
+| --- | --- |
 | Body-eval execution, both arms | **Haiku** — `Agent`, `subagent_type: general-purpose`, `model: "haiku"`; never `fork` |
 | Grading, all 13 targets | **Sonnet** — one grader per target, at most three at a time |
 | Trigger-eval execution | **`claude-haiku-4-5-20251001`** |
@@ -64,7 +64,7 @@ assertion-weighted. "gain" / "reg" count evals whose mean measured score is abov
 baseline's single run.
 
 | Target | Evals | Assertions | r1 | r2 | mean ± sd | Baseline | Δ | gain | reg |
-|---|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `bdd-maintain` | 11 | 39 | 0.92 | 0.92 | 0.92 ± 0.16 | 1.00 | −0.08 | 0 | 4 |
 | `data-cy-instrument` | 12 | 44 | 0.98 | 1.00 | 0.99 ± 0.07 | 0.98 | +0.01 | 1 | 1 |
 | `gherkin-living-doc-sync` | 17 | 74 | 0.91 | 0.91 | 0.91 ± 0.12 | 0.95 | −0.04 | 3 | 6 |
@@ -152,7 +152,7 @@ iteration 2 ran with the user's home folder as the project. They are **not compa
 iteration 1's or iteration 2's.
 
 | Skill | Overall | Recall (all positives) | Id-bearing | Paraphrase | Negatives held |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | `bdd-maintain` | 19/20 | 9/10 | 3/3 | 6/7 | 10/10 |
 | `data-cy-instrument` | 20/22 | 9/11 | 1/1 | 8/10 | 11/11 |
 | `gherkin-living-doc-sync` | 26/30 | 11/15 | — | 11/15 | 15/15 |
@@ -195,7 +195,7 @@ The 42 failing queries, with their rates, are in `trigger-evals-3/` (`trigger_re
 ## Production readiness
 
 | Target | Can it be relied on? |
-|---|---|
+| --- | --- |
 | `bdd-maintain` | Yes for analysis. Fix the REMOVE ordering contradiction (`SKILL.md:106`) before trusting REMOVE. The suite is saturated, so it guards but cannot show improvement. |
 | `data-cy-instrument` | Yes. Saturated, as above. |
 | `gherkin-living-doc-sync` | Usable with review. Weak spot: the structured output (DRIFT/SYNC blocks, confirmation prompt, sync direction) slips on question-style prompts, and its example values leak. |
@@ -237,7 +237,7 @@ The 42 failing queries, with their rates, are in `trigger-evals-3/` (`trigger_re
 Run at `4999b05` on macOS:
 
 | Check | Result |
-|---|---|
+| --- | --- |
 | Every `agentic/skills/**/test_*.py`, Python 3.10.18 | 18/18 pass |
 | Same, Python 3.14.7 | 18/18 pass |
 | `agentskills validate` per skill (`skills-ref` 0.1.1) | 13/13 valid |

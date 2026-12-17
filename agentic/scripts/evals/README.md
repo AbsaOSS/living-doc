@@ -10,7 +10,7 @@ Each script also encodes one harness behaviour that silently produces wrong numb
 workaround is applied by default rather than remembered:
 
 | Script | What it does | The trap it removes |
-|---|---|---|
+| --- | --- | --- |
 | `scaffold.py` | Builds `iteration-N/<target>/eval-<id>-<slug>/{with_skill,old_skill}/run-1/outputs/` and writes `eval_metadata.json` | Maps the eval files' `expectations` to the `assertions` key the harness reads, without editing the eval file |
 | `record_timing.py` | Writes `timing.json`, model included | Figures arrive at notification time and are unrecoverable later; a lost run is marked as missing data, not as zero |
 | `normalize_grading.py` | Derives `summary` from `expectations[]` | `aggregate_benchmark.py` reads `grading["summary"]`, so a top-level `pass_rate` alone yields 0.0 % everywhere |

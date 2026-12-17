@@ -43,6 +43,7 @@ The Workflow section describes the logic the script encodes — read it for unde
 delegate the computation to the script rather than reproducing it through reasoning.
 
 Before presenting the final report, normalise the script output against the taxonomy in this skill:
+
 - The first gap type (`UNTESTED_AC`) applies to **both User Story ACs and Functionality ACs**. If a Functionality has ACs and no linked tests, report those ACs as `UNTESTED_AC` **Blockers** (you may summarise as `FUNC-xyz has N ACs with no linked tests`) and do **not** leave the same root cause only as `UNDOCUMENTED_FUNCTIONALITY`.
 - Do **not** duplicate the same Functionality root cause as both `UNTESTED_AC` and `UNDOCUMENTED_FUNCTIONALITY` in one report. For example: `FUNC-002 has 5 ACs with no linked tests` belongs under `UNTESTED_AC` only.
 - Report documentation coverage **separately** for User Story ACs and Functionality ACs, even if the raw script output gives a combined number.
@@ -55,7 +56,7 @@ Before presenting the final report, normalise the script output against the taxo
 ## Mode names
 
 | Mode | When to use |
-|---|---|
+| --- | --- |
 | **AUDIT mode** | Full catalog audit — runs the full gap taxonomy top-down across all entities. Use after a sprint with entity changes or when the living doc hasn’t been reviewed recently. |
 | **PLAN mode** | Bootstrap new coverage — draft ACs from PageObject descriptions or discovered UI surfaces (bottom-up). Produces `planned`-state AC drafts for user confirmation before creating entities. |
 
@@ -68,7 +69,7 @@ Both modes use `compute_gaps.py` and the same gap taxonomy. AUDIT mode spans the
 Ten gap types are detected, at nine priority levels, in order of risk. Reports name each by its code:
 
 | Priority | Gap type | Description |
-|---|---|---|
+| --- | --- | --- |
 | 1 — Blocker | **Untested AC** — `UNTESTED_AC` | An `active` AC in a User Story or Functionality has no linked test. An AC that declares variant values is untested while **none** of them has a scenario. |
 | 1 — Important | **Partially tested AC** — `PARTIALLY_TESTED_AC` | An `active` AC that declares variant values has a scenario for some of them, not all — reported as covered/declared (e.g. 1/3) with the missing values. |
 | 2 — Important | **Undocumented UI surface** — `UNDOCUMENTED_SURFACE` | A screen or API endpoint exists in the app with no Feature entity |
@@ -93,6 +94,7 @@ Ten gap types are detected, at nine priority levels, in order of risk. Reports n
 ### Step 1 — Bottom-up scan
 
 Build an **inventory** of:
+
 - All discoverable UI screens and API endpoints
 - All existing test files
 
@@ -136,6 +138,7 @@ partially tested one its covered values over its declared values — computed fr
 fractions and rounded once, to one decimal, half up. It is `null` when nothing is counted.
 
 **UNDOCUMENTED_SURFACE:**
+
 ```
 For each item in inventory (screens, API endpoints)
   where no Feature entity exists for this surface:
@@ -143,6 +146,7 @@ For each item in inventory (screens, API endpoints)
 ```
 
 **FEATURE_WITHOUT_USER_STORY:**
+
 ```
 For each Feature reachable via entity relationships
   where user_stories == []:
@@ -150,6 +154,7 @@ For each Feature reachable via entity relationships
 ```
 
 **ORPHAN_USER_STORY:**
+
 ```
 For each User Story in entity graph
   where user_story.features is missing OR user_story.features == []:
@@ -157,6 +162,7 @@ For each User Story in entity graph
 ```
 
 **ORPHAN_FUNCTIONALITY:**
+
 ```
 For each Functionality in entity graph
   where functionality.parent_feature == null:
@@ -164,6 +170,7 @@ For each Functionality in entity graph
 ```
 
 **ORPHAN_TEST:**
+
 ```
 For each test in inventory
   where no linked AC exists in any UserStory or Functionality:
@@ -171,6 +178,7 @@ For each test in inventory
 ```
 
 **STALE_REFERENCE:**
+
 ```
 For each test in inventory
   where linked_ac.status == deprecated:
@@ -181,6 +189,7 @@ For each test in inventory
 Also report `ORPHAN_TEST` when a test references an AC ID that **no longer exists** in the catalog (deleted, not merely deprecated). Distinguishing the two: a deprecated AC still has a living entity and can be reinstated; a deleted AC has no catalog entry at all. Resolution options are the same as standard `ORPHAN_TEST` — see the resolution routing note above.
 
 **UNDOCUMENTED_FUNCTIONALITY:**
+
 ```
 For each Functionality reachable via Feature `functionalities` links
   where no test references this Functionality's ACs:
@@ -188,6 +197,7 @@ For each Functionality reachable via Feature `functionalities` links
 ```
 
 **FEATURE_WITHOUT_FUNCTIONALITY:**
+
 ```
 For each Feature reachable via entity relationships
   where functionalities is missing OR functionalities == []:
@@ -201,6 +211,7 @@ A Functionality's `parent_feature` counts as a back-link: a Feature whose own `f
 ### Step 4 — Prioritise by risk
 
 Sort all gaps by:
+
 1. Priority (Blocker before Important before Nit)
 2. Within priority: by the number of dependent entities (higher impact first)
 3. Within that: alphabetically by entity ID
@@ -210,7 +221,7 @@ Sort all gaps by:
 For each gap, propose the living doc action:
 
 | Gap type | Proposed action |
-|---|---|
+| --- | --- |
 | UNTESTED_AC | Create a test for the uncovered AC — use `living-doc-create-functionality` to define the behavior if not yet documented |
 | UNDOCUMENTED_SURFACE | Create Feature entity — `living-doc-create-feature` |
 | FEATURE_WITHOUT_USER_STORY | (1) Confirm the Feature entity actually exists in the storage profile — a broken reference means the link names an ID no Feature carries — a typo, or a Feature deleted instead of deprecated (an ID never changes, so a rename cannot cause it). (2) If the Feature exists: link it to an existing User Story or propose creating one. (3) If deletion is the right action: **always confirm with the user before deleting** — state the Feature ID, name, and any Functionalities it owns, and ask explicitly: *"No User Story references FEAT-nnn. Delete this Feature and its N Functionalities?"* |
@@ -224,7 +235,7 @@ For each gap, propose the living doc action:
 ## Out-of-scope routing
 
 | Request | Correct skill |
-|---|---|
+| --- | --- |
 | Create a User Story | `living-doc-create-user-story` |
 | Create a Feature | `living-doc-create-feature` |
 | Create a Functionality | `living-doc-create-functionality` |
@@ -271,6 +282,7 @@ Coverage % = (ACs with at least one linked test) / (total ACs) × 100
 ```
 
 Report separately for:
+
 - User Story ACs (E2E coverage)
 - Functionality ACs (unit/integration coverage)
 - Overall AC coverage may be shown as an extra summary line, but it does **not** replace the separate User Story and Functionality coverage lines.
@@ -278,6 +290,7 @@ Report separately for:
 A project with 100% documentation coverage has every AC backed by at least one test.
 
 **Classification reminders for final reports:**
+
 - If `US-007.features == []`, emit `ORPHAN_USER_STORY — US-007 has no linked Feature entity`.
 - If `FEAT-002.functionalities` is missing or `[]` and no Functionality names it as `parent_feature`, emit `FEATURE_WITHOUT_FUNCTIONALITY — FEAT-002 has no Functionalities defined`.
 - Likewise for `FEAT-004`.
@@ -322,9 +335,11 @@ or when asked to demonstrate or describe the gap report output format,
 use this simplified two-section format:
 
 **Missing Tests** (ACs with no linked test):
+
 - `<AC-ID>` — <description>
 
 **Orphan Tests** (tests with no corresponding AC):
+
 - `<test name>` — <file>
 
 End with a summary line: `X ACs missing tests, Y tests missing ACs.`

@@ -19,6 +19,7 @@ const projects = [];
 let app;
 let foreign;
 const foreignHits = [];
+const appHits = [];
 
 function listen(handler) {
   return new Promise(resolve => {
@@ -37,9 +38,10 @@ function redirect(response, location, headers = {}) {
   response.end();
 }
 
-function loginPage(next = '') {
+function loginPage(next = '', action = '/login', enctype = 'application/x-www-form-urlencoded') {
   return `<title>Login</title>
-<form method="post" action="/login">
+<button data-testid="btn-sign-in" style="display:none">Sign in</button>
+<form method="post" action="${action}" enctype="${enctype}">
   <input type="hidden" name="next" value="${next}">
   <label>Email <input data-testid="input-email" name="username" type="email"></label>
   <label>Password <input data-testid="input-password" name="password" type="password"></label>
@@ -47,6 +49,15 @@ function loginPage(next = '') {
   <button type="submit" data-testid="btn-sign-in">Sign in</button>
 </form>`;
 }
+
+// Both ways in on one form: a single sign-on button first, then the fields and their own submit button.
+const ssoAndPasswordPage = `<title>Login</title>
+<form method="post" action="/login">
+  <button type="submit" formaction="/sso">Sign in with SSO</button>
+  <label>Email <input name="username" type="email" data-testid="sso-email"></label>
+  <label>Password <input name="password" type="password" data-testid="sso-password"></label>
+  <button type="submit">Sign in</button>
+</form>`;
 
 // A search box in an open shadow root before the form: Playwright's CSS pierces it, querySelectorAll does not.
 const shadowLoginPage = `<script>
@@ -80,10 +91,46 @@ function dashboardPage() {
   <a data-testid="foreign-link" href="${foreign.origin}/direct">Foreign</a>
   <a data-testid="foreign-popup" href="${foreign.origin}/popup" target="_blank">Popup</a>
   <a data-testid="redirect-link" href="/go-away">Redirect</a>
-</main>`;
+  <cps-select tabindex="0" aria-label="Currency">EUR</cps-select>
+  <x-shadow-actions></x-shadow-actions>
+  <div role="tablist">
+    <button role="tab" id="tab-details" aria-controls="panel-details" data-testid="tab-details">Details</button>
+    <button role="tab" id="tab-history" aria-controls="panel-history" data-testid="tab-history">History</button>
+  </div>
+  <div role="tabpanel" id="panel-details" aria-labelledby="tab-details">
+    <input data-testid="details-name"><button>Save details</button>
+  </div>
+  <div role="tabpanel" id="panel-history" aria-labelledby="tab-history" hidden><button>Export history</button></div>
+  <div tabindex="0" aria-hidden="true" style="width:1px;height:1px;overflow:hidden">focus sentinel</div>
+  <div tabindex="0" style="height:40px;overflow:auto"><button>Inner action</button></div>
+  <x-clearable data-testid="clearable-name"></x-clearable>
+  <x-card data-testid="card"><button onclick="document.title='card opened'">Open</button></x-card>
+  <div data-testid="notes" contenteditable="">Notes</div>
+</main>
+<script>
+customElements.define('x-clearable', class extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    this.attachShadow({ mode: 'open' }).innerHTML = '<input placeholder="Name"><button>Clear</button>';
+  }
+});
+customElements.define('x-card', class extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    this.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot><button>Close</button>';
+  }
+});
+customElements.define('x-shadow-actions', class extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    this.attachShadow({ mode: 'open' }).innerHTML = '<button>Shadow action</button><input data-testid="shadow-search" placeholder="Find">';
+  }
+});
+</script>`;
 }
 
 async function appHandler(request, response) {
+  appHits.push(`${request.method} ${request.url.split('?')[0]}`);
   const url = new URL(request.url, app.origin);
   const signedIn = (request.headers.cookie ?? '').includes('session=ok');
   if (url.pathname === '/login' && request.method === 'POST') {
@@ -103,6 +150,29 @@ async function appHandler(request, response) {
     return html(response, loginPage(/^\/[\w/-]*$/.test(next) ? next : ''));
   }
   if (url.pathname === '/login-shadow') return html(response, shadowLoginPage);
+  if (url.pathname === '/login-sso') return html(response, ssoAndPasswordPage);
+  if (url.pathname === '/login-307') return html(response, loginPage('', '/post-307'));
+  if (url.pathname === '/post-307') {
+    response.writeHead(307, { location: `${foreign.origin}/stolen` });
+    response.end();
+    return;
+  }
+  if (url.pathname === '/login-multipart-307') return html(response, loginPage('', '/post-307-multipart', 'multipart/form-data'));
+  if (url.pathname === '/post-307-multipart') {
+    response.writeHead(307, { location: `${foreign.origin}/stolen-3` });
+    response.end();
+    return;
+  }
+  if (url.pathname === '/login-307-chain') return html(response, loginPage('', '/post-307-chain'));
+  if (url.pathname === '/login-307-ok') return html(response, loginPage('', '/post-307-ok'));
+  if (['/post-307-chain', '/post-307-hop', '/post-307-ok'].includes(url.pathname)) {
+    const next = { '/post-307-chain': '/post-307-hop', '/post-307-hop': `${foreign.origin}/stolen-2`, '/post-307-ok': '/login' };
+    response.writeHead(307, { location: next[url.pathname] });
+    response.end();
+    return;
+  }
+  if (url.pathname === '/sso-auto') return redirect(response, `${foreign.origin}/idp-auto`);
+  if (url.pathname === '/sso-return') return redirect(response, '/auth/dashboard', { 'set-cookie': 'session=ok; Path=/' });
   if (url.pathname === '/spa/dashboard') return html(response, spaDashboardPage);
   if (url.pathname === '/api/session') {
     await new Promise(resolve => setTimeout(resolve, 1500));
@@ -120,6 +190,10 @@ async function appHandler(request, response) {
 before(async () => {
   foreign = await listen((request, response) => {
     foreignHits.push(request.url);
+    // An identity provider whose user signs in after a moment and is sent back to the app.
+    if (request.url === '/idp-auto') {
+      return html(response, `<title>IdP</title><script>setTimeout(() => { location.href = '${app.origin}/sso-return'; }, 1500);</script>`);
+    }
     html(response, '<title>Foreign</title><h1>Foreign origin</h1>');
   });
   app = await listen(appHandler);
@@ -220,6 +294,20 @@ test('redaction never touches keys or non-string values', () => {
   assert.equal(redacted.ok, true);
 });
 
+test('structural fields keep a value that contains a credential', () => {
+  const message = {
+    type: 'scan', path: '/admin/orders', target: 'admin-menu', auth_markers: ['admin-menu'],
+    elements: [{ test_id: 'admin-menu', label: 'admin' }], coverage_gaps: [{ suggested_test_id: 'missing-admin', text: 'Hi admin' }],
+    links: [{ text: 'admin', path: '/admin' }],
+  };
+  assert.deepEqual(redact(message, ['admin']), {
+    type: 'scan', path: '/admin/orders', target: 'admin-menu', auth_markers: ['admin-menu'],
+    elements: [{ test_id: 'admin-menu', label: '[redacted]' }],
+    coverage_gaps: [{ suggested_test_id: 'missing-[redacted]', text: 'Hi [redacted]' }],
+    links: [{ text: '[redacted]', path: '/admin' }],
+  });
+});
+
 test('a route keeps a router hash but never a token fragment or a query', () => {
   assert.equal(routeOf(new URL('https://app.example.test/#/orders?tab=2')), '/#/orders');
   assert.equal(routeOf(new URL('https://app.example.test/#!/orders')), '/#!/orders');
@@ -295,6 +383,14 @@ test('with --artifacts the profile is read from that directory', () => {
   assert.match(JSON.parse(result.stdout).message, /must match the project profile/);
 });
 
+test('the config check refuses login_test_ids that hold a credential, without printing it', () => {
+  const projectRoot = makeProject({ app: { login_test_ids: { username: 'input-email', password: PASSWORD } } });
+  const result = checkConfig(projectRoot);
+  assert.equal(result.status, 1, result.stdout);
+  assert.match(JSON.parse(result.stdout).message, /login_test_ids holds a credential/);
+  assertNoCredentials(result.stdout);
+});
+
 test('the config check rejects a login path on another origin', () => {
   const projectRoot = makeProject({ app: { login_path: 'https://elsewhere.example.test/login' } });
   const result = checkConfig(projectRoot);
@@ -352,6 +448,16 @@ test('a detected login form signs in and the session commands behave', async () 
   assert.ok(gaps.some(gap => gap.text === 'Approve'), 'a control inside a page container with a test id is a gap');
   assert.ok(!gaps.some(gap => gap.text === 'Save'), 'the one control inside a test-id wrapper is covered');
   assert.ok(scan.elements.some(element => element.test_id === 'publish-button'), 'a display:contents wrapper is listed');
+  assert.ok(gaps.some(gap => gap.tag === 'cps-select' && gap.ariaLabel === 'Currency'), 'a focusable custom control is a gap');
+  assert.ok(gaps.some(gap => gap.text === 'Shadow action'), 'a control in an open shadow root is scanned');
+  assert.ok(scan.elements.some(element => element.test_id === 'shadow-search'), 'a test id in an open shadow root is listed');
+  assert.equal(scan.elements.find(element => element.test_id === 'details-name')?.tab, 'Details', 'an element names its tab');
+  assert.equal(gaps.find(gap => gap.text === 'Save details')?.tab, 'Details', 'a gap names its tab');
+  assert.ok(!gaps.some(gap => gap.text === 'Export history'), 'a hidden tab panel is not scanned');
+  assert.ok(!gaps.some(gap => gap.tag === 'div'), 'a focus sentinel or a focusable container is no control');
+  assert.ok(gaps.some(gap => gap.text === 'Inner action'), 'the control inside a focusable container is');
+  assert.ok(!gaps.some(gap => gap.placeholder === 'Name' || gap.text === 'Clear' || gap.text === 'Close'),
+    'the shadow internals of a component with a test id belong to it');
   assert.ok(!gaps.some(gap => gap.text === 'Publish'), 'the control inside a display:contents wrapper is covered');
   assert.ok(gaps.some(gap => gap.text === 'Delete'), 'a plain element with a test id does not cover the control inside it');
   assert.ok(!gaps.some(gap => gap.tag === 'input' && gap.type === 'number'), 'a control with its own test id is covered');
@@ -473,38 +579,41 @@ test('a route guard that redirects to the login late is not taken for a session'
   assert.equal(events[0].path, '/spa/dashboard');
 });
 
-test('upload takes a fixture but no credentials file, no other .env file and no link out of the project', async () => {
+test('upload takes one file from <bdd_artifacts>/fixtures, never a .env file, the credentials or a link out', async () => {
   const projectRoot = makeProject();
+  const fixtures = path.join(projectRoot, '.copilot', 'bdd', 'fixtures');
   const outside = mkdtempSync(path.join(os.tmpdir(), 'living-doc-cli-outside-'));
   projects.push(outside);
   writeFileSync(path.join(outside, 'secret.txt'), 'outside');
-  mkdirSync(path.join(projectRoot, 'fixtures'));
-  writeFileSync(path.join(projectRoot, 'fixtures', 'doc.txt'), 'fixture');
-  writeFileSync(path.join(projectRoot, '.env.local'), 'OTHER=1');
-  symlinkSync(path.join(outside, 'secret.txt'), path.join(projectRoot, 'fixtures', 'outside-link.txt'));
-  symlinkSync(path.join(projectRoot, '.env.playwright'), path.join(projectRoot, 'fixtures', 'credentials-link.txt'));
-  linkSync(path.join(projectRoot, '.env.playwright'), path.join(projectRoot, 'fixtures', 'login.txt'));
+  mkdirSync(path.join(fixtures, 'sub'), { recursive: true });
+  writeFileSync(path.join(fixtures, 'doc.txt'), 'fixture');
+  writeFileSync(path.join(fixtures, '.env.local'), 'OTHER=1');
+  mkdirSync(path.join(projectRoot, 'docs'));
+  writeFileSync(path.join(projectRoot, 'docs', 'readme.txt'), 'project file');
+  symlinkSync(path.join(outside, 'secret.txt'), path.join(fixtures, 'outside-link.txt'));
+  symlinkSync(path.join(projectRoot, '.env.playwright'), path.join(fixtures, 'credentials-link.txt'));
+  linkSync(path.join(projectRoot, '.env.playwright'), path.join(fixtures, 'login.txt'));
   const upload = file => ({ op: 'upload', test_id: 'attachment', path: file });
   const { status, stdout, events } = await runCli(projectRoot, [
-    upload('fixtures/doc.txt'),
+    upload('.copilot/bdd/fixtures/doc.txt'),
+    upload('docs/readme.txt'),
     upload('../outside.txt'),
-    upload('fixtures/outside-link.txt'),
-    upload('fixtures/credentials-link.txt'),
-    upload('.env.playwright'),
-    upload('.env.local'),
-    upload('fixtures/login.txt'),
-    upload('fixtures'),
+    upload('.copilot/bdd/fixtures/outside-link.txt'),
+    upload('.copilot/bdd/fixtures/credentials-link.txt'),
+    upload('.copilot/bdd/fixtures/.env.local'),
+    upload('.copilot/bdd/fixtures/login.txt'),
+    upload('.copilot/bdd/fixtures/sub'),
     { op: 'quit' },
   ]);
   assert.equal(status, 0, stdout);
   const [, uploaded, ...refused] = results(events);
   assert.equal(uploaded.type, 'uploaded', JSON.stringify(uploaded));
-  assert.equal(uploaded.file, 'fixtures/doc.txt');
+  assert.equal(uploaded.file, '.copilot/bdd/fixtures/doc.txt');
   assert.equal(uploaded.path, '/auth/dashboard');
   const messages = refused.slice(0, 7).map(reply => reply.type === 'error' ? reply.message : JSON.stringify(reply));
-  assert.match(messages[0], /inside the project root/);
-  assert.match(messages[1], /inside the project root, links included/);
-  assert.match(messages[2], /refuses \.env files/);
+  assert.match(messages[0], /inside <bdd_artifacts>\/fixtures/);
+  assert.match(messages[1], /inside <bdd_artifacts>\/fixtures/);
+  assert.match(messages[2], /inside <bdd_artifacts>\/fixtures/);
   assert.match(messages[3], /refuses \.env files/);
   assert.match(messages[4], /refuses \.env files/);
   assert.match(messages[5], /refuses the credentials_source file/);
@@ -542,4 +651,99 @@ test('from an approved identity-provider page, goto with a path returns to the a
   assert.equal(navigated.type, 'navigated', JSON.stringify(navigated));
   assert.equal(navigated.origin, app.origin);
   assert.equal(navigated.path, '/auth/dashboard');
+});
+
+test('a test id that repeats on the page resolves to its first visible match and says how many there are', async () => {
+  const projectRoot = makeProject();
+  const { status, stdout, events } = await runCli(projectRoot, [
+    { op: 'click', test_id: 'user-menu-button' },
+    { op: 'wait', test_id: 'user-menu-button' },
+    { op: 'click', test_id: 'card' },
+    { op: 'status' },
+    { op: 'fill', test_id: 'notes', value: 'hello' },
+    { op: 'quit' },
+  ]);
+  assert.equal(status, 0, stdout);
+  const [, clicked, waited, cardClicked, cardStatus, notesFilled] = results(events);
+  assert.equal(cardClicked.type, 'clicked', JSON.stringify(cardClicked));
+  assert.equal(cardStatus.title, 'card opened', 'the wrapper clicks its own button, not one in its shadow root');
+  assert.equal(notesFilled.type, 'filled', JSON.stringify(notesFilled));
+  assert.equal(clicked.type, 'clicked', JSON.stringify(clicked));
+  assert.equal(clicked.matches, 2);
+  assert.equal(waited.type, 'waited', JSON.stringify(waited));
+  assert.equal(waited.matches, 2);
+});
+
+test('on a login page with single sign-on and a password form, the password form is submitted', async () => {
+  const projectRoot = makeProject({ app: { login_path: '/login-sso' } });
+  const hitsBefore = foreignHits.length;
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 0, stdout);
+  assert.equal(events[0].type, 'ready', stdout);
+  assert.equal(events[0].auth_method, 'form-login');
+  assert.ok(!appHits.includes('POST /sso'), 'the single sign-on button was pressed');
+});
+
+test('with seed login ids and no submit id, the password form is submitted, not single sign-on', async () => {
+  const projectRoot = makeProject({
+    app: { login_path: '/login-sso', login_test_ids: { username: 'sso-email', password: 'sso-password' } },
+  });
+  const ssoBefore = appHits.filter(hit => hit === 'POST /sso').length;
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 0, stdout);
+  assert.equal(events[0].type, 'ready', stdout);
+  assert.equal(events[0].auth_method, 'form-login');
+  assert.equal(appHits.filter(hit => hit === 'POST /sso').length, ssoBefore, 'the single sign-on button was pressed');
+});
+
+test('a submitted form that 307s within the app and then to another origin is stopped at that hop', async () => {
+  const projectRoot = makeProject({ app: { login_path: '/login-307-chain' } });
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 1, stdout);
+  assertNoCredentials(stdout);
+  assert.ok(!foreignHits.includes('/stolen-2'), 'the form was re-posted to the foreign origin at the second hop');
+  assert.match(events.find(event => event.type === 'fatal')?.message ?? stdout, /not in app\.auth_allowed_origins/);
+});
+
+test('a login form sent as multipart is checked hop by hop too', async () => {
+  const projectRoot = makeProject({ app: { login_path: '/login-multipart-307' } });
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 1, stdout);
+  assertNoCredentials(stdout);
+  assert.ok(!foreignHits.includes('/stolen-3'), 'the multipart login form was re-posted to the foreign origin');
+  assert.match(events.find(event => event.type === 'fatal')?.message ?? stdout, /not in app\.auth_allowed_origins/);
+});
+
+test('a submitted form that 307s within the app still logs in', async () => {
+  const projectRoot = makeProject({ app: { login_path: '/login-307-ok' } });
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 0, stdout);
+  assert.equal(events[0].type, 'ready', stdout);
+  assert.equal(events[0].path, '/auth/dashboard');
+});
+
+test('a 307 redirect after the login form never re-sends the credentials to another origin', async () => {
+  const projectRoot = makeProject({ app: { login_path: '/login-307' } });
+  const hitsBefore = foreignHits.length;
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 1, stdout);
+  assertNoCredentials(stdout);
+  assert.ok(!foreignHits.slice(hitsBefore).includes('/stolen'), 'the form was re-posted to the foreign origin');
+  const fatal = events.find(event => event.type === 'fatal');
+  assert.ok(fatal, stdout);
+  assert.match(fatal.message, /not in app\.auth_allowed_origins/);
+});
+
+const needsDisplay = process.platform === 'linux' && !process.env.DISPLAY ? 'needs a display: run it under xvfb-run' : false;
+
+test('headed, a sign-in at an approved identity provider waits for the user and then goes on', { skip: needsDisplay }, async () => {
+  const projectRoot = makeProject({ app: { login_path: '/sso-auto', auth_allowed_origins: [foreign.origin] } });
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }], { args: ['--headed'] });
+  assert.equal(status, 0, stdout);
+  assert.equal(events[0].type, 'auth_interaction_required', stdout);
+  assert.equal(events[0].origin, foreign.origin);
+  const ready = events.find(event => event.type === 'ready');
+  assert.ok(ready, stdout);
+  assert.equal(ready.auth_method, 'identity-provider');
+  assert.equal(ready.path, '/auth/dashboard');
 });

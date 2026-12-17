@@ -24,7 +24,7 @@ Read before: [Contracts](contracts.md) · Next: back to [Data flows](data-flows.
 ## Codes
 
 | Code | Raised by | What it means for you | What to do |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `INVALID_CONTRACT_ID` | every component | The step does not recognise the file's contract id, or that version of it, so it cannot read the file. | If the two `living-doc-utilities` versions the message names differ, pin actions released together, as the [example][example] does. Otherwise regenerate the file with the step that writes it instead of editing it. |
 | `CONTRACT_MISMATCH` | `toolkit`, `generator-markdown` | The step was given a file of another contract, usually through a wrong path. | Point the input at the file this step reads ([Files][files]); given a collector output, `generator-markdown`'s message names the `toolkit` command that writes the file it reads. |
 | `SCHEMA_VALIDATION_FAILED` | every component | The file names the right contract, but its content does not fit it. | If the two `living-doc-utilities` versions the message names differ, pin actions released together ([example][example]). Otherwise regenerate the file, and report the message to the component that wrote it if that fails again. |

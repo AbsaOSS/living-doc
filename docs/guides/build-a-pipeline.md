@@ -22,7 +22,7 @@ A pipeline is three stages, always in this order: **collect → normalize → ge
 a workflow chains them in one job. Why the pipeline is shaped this way: [Architecture](../introduction/architecture.md).
 
 | Stage | Action | What it does here |
-|---|---|---|
+| --- | --- | --- |
 | Collect | [living-doc-collector-gh](https://github.com/AbsaOSS/living-doc-collector-gh) | mines the headers and scenarios in your checked-out source code ([Collecting from GitHub](github-collection.md)) |
 | Normalize | [living-doc-toolkit](https://github.com/AbsaOSS/living-doc-toolkit) | turns one collector file into the file a generator reads; one step per command |
 | Generate | [living-doc-generator-markdown](https://github.com/AbsaOSS/living-doc-generator-markdown) | renders one document per step |
@@ -40,7 +40,7 @@ All generators read the same `toolkit` files, and differ only in what they rende
 live.
 
 | Generator | Output | Best for | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | [living-doc-generator-markdown](https://github.com/AbsaOSS/living-doc-generator-markdown) | Plain `.md` files | Docs committed alongside code, rendered by whatever already renders your repository's Markdown (GitHub, a wiki, a generic static site generator); editable and diffable like code. | Available |
 | [living-doc-generator-pdf](https://github.com/AbsaOSS/living-doc-generator-pdf) | PDF | Point-in-time deliverables: technical projects, UI test catalogs, coverage matrices — a report or sign-off artifact, shared or archived as a file, not browsed as a site. | Planned |
 
@@ -108,7 +108,7 @@ One per **source + output** combination. The collect and normalize steps are the
 generator step changes between columns.
 
 | Source | → Markdown | → PDF *(planned)* |
-|---|---|---|
+| --- | --- | --- |
 | GitHub source code (`.feature` files, header blocks) | [GitHub Source Code → Markdown](../tutorials/gh-source-to-markdown.md) | [GitHub Source Code → PDF](../tutorials/gh-source-to-pdf.md) *(planned)* |
 | GitHub issues *(planned)* | [GitHub Issues → Markdown](../tutorials/gh-issues-to-markdown.md) *(planned)* | [Technical Project → PDF](../tutorials/technical-project-to-pdf.md) *(planned)* |
 | Azure DevOps work items *(planned)* | [Azure DevOps Work Items → Markdown](../tutorials/ado-workitems-to-markdown.md) *(planned)* | planned; no tutorial yet |

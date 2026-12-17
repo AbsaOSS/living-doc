@@ -24,7 +24,7 @@ Read before: [Build a pipeline](../guides/build-a-pipeline.md) · Next: [Documen
 ## 1. Prepare the inputs
 
 | Document type you want | What must be in the repo |
-|---|---|
+| --- | --- |
 | [Technical project](../guides/living-doc-document-types.md#technical-project) | User Story headers in `.feature` files under `features/liv_doc_us/`, Functionality headers under `features/liv_doc_func/`, and Feature headers in PageObjects under `pages/`, in the [documented format](../reference/authoring-formats.md) |
 | [Test catalog](../guides/living-doc-document-types.md#test-catalog) | Gherkin scenarios in the configured `.feature` paths, with `@AC:` tags |
 | [Coverage matrix](../guides/living-doc-document-types.md#coverage-matrix) | Both of the above, with scenarios tagging the headers' acceptance-criterion IDs |
@@ -281,7 +281,7 @@ Before running this workflow:
 ## 3. What happens on each run
 
 | Event | View and result |
-|---|---|
+| --- | --- |
 | Pull request | Checks changed inputs, then generates the inner view and uploads an artifact. |
 | Push to `main` or `support/*` | Generates the inner view and uploads an artifact. |
 | Manual run | Defaults to `inner`; choose `release` and provide `release-version` for a versioned artifact. |
@@ -306,7 +306,7 @@ credentials are not persisted, and the release upload uses the job's `GITHUB_TOK
 Download the artifact from the workflow run. It contains three Markdown files and `toolkit/coverage-matrix.json`:
 
 | View | Markdown files |
-|---|---|
+| --- | --- |
 | Inner | `technical-project-inner.md`, `ui-test-catalog-inner.md`, `coverage-matrix-inner.md` |
 | Release for `v1.2.0` | `technical-project-release-v1.2.0.md`, `ui-test-catalog-release-v1.2.0.md`, `coverage-matrix-release-v1.2.0.md` |
 

@@ -12,7 +12,7 @@ server; `cli-playwright`, the bundled CLI installed with Node and Chromium and a
 replies in the prompt and need no backend.
 
 | Eval ID | Category | Fixture file(s) | Coverage |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | happy-path | _(none — URL-based Create mode)_ | Bootstrap CheckoutPage from /checkout: elements, selectors, Feature link |
 | 2 | happy-path | _(none)_ | Fragile positional selector: FRAGILE comment + data-testid recommendation |
 | 3 | happy-path | _(none)_ | Maintain mode: renamed data-testid selector → BREAKING CHANGE report |
@@ -43,7 +43,7 @@ replies in the prompt and need no backend.
 18 entries: 14 `should_trigger=true`, 4 `should_trigger=false`
 
 | Routes to | Query count |
-|---|---|
+| --- | --- |
 | living-doc-create-user-story | 1 |
 | living-doc-scenario-creator | 1 |
 | living-doc-update | 1 |

@@ -114,6 +114,7 @@ After(async function (this: AppWorld) {
 ```
 
 **Step definition file naming:**
+
 - One file per domain area: `checkout.steps.ts` / `checkout_steps.py`
 - Place under `playwright/steps/` (TS) or `features/steps/` (Python)
 - Never name a file `steps.ts` or `steps.py` — the name must identify the domain
@@ -138,7 +139,7 @@ Given('I am on the Domain Detail page for a domain I own', async function (this:
 Classify every step as one of four types. Follow the Project Profile / existing step files; the conventions below match the reference (AUL) project.
 
 | Type | Keyword | Purpose | Convention |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Navigation Given** | `Given` | Move to a URL via real `page.goto()` (directly or a PageObject `goto()`). One navigation per step; **do not** add a `Then` just to assert it loaded. | `I am on the …` / `the user is on the …` |
 | **Action When** | `When` | One atomic UI interaction (click, fill, select, toggle). Neutral text; expected values arrive as `{string}`/`{int}` params, never hardcoded. | `I click the …` / `the user fills in the …` |
 | **Compound Given (accelerator)** | `Given` | A setup shortcut that chains several actions (e.g. log in + navigate) to skip flow not under test. Use **only** in `Background` or as the first step of a scenario — never mid-scenario. No assertions. | lives in `*.setup.steps.ts`; JSDoc lists the atomic steps it replaces |
@@ -149,6 +150,7 @@ Keep page-action steps (Navigation Given, Action When, Assertion Then) in `<area
 ## Function naming convention
 
 Name step functions after the business action, not the full step text:
+
 - `step_confirm_order` ✅ — concise, action-based
 - `step_customer_confirms_the_order` ❌ — verbatim transcription of the step
 The verbose full-phrase form is an anti-pattern: it duplicates Gherkin text, makes step files harder to scan, and truncates poorly in test output and stack traces.
@@ -158,6 +160,7 @@ The verbose full-phrase form is an anti-pattern: it duplicates Gherkin text, mak
 Step definitions are bindings: they translate Gherkin text into PageObject, domain-object, or service-client calls. Business logic must not live in them.
 
 **Keyword rules:**
+
 - `Given` steps must not contain assertions — they set up preconditions only
 - `When` steps must not contain assertions — they perform actions only
 - Assertions belong exclusively in `Then` steps
@@ -217,6 +220,7 @@ When("the customer submits the order", async function (this: OrderWorld) {
 ```
 
 **Pending data-cy rule — SS-01:** Do not write CSS-class-OR-data-cy fallback combos (e.g. `'.modal, [data-cy="x"]'`) in step files or PageObjects. They either always pass (the CSS class matches when the data-cy does not exist) or always fail (neither exists), masking the gap. If the confirmed `data-cy` attribute does not yet exist in the template:
+
 1. Use the most stable interim selector available and mark it `// @pending data-cy: <candidate-name>`.
 2. Raise it as a gap in WORK_LOG.md §4 so it is tracked for instrumentation via `data-cy-instrument`.
 
@@ -236,7 +240,7 @@ For Action `When` examples, always delegate to a PageObject method (for example
 Never use global or module-level variables to share step state — they contaminate later scenarios. Use the framework-provided `context` / `World`, fresh per scenario and safe for cross-step or cross-file sharing within that scenario only. Say this explicitly in state-sharing answers.
 
 | Framework | State object | Pattern |
-|-----------|-------------|---------|
+| ----------- | ------------- | --------- |
 | behave (Python) | `context` | Attach attributes: `context.order = ...` |
 | Cucumber (TypeScript) | `World` class | Extend `World`; access via `this` |
 
@@ -310,7 +314,7 @@ def step_receive_payload(context):
 ## Configure hooks correctly
 
 | Hook | Use for | Must not use for |
-|------|---------|-----------------|
+| ------ | --------- | ----------------- |
 | `before_scenario` / `Before` | Set up context state, seed data | Asserting behaviour |
 | `after_scenario` / `After` | Cleanup: rollback DB, close browser | Seeding data |
 | `before_all` / `BeforeAll` | Expensive one-time setup (start containers) | Per-test state |
@@ -366,6 +370,7 @@ await expect(page).toHaveURL(/owner/i);
 ```
 
 Once `data-cy` attributes are added to wizard step headers, prefer:
+
 ```typescript
 await expect(page.getByTestId('step-owner')).toBeVisible();
 ```
@@ -387,7 +392,7 @@ await expect(createDomainPage.domainNameInput).not.toBeEmpty();
 ## Out-of-scope routing
 
 | Request | Correct skill |
-|---|---|
+| --- | --- |
 | Write or review Gherkin scenarios / feature files | `living-doc-scenario-creator` |
 | Generate or update PageObject classes | `living-doc-pageobject-scan` |
 | Sync `@AC:` traceability tags in feature files | `gherkin-living-doc-sync` |

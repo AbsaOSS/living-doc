@@ -43,7 +43,7 @@ file. Full detail: [Architecture](architecture.md).
 This decides what you have to prepare for the collector to mine:
 
 | You want a… | Prepare |
-|---|---|
+| --- | --- |
 | **Technical project** — User Stories, Features, Functionalities | The entities as header blocks in source code (issues labelled as US / Feature / Functionality are planned) |
 | **Test catalog** — the behaviours your tests cover | Gherkin `.feature` files in the repo |
 | **Coverage matrix** — which acceptance criteria have tests | Both of the above, for the same project |
@@ -54,12 +54,12 @@ can render all three.
 ## Step 2 — Pick your two ends
 
 | Your source | Collector |
-|---|---|
+| --- | --- |
 | GitHub source code (header blocks, `.feature` files); GitHub issues are planned | [living-doc-collector-gh](https://github.com/AbsaOSS/living-doc-collector-gh) · [guide](../guides/github-collection.md) |
 | Azure DevOps work items *(planned)* | [living-doc-collector-ad](https://github.com/AbsaOSS/living-doc-collector-ad) · [guide](../guides/azure-devops-collection.md) |
 
 | You want | Generator |
-|---|---|
+| --- | --- |
 | Markdown committed next to your code | [living-doc-generator-markdown](https://github.com/AbsaOSS/living-doc-generator-markdown) |
 | A shareable / archivable PDF report *(planned)* | [living-doc-generator-pdf](https://github.com/AbsaOSS/living-doc-generator-pdf) |
 
@@ -89,7 +89,7 @@ whole point.
 ## Go deeper
 
 | To… | Read |
-|---|---|
+| --- | --- |
 | Choose which document type(s) to produce, and what each needs | [Living Documentation Document Types](../guides/living-doc-document-types.md) |
 | Choose the one documentation source your project mines | [Choosing a documentation source](../guides/choosing-a-documentation-source.md) |
 | Build a pipeline properly, stage by stage | [Build a pipeline](../guides/build-a-pipeline.md) |

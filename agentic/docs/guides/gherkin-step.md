@@ -9,7 +9,7 @@ The `gherkin-step` skill generates and reviews step definitions for Gherkin scen
 The skill produces idiomatic step definition code:
 
 | Output | Description |
-|--------|-------------|
+| -------- | ------------- |
 | **Step function stubs** | Ready-to-implement with proper signatures and docstrings |
 | **Imports & setup** | Language-specific fixture initialization |
 | **Parameter types** | Custom types for parsing step text (e.g., `date`, `user_role`) |
@@ -34,7 +34,7 @@ how do I share state between steps safely?
 ## Supported frameworks
 
 | Language | Framework | State model |
-|----------|-----------|-------------|
+| ---------- | ----------- | ------------- |
 | Python | behave | World object + context |
 | TypeScript | Cucumber | Step definitions + fixtures |
 | Java | Cucumber | Hooks + dependency injection |
@@ -53,6 +53,7 @@ how do I share state between steps safely?
 ## Testing Evals
 
 This skill has been validated with **18 test cases** covering:
+
 - Python behave step implementations
 - Cucumber TypeScript/Java steps
 - Cucumber-Scala bindings

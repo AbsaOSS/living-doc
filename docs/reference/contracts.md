@@ -22,7 +22,7 @@ Each file's record roots, and the roles behind each writer and reader:
 Where each file lands: [Data flows — Files](data-flows.md#files).
 
 | Contract | Artifact | Written by | Read by |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `doc-source-v1.0.0` | `doc-source.json` | `collector-gh`, mode `doc-source` | `toolkit` `normalize-docs` and `coverage-matrix` |
 | `ui-tests-v1.0.0` | `ui-tests.json` | `collector-gh`, mode `ui-tests` | `toolkit` `normalize-tests` and `coverage-matrix` |
 | `generator-ready-v1.0.0` | `generator-ready.json` | `toolkit` `normalize-docs` | `generator-markdown`, document type `technical-project` |

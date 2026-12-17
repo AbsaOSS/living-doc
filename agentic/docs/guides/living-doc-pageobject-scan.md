@@ -9,7 +9,7 @@ The `living-doc-pageobject-scan` skill discovers your webapp's UI surfaces, gene
 The skill produces PageObject classes and a manifest:
 
 | Output | When |
-|--------|------|
+| -------- | ------ |
 | **PageObject classes** | One per screen/page, with element selectors and action methods |
 | **manifest.json** | Inventory of routes, linked Features, element status |
 | **Selector fixes** | Ranked by reliability: `getByTestId()` → `getByRole()` → CSS |
@@ -38,7 +38,7 @@ test failures
 ## Three scopes
 
 | Scope | Time | When |
-|-------|------|------|
+| ------- | ------ | ------ |
 | **CREATE** | 30–45 min | First scan; bootstrap all PageObjects |
 | **RE-SCAN** | 20–30 min | UI changed; new Feature shipped |
 | **HEALING** | 10–15 min | Tests failing; fix broken selectors only |
@@ -87,6 +87,7 @@ The bundled Playwright CLI and its pinned Node dependencies are in `skills/livin
 Install and launch them as described in the skill's [Browser backend selection](../../.claude/skills/living-doc-pageobject-scan/SKILL.md#browser-backend-selection) section. They run from a consuming project root and do not require scanner dependencies in that project's package.
 
 Two Python utilities are also available there:
+
 - **manifest_diff.py** — compare before/after manifests to track route and element changes
 - **validate_artifacts.py** — verify PageObject classes and manifest schema compliance
 
@@ -95,6 +96,7 @@ Two Python utilities are also available there:
 ## Testing Evals
 
 This skill has **24 test cases** covering:
+
 - CREATE mode: bootstrap PageObjects from scratch
 - RE-SCAN mode: refresh manifest after UI changes
 - HEALING mode: fix selector drift in failing tests

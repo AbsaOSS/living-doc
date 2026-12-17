@@ -9,7 +9,7 @@ The `living-doc-create-user-story` skill helps you author User Stories with busi
 The skill produces a complete User Story:
 
 | Output | Description |
-|--------|-------------|
+| -------- | ------------- |
 | **Narrative** | As-a/I-can/so-that structure with business context |
 | **ACs** | Well-formed acceptance criteria |
 | **Feature links** | Which system surfaces this User Story exercises |
@@ -62,6 +62,7 @@ So that [BUSINESS VALUE]
 ## Helper scripts
 
 One Python utility available in `skills/living-doc-create-user-story/scripts/`:
+
 - **next_id.py** — generate sequential User Story entity IDs (US-XXX)
 
 ---
@@ -69,6 +70,7 @@ One Python utility available in `skills/living-doc-create-user-story/scripts/`:
 ## Testing Evals
 
 This skill has been validated with **18 test cases** covering:
+
 - User Story entity creation
 - Narrative elicitation (As-a/I-can/so-that)
 - Acceptance Criteria definition and validation

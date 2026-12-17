@@ -33,7 +33,7 @@ because it is also the check that this skill is the right one at all.
 If the user says "update the story" but the substance is a newly discovered edge case, missing behavior, or new business rule, classify it explicitly as an **add a new AC** request before proceeding.
 
 | Change type | Entity | Update action |
-|---|---|---|
+| --- | --- | --- |
 | Add a new AC | User Story / Functionality | Append a new AC entry with the next sequential AC ID |
 | Modify AC description | User Story / Functionality | Edit the description; keep the AC ID stable |
 | Change status | User Story / Functionality | Update `status` field; record the transition event — a Feature has no `status` field to change; its state is derived from its Functionalities |
@@ -69,6 +69,7 @@ to linked tests. Only update the `description`, `given`, `when`, `then`, or
 state fields. If the changed AC text affects linked tests, flag them for update.
 
 **AC versioning:** Once an AC is targeted at a version, it carries a `(vMAJOR.MINOR.PATCH - state)` annotation. A backlog AC with no target version yet stays `(planned)` — do not invent a version for it.
+
 - Bump the **minor** version for any business-rule change to an `active` AC (e.g. `v1.0.0 → v1.1.0`).
 - Bump the **patch** version for a wording clarification that does not change the rule (e.g. `v1.0.0 → v1.0.1`).
 - Deprecating an AC requires a removal note: `(v<version> - deprecated - removal planned v<version>)`.
@@ -79,7 +80,7 @@ state fields. If the changed AC text affects linked tests, flag them for update.
 A Functionality is ready to move from `planned` to `active` when all its ACs have passing tests.
 
 | Check | Requirement |
-|---|---|
+| --- | --- |
 | `test_coverage` entries present | Every AC has a `test_type` and `justification` |
 | Tests passing | All referenced unit/integration tests pass in CI |
 | No `FUNC-UNKNOWN` placeholder | Functionality has a stable registered ID |
@@ -91,7 +92,7 @@ After promoting a Functionality to `active`, run `living-doc-gap-finder` to conf
 Invariants that must hold before setting `status: active`:
 
 | Check | Requirement |
-|---|---|
+| --- | --- |
 | Narrative complete | As-a/I-can/so-that is filled in with a named actor |
 | At least one Feature linked | Not `[]` and not `[NEW: ...]` |
 | At least one AC | And at least one error/alternative-path AC |
@@ -134,13 +135,14 @@ Use this workflow when code backing an entity is deleted or a business capabilit
 Set the relevant fields in the project's Storage Profile format:
 
 | Field | Value | Applies to |
-|---|---|---|
+| --- | --- | --- |
 | `status` | `deprecated` | Functionality and User Story only — a Feature has no `status` field |
 | `deprecated_at` | Date of deprecation | Functionality and User Story only — a Feature has **no deprecation date** at all, authored or derived |
 | `deprecation_reason` | Why it was deprecated | Feature, Functionality, and User Story |
 | `superseded_by` | ID of the replacement entity (if applicable) | Feature, Functionality, and User Story |
 
 Rules:
+
 - Always deprecate — never delete entities (preserves audit trail)
 - A Functionality or User Story being deprecated gets `status: deprecated` — never leave it on its prior status while adding deprecation metadata, or it reads as still active
 - When the backing code was removed in a commit, record that commit as a **`## Notes` bullet** on
@@ -328,7 +330,7 @@ NEW: AC:US-042-03 (planned)
 > figure nobody can reproduce, because it skipped the tool that defines how coverage is counted.
 
 | Request | Correct skill |
-|---|---|
+| --- | --- |
 | Create a new User Story | `living-doc-create-user-story` |
 | Create a new Feature | `living-doc-create-feature` |
 | Create a new Functionality | `living-doc-create-functionality` |

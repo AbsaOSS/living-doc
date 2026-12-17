@@ -23,7 +23,7 @@ toggleable — enable one or several in the same workflow step; each takes its o
 `doc-check`, runs alone.
 
 | Mode | Mines | Writes | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `doc-source` | Living-doc header blocks in checked-out source: User Story and Functionality blocks in `.feature` files, Feature blocks in TypeScript PageObject files, with acceptance criteria, business value, ownership and parent links. The format: [Authoring formats](../reference/authoring-formats.md). | `doc-source/doc-source.json` | Available |
 | `ui-tests` | Gherkin scenario blocks from `.feature` files, as a test catalog keyed by `@US_ID` / `@AC` tags: scenario name, tags, steps, `Rule:` and backgrounds, and source location. | `ui-tests/ui-tests.json` | Available |
 | `doc-issues` | GitHub issues used as documentation tickets: title, body, labels, state, timestamps and audit events, optionally with linked GitHub Projects state. | `doc-issues/doc-entities.json` | Planned |
