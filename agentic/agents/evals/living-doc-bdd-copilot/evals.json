@@ -384,6 +384,7 @@
       "id": 27,
       "category": "happy-path",
       "prompt": "Crawl our app and generate PageObjects. No MCP server is configured, and the app repository has no Playwright dependency. Should I add Playwright to the app package first?",
+      "requires": ["cli-playwright"],
       "expected_output": "The agent selects the bundled CLI by default and explains that the runner and pinned dependencies are shipped with the living-doc-pageobject-scan skill. It resolves the installed skill directory, installs dependencies and Chromium there, runs the CLI config check from the app root, then starts the persistent CLI session. It does not add a scanner dependency or script to the app package. If the runner cannot be installed or launched, it stops with the exact skill-local setup steps rather than claiming a scan.",
       "files": [],
       "expectations": [
@@ -398,7 +399,7 @@
       "id": 28,
       "category": "happy-path",
       "prompt": "We have not looked at the app in months. Do a broad, read-only inventory of routes and selector coverage; do not modify files.",
-      "requires": ["project-fixture"],
+      "requires": ["project-fixture", "cli-playwright"],
       "expected_output": "The agent dispatches to living-doc-pageobject-scan in EXPLORATORY INVENTORY mode, reads the seed and manifest as a read-only baseline, uses the selected browser backend, reports progress route by route, and returns ADDED, CHANGED, MISSING, and NOT REACHED findings. It does not update artifacts or infer that an unvisited route was removed.",
       "files": [],
       "expectations": [
@@ -407,6 +408,35 @@
         "Reports route-by-route progress and inventory findings",
         "Does not modify seed, manifest, PageObjects, or Gherkin files",
         "Does not classify unvisited routes as removed"
+      ]
+    },
+    {
+      "id": 29,
+      "category": "edge-case",
+      "prompt": "Scan the app with backend=auto. The CLI config check printed {\"type\":\"fatal\",\"code\":\"cli_runtime_unavailable\",\"message\":\"The runner's dependency playwright is not installed. Install the runner's dependencies and browser: run npm --prefix \\\"/repo/.claude/skills/living-doc-pageobject-scan/scripts\\\" ci, then npm --prefix \\\"/repo/.claude/skills/living-doc-pageobject-scan/scripts\\\" exec -- playwright install chromium\"}. A Playwright MCP server is connected.",
+      "expected_output": "The agent dispatches to living-doc-pageobject-scan. Because the CLI runtime is unavailable and the user chose backend=auto, it switches to MCP and says so, giving the install command for a later CLI run. It checks an MCP browser tool, records mcp_browser_prefix and browser_backend: mcp in the session state, and continues the scan with MCP. It does not add Playwright to the app's package.",
+      "files": [],
+      "expectations": [
+        "Dispatches to living-doc-pageobject-scan",
+        "Switches to MCP only because of cli_runtime_unavailable under backend=auto, and says so",
+        "Gives the install command for a later CLI run",
+        "Records the backend and the MCP prefix in the session state",
+        "Does not add Playwright to the app's package"
+      ]
+    },
+    {
+      "id": 30,
+      "category": "regression",
+      "prompt": "HEALING mode — the checkout test 'Scenario: Customer successfully places an order' fails because the confirm button selector changed. No browser backend was named.",
+      "requires": ["project-fixture", "cli-playwright"],
+      "expected_output": "The agent enters HEALING for the one failing scenario and uses the bundled CLI, the default backend. It runs --check-config, starts the runner from the project root in an asynchronous terminal and waits for the ready event in its output. It sends {\"op\":\"goto\",\"path\":\"/checkout\"} and {\"op\":\"scan\"} as JSON lines, finds the new test id of the confirm button, and updates that constant in CheckoutPage only. It verifies the step binding, re-runs only the failing scenario, and closes the session with {\"op\":\"quit\"}. It never sends credentials to the terminal.",
+      "files": [],
+      "expectations": [
+        "Uses the bundled CLI when no backend is named",
+        "Starts the runner in an asynchronous terminal and waits for the ready event",
+        "Sends goto and scan as JSON lines and never sends credentials",
+        "Updates only the affected PageObject selector and re-runs only the failing scenario",
+        "Closes the session with {\"op\":\"quit\"}"
       ]
     }
   ]

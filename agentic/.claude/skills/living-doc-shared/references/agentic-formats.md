@@ -68,7 +68,7 @@ manifest_shape: object         # manifest is an object with routes array (see Ma
 ```
 
 | Field | Used by | Default (AUL) |
-| --- | --- | --- |
+|---|---|---|
 | `test_id_attribute` | pageobject-scan, data-cy-instrument, gherkin-step | `data-cy` |
 | `feature_dirs.user_story` | scenario-creator, gherkin-living-doc-sync, gap-finder, scripts | `features/liv_doc_us` |
 | `feature_dirs.functionality` | scenario-creator, pageobject-scan, gap-finder, scripts | `features/liv_doc_func` |
@@ -106,6 +106,12 @@ app:
   auth_entry_path: /auth/dashboard        # landing route after auth
   auth_allowed_origins:                   # optional exact identity-provider origins used during login
     - https://identity.example.com
+  login_path: /login                      # optional; default auth_entry_path, which redirects to the login
+  login_test_ids:                         # optional; default: the CLI detects the form by its password field
+    username: input-username
+    password: input-password
+    submit: btn-login                     # optional; without it the CLI presses Enter
+  auth_marker_test_ids: [user-menu-button]  # optional; one must be visible after login
 
 credentials_source: <path/to/.env>        # file holding TEST_USERID / TEST_PASSWORD etc.
 
@@ -164,9 +170,12 @@ form_fixtures:
 **Top-level keys:**
 
 | Key | Required | Purpose |
-| --- | --- | --- |
+|---|---|---|
 | `app` | Yes | `name`, `base_url`, `auth_entry_path` |
 | `app.auth_allowed_origins` | No | Exact HTTP(S) origins that the CLI may follow during browser-driven authentication; defaults to none beyond `base_url` |
+| `app.login_path` | No | Same-origin path the CLI opens to log in; defaults to `auth_entry_path`, from which the app redirects to its login |
+| `app.login_test_ids` | No | `username`, `password` and optional `submit` test ids of the login form; without them the CLI detects the form by its password field |
+| `app.auth_marker_test_ids` | No | Test ids of which one must be visible after login; without them reaching `auth_entry_path` confirms the login |
 | `credentials_source` | Yes | Path to the env file holding test credentials — **never inline literals** |
 | `test_id_attribute` | Yes | Mirrors the Project Profile (`data-cy` by default) |
 | `business_domains[]` | Yes | `name`, `route_prefix`, `feature_id` (+ optional `note`). Use `FEAT-UNKNOWN` when no Feature entity exists yet |
@@ -176,11 +185,15 @@ form_fixtures:
 
 **Credential rule:** credentials are referenced via `credentials_source` (an env file) or `env:VAR_NAME`
 placeholders. A literal credential value anywhere in `seed.yaml` is a **security violation** — the file must be
-corrected before proceeding.
+corrected before proceeding. The keys under `app.login_test_ids` name test ids, not credentials, and the seed
+check does not flag them.
 
 When `credentials_source` is `env:VAR_NAME`, the environment variable names the local env-file path. The CLI
-reads that file inside its process; it never prints credential values. Add only exact, user-approved identity
-provider origins to `app.auth_allowed_origins`; direct CLI `goto` commands remain limited to `app.base_url`.
+reads `TEST_USERID` and `TEST_PASSWORD` (or the names its `--username-var` and `--password-var` give) from the
+environment first and from that file only for what the environment lacks, so CI can set both variables and no
+file. It never prints credential values, and it fills them only into a login form on `app.base_url`. Add only
+exact, user-approved identity provider origins to `app.auth_allowed_origins`; direct CLI `goto` commands remain
+limited to `app.base_url`.
 
 ### form_fixtures sourcing cascade (how a field value is resolved)
 
@@ -201,7 +214,7 @@ After a successful form fill and submission, probe each text input and scan the 
 to capture error `data-cy` elements visible only in the invalid state:
 
 | Probe | Input | What to observe |
-| --- | --- | --- |
+|---|---|---|
 | Special characters | `<>'"&\` | Inline error, silent strip, or truncation |
 | Oversized input | 200+ characters | Character counter, truncation, or rejection message |
 | Wrong type | Text in a numeric/date field | Inline validation message or rejection |
@@ -261,15 +274,15 @@ tells downstream generators (PageObject, data-cy-instrument) how to map these no
 **Route object fields:**
 
 | Field | Required | Purpose |
-| --- | --- | --- |
+|---|---|---|
 | `url` | Yes | Route path; use `{param}` for dynamic segments. `modal:<host-route>` for dialog-only surfaces |
-| `title` | Yes | Document/page title at scan time |
-| `pageobject_path` | Yes | Repo-relative path to the PageObject file |
+| `title` | When scanned | Document/page title at scan time |
+| `pageobject_path` | When scanned | Repo-relative path to the PageObject file; a `not_scanned` route may have none yet |
 | `feature_id` | Yes | Living-doc Feature ID, or `FEAT-UNKNOWN` |
-| `scan_status` | Yes | `scanned` or `not_scanned`; every route declares whether it was visited and verified |
-| `last_scanned` | When scanned | ISO 8601 timestamp; required with `elements[]` and `coverage_gaps[]` only when `scan_status: scanned` |
-| `elements[]` | When scanned | Discovered test-id elements: `{ "test_id": <id>, "tag": <html-tag>, "label": <text\|null>, "note"?: <scan note> }`. `test_id` is normalized and maps to root `test_id_attribute` downstream. |
-| `coverage_gaps[]` | When scanned | Interactive elements lacking a test-id: `{ "tag", "text"\|"label"\|"placeholder"\|"ariaLabel"\|"role"\|"type", "suggested_test_id", "note"? }`. Empty array = fully instrumented. `suggested_test_id` is normalized. |
+| `scan_status` | No | `scanned` or `not_scanned`: whether the route was visited and verified. Absent means `scanned`, so a manifest written before the field stays valid; write it on every route you add or update |
+| `last_scanned` | When scanned | ISO 8601 timestamp; required with `elements[]` and `coverage_gaps[]` unless `scan_status: not_scanned` |
+| `elements[]` | When scanned | Discovered test-id elements: `{ "test_id": <id>, "tag": <html-tag>, "label": <text\|null>, "tab"?: <tab it sits on>, "note"?: <scan note> }`. `test_id` is normalized and maps to root `test_id_attribute` downstream. |
+| `coverage_gaps[]` | When scanned | Interactive elements lacking a test-id: `{ "tag", "text"\|"label"\|"placeholder"\|"ariaLabel"\|"role"\|"type", "suggested_test_id", "tab"?, "note"? }`, at least one of the descriptors. Empty array = fully instrumented. `suggested_test_id` is normalized. |
 | `navigation_context` | Yes | **String** — how to reach the route (prose). Reused across sessions |
 | `note` | No | Scan provenance for the route as a whole |
 | `open_actions_menu` | No | Context-menu contents keyed by context (e.g. owned vs non-owned) |
@@ -277,8 +290,8 @@ tells downstream generators (PageObject, data-cy-instrument) how to map these no
 
 `pageobjects_without_route` is an optional top-level array for existing shared/helper PageObjects that do not have
 their own navigable route. The drift checker verifies these paths separately. A `not_scanned` route keeps its
-required identity and navigation fields but must not be assigned a fabricated `last_scanned` timestamp or
-invented scan evidence.
+required identity and navigation fields (`url`, `feature_id`, `navigation_context`) but must not be assigned a
+fabricated `title`, `last_scanned` timestamp or other invented scan evidence.
 
 > **Normalized test_id keys:** The manifest uses `test_id` (not `data-cy`) and `suggested_test_id` (not `suggestedDataCy`)
 > as fixed, attribute-agnostic keys. The root-level `test_id_attribute` (mirrors Project Profile) tells downstream
@@ -289,7 +302,7 @@ invented scan evidence.
 ### Lifecycle
 
 | Event | What happens |
-| --- | --- |
+|---|---|
 | First form encountered | The sourcing cascade is applied; the form is filled; validation is probed |
 | `real-world` value missing | User-assist pause → value saved to `form_fixtures` with `source: user_provided` |
 | Validation probe finds a new `data-cy` | Added to the route `elements[]`; flagged as a `field_validation` Functionality candidate |
@@ -302,7 +315,7 @@ invented scan evidence.
 ## What each `living-doc-bdd-copilot` skill creates or consumes
 
 | Skill | Creates | Reads |
-| --- | --- | --- |
+|---|---|---|
 | `living-doc-create-user-story` | User Story entity | Feature entities |
 | `living-doc-create-feature` | Feature entity | User Story entities |
 | `living-doc-create-functionality` | Functionality entity + Functionality feature file stub | Feature entity |

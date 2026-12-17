@@ -23,13 +23,34 @@
             "minLength": 1,
             "description": "Exact HTTP(S) origins permitted for browser-driven authentication redirects."
           }
+        },
+        "login_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Same-origin path the CLI opens to log in. Default: auth_entry_path, from which the app redirects to its login."
+        },
+        "login_test_ids": {
+          "type": "object",
+          "required": ["username", "password"],
+          "additionalProperties": false,
+          "description": "Test ids of the login controls. Default: the CLI detects the form by its password field.",
+          "properties": {
+            "username": { "type": "string", "minLength": 1 },
+            "password": { "type": "string", "minLength": 1 },
+            "submit": { "type": "string", "minLength": 1, "description": "Without it the CLI presses Enter in the password field." }
+          }
+        },
+        "auth_marker_test_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Test ids of which at least one must be visible after login. Default: none, the landing route alone confirms the login."
         }
       }
     },
     "credentials_source": {
       "type": "string",
       "minLength": 1,
-      "description": "Path to the env file holding test credentials, or an env:VAR placeholder. Never an inline literal."
+      "description": "Path to the env file holding test credentials, or env:VAR where the environment variable VAR holds that path. TEST_USERID and TEST_PASSWORD set in the environment take precedence over the file. Never an inline literal."
     },
     "test_id_attribute": { "type": "string", "minLength": 1 },
     "business_domains": {

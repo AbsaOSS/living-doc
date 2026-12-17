@@ -83,7 +83,7 @@ jobs:
   # packs.txt at the repository root makes the layer an agd kit: agd installs only the files a pack
   # lists. agd check fails on an error in packs.txt but only warns about a file in no pack, and such a
   # file under agentic/.claude/ or agentic/.github/ is missing from every agd install. This job fails
-  # on it, except for evals/ and test_*.py, which stay out of the packs on purpose.
+  # on it, except for evals/ and the tests (test_*.py, *.test.mjs), which stay out of the packs on purpose.
   kit-packs-check:
     name: Every shipped file is in an agd pack
     runs-on: ubuntu-latest
@@ -120,12 +120,12 @@ jobs:
 
           # Warning paths are relative to the kit root, agentic/.
           unpacked=$(sed -n "s/^warning  \(.*\) is in no pack, so it isn't installed$/\1/p" "$RUNNER_TEMP/agd-check.txt" \
-            | grep -E '^\.(claude|github)/' | grep -Ev '/evals/|/test_[^/]*\.py$' || true)
+            | grep -E '^\.(claude|github)/' | grep -Ev '/evals/|/test_[^/]*\.py$|\.test\.mjs$' || true)
           if [ -n "$unpacked" ]; then
             echo >&2
             echo "These files ship with the layer, but no pack in packs.txt lists them, so agd never installs them:" >&2
             echo "$unpacked" | sed 's|^|  agentic/|' >&2
-            echo "List each in its skill's pack in packs.txt. Only evals/ and test_*.py stay out." >&2
+            echo "List each in its skill's pack in packs.txt. Only evals/, test_*.py and *.test.mjs stay out." >&2
             exit 1
           fi
 
@@ -207,8 +207,13 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install bundled skill dependencies
-        run: npm --prefix agentic/.claude/skills/living-doc-pageobject-scan/scripts install
+      - name: Install bundled skill dependencies from the lockfile
+        run: npm --prefix agentic/.claude/skills/living-doc-pageobject-scan/scripts ci
+
+      # The tests drive a real Chromium against two local HTTP servers (the app and a foreign origin).
+      - name: Install Chromium for the pinned Playwright
+        working-directory: agentic/.claude/skills/living-doc-pageobject-scan/scripts
+        run: npx playwright install --with-deps chromium
 
       - name: Run bundled CLI tests
         run: npm --prefix agentic/.claude/skills/living-doc-pageobject-scan/scripts test

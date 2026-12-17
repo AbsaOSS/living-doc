@@ -6,6 +6,11 @@ No fixture files for this skill. All evals are conversational or reference live 
 
 ## Eval to fixture mapping
 
+`requires` in `evals.json` names what a run needs beyond the prompt: `mcp-playwright`, a connected Playwright MCP
+server; `cli-playwright`, the bundled CLI installed with Node and Chromium and an app it can reach;
+`project-fixture`, a consuming project with its seed, manifest and PageObjects. Evals 19–24 give the runner's
+replies in the prompt and need no backend.
+
 | Eval ID | Category | Fixture file(s) | Coverage |
 |---|---|---|---|
 | 1 | happy-path | _(none — URL-based Create mode)_ | Bootstrap CheckoutPage from /checkout: elements, selectors, Feature link |
@@ -19,10 +24,19 @@ No fixture files for this skill. All evals are conversational or reference live 
 | 9 | happy-path | _(none)_ | Create mode Step 5: Functionality stubs from discovered behaviors |
 | 10 | output-format | _(none)_ | TypeScript CheckoutPage: readonly Locators, async methods, living-doc header |
 | 11 | edge-case | _(none)_ | Maintain mode: multi-step auth route — navigation_context string with sequential steps |
-| 12 | negative | _(none)_ | MCP pre-flight check: Create mode stops when Playwright MCP server is unavailable |
-| 13 | negative | _(none)_ | MCP pre-flight check: Maintain mode stops when Playwright MCP server is unavailable |
+| 12 | happy-path | _(none)_ | Default backend: the bundled CLI, installed under the skill, config check before the session |
+| 13 | negative | _(none)_ | Explicit `backend=mcp` unavailable: stop, no switch to the CLI |
 | 14 | output-format | _(none)_ | manifest.json contract: object-shaped root, normalized `test_id`/`suggested_test_id` keys, string navigation_context |
 | 15 | output-format | _(none)_ | Closeout validation gate: validate_artifacts.py on manifest (--canonicalize) and seed before reporting done |
+| 16 | happy-path | _(none)_ | Header migration: `migrate_pageobject_headers.py` report, then `--fix` |
+| 17 | edge | _(none)_ | Header migration: why `status: STUB` without `stub-reason:` needs a human |
+| 18 | happy-path | _(project fixture)_ | EXPLORATORY INVENTORY: read-only baseline, progress per route, ADDED / CHANGED / MISSING / NOT REACHED |
+| 19 | happy-path | _(none)_ | CLI RE-SCAN: `goto` and `scan` JSON lines, BREAKING CHANGE, `scan_status`, `quit` |
+| 20 | edge-case | _(none)_ | `backend=auto` with `cli_runtime_unavailable`: switch to MCP and say so |
+| 21 | negative | _(none)_ | `backend=auto` after a failed CLI login: no switch to MCP |
+| 22 | negative | _(none)_ | Explicit `backend=cli` without its runtime: install command, no switch to MCP |
+| 23 | edge-case | _(none)_ | CLI login at an unapproved identity provider: confirm the origin, `--headed`, never bypass MFA |
+| 24 | edge-case | _(none)_ | CLI login form not detected: `app.login_test_ids` in `seed.yaml` |
 
 ## Trigger eval summary
 

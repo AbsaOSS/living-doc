@@ -6,8 +6,8 @@ Usage:
     python manifest_diff.py [--manifest PATH] [--root PROJECT_ROOT]
 
 Checks:
-  1. Manifest entries whose pageobject_path does not exist on disk  (stale manifest)
-  2. PageObject files on disk not referenced in any manifest entry  (undocumented POs)
+  1. Manifest entries and pageobjects_without_route paths that do not exist on disk  (stale manifest)
+  2. PageObject files in the directories those paths name, not referenced in the manifest  (undocumented POs)
 
 Defaults:
   --manifest   .copilot/bdd/manifest.json
@@ -62,11 +62,18 @@ def load_manifest(path: Path) -> tuple[list[dict], set[str]]:
 
 
 def find_pageobject_files(root: Path, manifest_paths: set[str] | None = None) -> set[str]:
-    """Return relative paths of all PageObject files under root."""
+    """Return relative paths of the PageObject files in the directories that hold the given manifest paths.
+
+    Only those directories (and below) are searched, not the whole project, so an application's own
+    ``*Page.tsx`` components are not taken for PageObjects. With no manifest paths, root is searched.
+    """
     found: set[str] = set()
-    pageobject_roots = {(root / po_path).parent for po_path in manifest_paths or set()}
-    if not pageobject_roots:
+    if not manifest_paths:
         pageobject_roots = {root}
+    else:
+        # A path outside the root (an absolute one) is only checked for existence: there is nothing here to search.
+        parents = (Path(os.path.normpath(root / po_path)).parent for po_path in manifest_paths)
+        pageobject_roots = {parent for parent in parents if parent.is_relative_to(root)}
     for pageobject_root in pageobject_roots:
         if not pageobject_root.exists():
             continue
@@ -110,10 +117,10 @@ def main() -> None:
         for e in entries
         if e.get("pageobject_path")
     }
-    disk_pos = find_pageobject_files(root, manifest_paths)
+    disk_pos = find_pageobject_files(root, manifest_paths | pageobjects_without_route)
 
     stale = sorted(p for p in manifest_paths if not (root / p).exists())
-    stale_unrouted = sorted(po_path for po_path in pageobjects_without_route if po_path not in disk_pos)
+    stale_unrouted = sorted(po_path for po_path in pageobjects_without_route if not (root / po_path).exists())
     undocumented = sorted(disk_pos - manifest_paths - pageobjects_without_route)
 
     if not stale and not stale_unrouted and not undocumented:

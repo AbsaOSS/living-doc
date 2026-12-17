@@ -75,11 +75,93 @@ def test_main_allows_declared_helper_pageobjects_without_routes():
     print("✓ main() accepts declared shared PageObjects without route entries")
 
 
+def _run_main(root: Path) -> int:
+    old_argv = sys.argv
+    sys.argv = ["manifest_diff.py", "--manifest", "manifest.json", "--root", str(root)]
+    try:
+        main()
+        return 0
+    except SystemExit as exit_:
+        return int(exit_.code or 0)
+    finally:
+        sys.argv = old_argv
+
+
+def test_main_accepts_helper_outside_routed_directories():
+    """A helper that exists is in sync wherever it lives, not only next to a routed PageObject."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "playwright" / "pages").mkdir(parents=True)
+        (root / "playwright" / "components").mkdir(parents=True)
+        (root / "playwright" / "pages" / "LoginPage.ts").write_text("", encoding="utf-8")
+        (root / "playwright" / "components" / "NavBar.ts").write_text("", encoding="utf-8")
+        manifest = {
+            "routes": [{"url": "/login", "pageobject_path": "playwright/pages/LoginPage.ts"}],
+            "pageobjects_without_route": ["playwright/components/NavBar.ts"],
+        }
+        (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        assert _run_main(root) == 0, "an existing helper outside the routed directories was reported stale"
+    print("✓ main() accepts an existing helper PageObject outside the routed directories")
+
+
+def test_main_reports_missing_helper_as_stale():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "playwright" / "pages").mkdir(parents=True)
+        (root / "playwright" / "pages" / "LoginPage.ts").write_text("", encoding="utf-8")
+        manifest = {
+            "routes": [{"url": "/login", "pageobject_path": "playwright/pages/LoginPage.ts"}],
+            "pageobjects_without_route": ["playwright/components/NavBar.ts"],
+        }
+        (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        assert _run_main(root) == 1, "a helper missing on disk was not reported"
+    print("✓ main() reports a declared helper missing on disk")
+
+
+def test_main_reports_undocumented_pageobject_in_helper_directory():
+    """The search covers the helpers' directories as well as the routed PageObjects' ones."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "playwright" / "pages").mkdir(parents=True)
+        (root / "playwright" / "components").mkdir(parents=True)
+        (root / "playwright" / "pages" / "LoginPage.ts").write_text("", encoding="utf-8")
+        (root / "playwright" / "components" / "NavBar.ts").write_text("", encoding="utf-8")
+        (root / "playwright" / "components" / "MenuPage.ts").write_text("", encoding="utf-8")
+        manifest = {
+            "routes": [{"url": "/login", "pageobject_path": "playwright/pages/LoginPage.ts"}],
+            "pageobjects_without_route": ["playwright/components/NavBar.ts"],
+        }
+        (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        assert _run_main(root) == 1, "an undocumented PageObject next to a helper was not reported"
+    print("✓ main() reports an undocumented PageObject in a helper's directory")
+
+
+def test_main_skips_pageobject_paths_outside_the_root():
+    """An absolute path outside the project root has no directory there to search; it is checked, not walked."""
+    with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as elsewhere:
+        root = Path(tmp)
+        (root / "playwright" / "pages").mkdir(parents=True)
+        (root / "playwright" / "pages" / "LoginPage.ts").write_text("", encoding="utf-8")
+        shared = Path(elsewhere) / "SharedPage.ts"
+        shared.write_text("", encoding="utf-8")
+        manifest = {
+            "routes": [{"url": "/login", "pageobject_path": "playwright/pages/LoginPage.ts"},
+                       {"url": "/shared", "pageobject_path": str(shared)}],
+        }
+        (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        assert _run_main(root) == 0, "a PageObject path outside the root broke the diff"
+    print("✓ main() checks a PageObject path outside the root without searching there")
+
+
 if __name__ == "__main__":
     try:
         test_find_pageobject_files_uses_forward_slashes()
         test_main_reports_in_sync_when_paths_match()
         test_main_allows_declared_helper_pageobjects_without_routes()
+        test_main_accepts_helper_outside_routed_directories()
+        test_main_reports_missing_helper_as_stale()
+        test_main_reports_undocumented_pageobject_in_helper_directory()
+        test_main_skips_pageobject_paths_outside_the_root()
         print("\n✓ All tests passed!")
     except AssertionError as e:
         print(f"✗ Test failed: {e}")

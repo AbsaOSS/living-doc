@@ -2,6 +2,11 @@
 
 ## Eval coverage summary
 
+`requires` in `evals.json` names what a run needs beyond the prompt: `mcp-playwright`, a connected Playwright MCP
+server; `cli-playwright`, the bundled scan CLI installed with Node and Chromium and an app it can reach;
+`project-fixture`, a consuming project with its seed, manifest and PageObjects. Eval 29 gives the runner's reply
+in the prompt and needs no backend.
+
 | Eval ID | Category | Description | Fixture files |
 |---------|----------|-------------|---------------|
 | 1 | happy-path | Business Seed assembly — seed.yaml structure | — |
@@ -17,6 +22,10 @@
 | 11 | edge-case | Source E guided traversal — blocked crawl, unknown field value | — |
 | 12 | output-format | manifest.json entry structure for a scanned route | — |
 | 25 | negative | Unit test request → decline + point to test-unit-write skill | — |
+| 27 | happy-path | Default backend: the bundled CLI, no Playwright in the app's package | — |
+| 28 | happy-path | EXPLORATORY INVENTORY dispatch: read-only baseline and findings | — |
+| 29 | edge-case | `backend=auto` with `cli_runtime_unavailable` → MCP, recorded in session state | — |
+| 30 | regression | HEALING over the bundled CLI: async terminal, JSON lines, `quit` | — |
 
 ## Trigger eval summary
 

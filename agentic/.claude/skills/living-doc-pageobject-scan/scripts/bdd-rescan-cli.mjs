@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { createInterface } from 'node:readline';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -9,12 +9,50 @@ import { fileURLToPath } from 'node:url';
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(path.join(scriptDirectory, 'package.json'));
-const { chromium, selectors } = require('playwright');
-const { parse: parseEnv } = require('dotenv');
-const { load: loadYaml } = require('js-yaml');
-const authTimeout = 45_000;
+const RUNTIME_UNAVAILABLE = 'cli_runtime_unavailable';
+const defaultAuthTimeout = 45_000;
+const defaultInteractiveAuthTimeout = 300_000;
 const readyTimeout = 15_000;
-const knownSecrets = new Set();
+const pollInterval = 250;
+const authenticatedSettleTime = 1_000;
+const editableSelector = 'input, textarea, [contenteditable="true"]';
+// Credential values for this session. Fill values are never kept: they are redacted only in their own command's error.
+const credentialSecrets = new Set();
+
+// Two commands with no shell operator between them, so they run the same in sh, PowerShell and cmd.
+function installCommand() {
+  return `npm --prefix "${scriptDirectory}" ci, then npm --prefix "${scriptDirectory}" exec -- playwright install chromium`;
+}
+
+function runtimeUnavailable(reason, fix = `Install the runner's dependencies and browser: run ${installCommand()}`) {
+  const error = new Error(`${reason} ${fix}`);
+  error.code = RUNTIME_UNAVAILABLE;
+  return error;
+}
+
+// A browser that cannot start because of this host is a runtime problem, named with the command that fixes it.
+export function browserLaunchError(error) {
+  const message = error?.message ?? '';
+  if (/missing dependencies|install-deps/i.test(message)) {
+    return runtimeUnavailable(
+      "Chromium's system libraries are missing on this host.",
+      `Install them (administrator rights needed): run npm --prefix "${scriptDirectory}" exec -- playwright install-deps chromium`,
+    );
+  }
+  if (/Executable doesn't exist|playwright install/i.test(message)) {
+    return runtimeUnavailable('Chromium is not installed for this runner.');
+  }
+  return error;
+}
+
+function dependency(name) {
+  try {
+    return require(name);
+  } catch (error) {
+    if (error?.code === 'MODULE_NOT_FOUND') throw runtimeUnavailable(`The runner's dependency ${name} is not installed.`);
+    throw error;
+  }
+}
 
 function parseOptions(argv) {
   const options = {
@@ -32,6 +70,7 @@ function parseOptions(argv) {
     ['--manifest', 'manifestPath'],
     ['--username-var', 'usernameVar'],
     ['--password-var', 'passwordVar'],
+    ['--auth-timeout', 'authTimeoutSeconds'],
   ]);
   const booleanOptions = new Map([
     ['--headed', 'headed'],
@@ -55,7 +94,16 @@ function parseOptions(argv) {
       throw new Error(`Unknown option: ${option}`);
     }
   }
+  if (options.authTimeoutSeconds !== undefined) {
+    const seconds = Number(options.authTimeoutSeconds);
+    if (!Number.isFinite(seconds) || seconds <= 0) throw new Error('--auth-timeout takes a positive number of seconds.');
+    options.authTimeout = seconds * 1000;
+  }
   options.projectRoot = path.resolve(options.projectRoot);
+  // The profile sits in the artifacts folder, so --artifacts moves the default profile with it.
+  if (!options.profileExplicit && options.artifactsPath) {
+    options.profilePath = path.join(options.artifactsPath, '.project-profile.yaml');
+  }
   return options;
 }
 
@@ -63,7 +111,16 @@ function resolveProjectPath(projectRoot, candidate) {
   return path.isAbsolute(candidate) ? candidate : path.resolve(projectRoot, candidate);
 }
 
-async function loadYamlFile(filePath, label) {
+export function isInsideDirectory(directory, target) {
+  const relative = path.relative(path.resolve(directory), path.resolve(target));
+  return relative !== '' && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+function toPosix(relativePath) {
+  return relativePath.split(path.sep).join('/');
+}
+
+async function loadYamlFile(loadYaml, filePath, label) {
   try {
     return loadYaml(await readFile(filePath, 'utf8')) ?? {};
   } catch (error) {
@@ -71,12 +128,11 @@ async function loadYamlFile(filePath, label) {
   }
 }
 
-function routePath(route, baseUrl) {
-  try {
-    return new URL(route.url, baseUrl).pathname;
-  } catch {
-    return null;
-  }
+function sameOriginUrl(value, baseUrl, field) {
+  if (typeof value !== 'string' || !value.trim()) throw new Error(`seed.yaml app.${field} must be a path.`);
+  const url = new URL(value, baseUrl);
+  if (url.origin !== baseUrl.origin) throw new Error(`${field} must stay on app.base_url origin.`);
+  return url;
 }
 
 function validateAuthAllowedOrigins(values) {
@@ -100,20 +156,35 @@ function validateAuthAllowedOrigins(values) {
   }))];
 }
 
-function getTestId(route, preferredIds, labelPattern) {
-  const elements = Array.isArray(route?.elements) ? route.elements : [];
-  const element = elements.find(candidate => preferredIds.includes(candidate.test_id))
-    ?? elements.find(candidate => labelPattern.test(candidate.label ?? ''));
-  if (element) return element.test_id;
-  if (route?.scan_status === 'not_scanned' && preferredIds.length) return preferredIds[0];
-  throw new Error(`Required login control not found in manifest route ${route?.url ?? '(unknown)'}.`);
+function validateLoginTestIds(value) {
+  if (value === undefined) return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('seed.yaml app.login_test_ids must map username, password and optionally submit to test ids.');
+  }
+  const isTestId = candidate => typeof candidate === 'string' && candidate.trim() !== '';
+  for (const key of ['username', 'password']) {
+    if (!isTestId(value[key])) throw new Error(`seed.yaml app.login_test_ids.${key} must be a test id.`);
+  }
+  if (value.submit !== undefined && !isTestId(value.submit)) {
+    throw new Error('seed.yaml app.login_test_ids.submit must be a test id when given.');
+  }
+  return { username: value.username, password: value.password, ...(value.submit ? { submit: value.submit } : {}) };
+}
+
+function validateAuthMarkers(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.some(testId => typeof testId !== 'string' || !testId.trim())) {
+    throw new Error('seed.yaml app.auth_marker_test_ids must be a list of test ids.');
+  }
+  return [...value];
 }
 
 async function loadConfig(options) {
+  const { load: loadYaml } = dependency('js-yaml');
   const profilePath = resolveProjectPath(options.projectRoot, options.profilePath);
   let profile = {};
   if (existsSync(profilePath)) {
-    profile = await loadYamlFile(profilePath, 'project profile');
+    profile = await loadYamlFile(loadYaml, profilePath, 'project profile');
   } else if (options.profileExplicit) {
     throw new Error(`Project profile not found at ${profilePath}.`);
   }
@@ -124,32 +195,41 @@ async function loadConfig(options) {
   );
   const seedPath = resolveProjectPath(options.projectRoot, options.seedPath ?? path.join(artifactsPath, 'seed.yaml'));
   const manifestPath = resolveProjectPath(options.projectRoot, options.manifestPath ?? path.join(artifactsPath, 'manifest.json'));
-  const [seed, manifest] = await Promise.all([
-    loadYamlFile(seedPath, 'seed'),
-    readFile(manifestPath, 'utf8').then(JSON.parse).catch(error => {
+  const seed = await loadYamlFile(loadYaml, seedPath, 'seed');
+  // A first scan has no manifest yet; the runner needs it only to check that it agrees with the seed.
+  let manifest = null;
+  if (existsSync(manifestPath)) {
+    try {
+      manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    } catch (error) {
       throw new Error(`Unable to read manifest at ${manifestPath}: ${error.message}`);
-    }),
-  ]);
+    }
+    if (!Array.isArray(manifest.routes)) throw new Error('manifest.json routes must be an array.');
+  } else if (options.manifestPath) {
+    throw new Error(`Manifest not found at ${manifestPath}.`);
+  }
 
   if (!seed?.app?.base_url || !seed.app.auth_entry_path) {
     throw new Error('seed.yaml must define app.base_url and app.auth_entry_path.');
   }
-  if (!Array.isArray(manifest.routes)) throw new Error('manifest.json routes must be an array.');
   const testIdAttribute = seed.test_id_attribute ?? profile.test_id_attribute;
   if (!testIdAttribute) throw new Error('seed.yaml or the project profile must define test_id_attribute.');
   if (profile.test_id_attribute && testIdAttribute !== profile.test_id_attribute) {
     throw new Error('seed.yaml test_id_attribute must match the project profile.');
   }
-  if (manifest.test_id_attribute !== testIdAttribute) {
+  if (manifest && manifest.test_id_attribute !== testIdAttribute) {
     throw new Error('manifest.json test_id_attribute must match seed.yaml and the project profile.');
   }
 
   const baseUrl = new URL(seed.app.base_url);
+  if (!['http:', 'https:'].includes(baseUrl.protocol)) throw new Error('seed.yaml app.base_url must be an HTTP(S) URL.');
   const authAllowedOrigins = validateAuthAllowedOrigins(seed.app.auth_allowed_origins ?? []);
-  const authEntryUrl = new URL(seed.app.auth_entry_path, baseUrl);
-  if (authEntryUrl.origin !== baseUrl.origin) {
-    throw new Error('auth_entry_path must stay on app.base_url origin.');
-  }
+  const authEntryUrl = sameOriginUrl(seed.app.auth_entry_path, baseUrl, 'auth_entry_path');
+  // Without login_path the runner opens the protected landing route and follows the app to its login.
+  const loginUrl = sameOriginUrl(seed.app.login_path ?? seed.app.auth_entry_path, baseUrl, 'login_path');
+  const loginTestIds = validateLoginTestIds(seed.app.login_test_ids);
+  const authMarkerIds = validateAuthMarkers(seed.app.auth_marker_test_ids);
+
   const credentialsSource = seed.credentials_source;
   if (typeof credentialsSource !== 'string' || !credentialsSource.trim()) {
     throw new Error('seed.yaml must define credentials_source as a local env-file path or env:VAR_NAME reference.');
@@ -160,66 +240,67 @@ async function loadConfig(options) {
   }
   const credentialsSourceVariable = credentialsSourceMatch?.[1];
   const credentialsFile = credentialsSourceVariable ? process.env[credentialsSourceVariable] : credentialsSource;
-  if (!credentialsFile) {
-    throw new Error(`credentials_source environment variable ${credentialsSourceVariable} is not set.`);
-  }
-  const credentialsPath = resolveProjectPath(options.projectRoot, credentialsFile);
-  const authDomain = seed.business_domains?.find(domain => /authentication/i.test(domain.name));
-  const loginPath = authDomain?.route_prefix ?? '/login';
-  const loginRoute = manifest.routes.find(route => routePath(route, baseUrl) === routePath({ url: loginPath }, baseUrl));
-  const dashboardRoute = manifest.routes.find(route => routePath(route, baseUrl) === authEntryUrl.pathname);
-  if (!loginRoute) throw new Error(`Login route ${loginPath} is missing from manifest.json.`);
-  if (!dashboardRoute) throw new Error(`Auth entry ${seed.app.auth_entry_path} is missing from manifest.json.`);
-
-  const usernameId = getTestId(loginRoute, ['input-username'], /user(name)?/i);
-  const passwordId = getTestId(loginRoute, ['input-password'], /password/i);
-  const submitId = getTestId(loginRoute, ['btn-login'], /^(login|sign in)$/i);
-  const knownMarkers = ['user-menu-button', 'user-menu', 'profile-menu', 'sidebar-menu'];
-  const authMarkerIds = (Array.isArray(dashboardRoute.elements) ? dashboardRoute.elements : [])
-    .map(element => element.test_id)
-    .filter(testId => knownMarkers.includes(testId));
-  if (!authMarkerIds.length) {
-    const marker = (dashboardRoute.elements ?? []).find(element => /user|sidebar/i.test(element.label ?? ''));
-    if (marker) authMarkerIds.push(marker.test_id);
-    else authMarkerIds.push('user-menu-button');
-  }
 
   return {
     options,
-    profile,
     seed,
     manifest,
+    artifactsPath,
     baseUrl,
     authEntryUrl,
-    loginPath,
-    loginRoute,
-    dashboardRoute,
-    testIdAttribute,
-    usernameId,
-    passwordId,
-    submitId,
+    loginUrl,
+    loginTestIds,
     authMarkerIds,
+    testIdAttribute,
     authAllowedOrigins,
-    credentialsPath,
+    credentialsPath: credentialsFile ? resolveProjectPath(options.projectRoot, credentialsFile) : null,
     credentialsSourceType: credentialsSourceVariable ? 'environment-file-path' : 'env-file-path',
     credentialsSourceVariable,
   };
 }
 
-function emit(message, additionalSecrets = []) {
-  let output = JSON.stringify(message);
-  for (const secret of [...knownSecrets, ...additionalSecrets].filter(Boolean)) {
-    output = output.split(secret).join('[redacted]');
+export function redact(value, secrets) {
+  if (typeof value === 'string') {
+    return secrets.reduce((text, secret) => text.split(secret).join('[redacted]'), value);
   }
-  process.stdout.write(`${output}\n`);
+  if (Array.isArray(value)) return value.map(item => redact(item, secrets));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redact(item, secrets)]));
+  }
+  return value;
+}
+
+// A route is the path plus a client-side router's hash (#/orders, #!/orders) without its query. Any other
+// fragment is dropped: it can carry tokens, as an OAuth implicit-flow callback does.
+export function routeOf(url) {
+  const hashRoute = /^#!?\/[^?]*/.exec(url.hash)?.[0] ?? '';
+  // A hash with parameters is an OAuth callback's tokens (#/access_token=…), not a route.
+  return url.pathname + (/[=&;]/.test(hashRoute) ? '' : hashRoute);
+}
+
+// Redaction runs on the values before serialising: keys stay intact, the output stays valid JSON,
+// and a secret holding a quote or a backslash cannot slip past in its escaped form.
+function emit(message, extraSecrets = []) {
+  const secrets = [...credentialSecrets, ...extraSecrets]
+    .filter(secret => typeof secret === 'string' && secret.length > 0)
+    .sort((first, second) => second.length - first.length);
+  process.stdout.write(`${JSON.stringify(redact(message, secrets))}\n`);
 }
 
 function safeLocation(rawUrl) {
   try {
     const url = new URL(rawUrl);
-    return { origin: url.origin, path: url.pathname };
+    return { origin: url.origin, path: routeOf(url) };
   } catch {
     return { origin: 'unknown', path: 'unknown' };
+  }
+}
+
+function originOf(rawUrl) {
+  try {
+    return new URL(rawUrl).origin;
+  } catch {
+    return 'unknown';
   }
 }
 
@@ -229,14 +310,6 @@ function traceAuth(options, event, details = {}) {
   }
 }
 
-function redactMessage(error, additionalSecrets = []) {
-  let message = error instanceof Error ? error.message : 'Command failed.';
-  for (const secret of [...knownSecrets, ...additionalSecrets].filter(Boolean)) {
-    message = message.split(secret).join('[redacted]');
-  }
-  return message;
-}
-
 function isVisible(locator) {
   return locator.isVisible().catch(() => false);
 }
@@ -244,146 +317,394 @@ function isVisible(locator) {
 function printHelp() {
   console.log('Usage: node bdd-rescan-cli.mjs [options]');
   console.log('Options: --project-root PATH --profile PATH --artifacts PATH --seed PATH --manifest PATH');
-  console.log('        --username-var NAME --password-var NAME --headed --check-config --diagnostic-auth');
+  console.log('        --username-var NAME --password-var NAME --auth-timeout SECONDS');
+  console.log('        --headed --check-config --diagnostic-auth');
   console.log('Reads JSON-line browser commands from stdin after authenticating with seed.yaml.');
-  console.log('Run npm install in this skill\'s scripts directory and install Chromium before first use.');
+  console.log(`Before first use: ${installCommand()}`);
 }
 
 function configOutput(config) {
+  const { usernameVar, passwordVar } = config.options;
   return {
     valid: true,
     base_url: config.seed.app.base_url,
     auth_entry_path: config.seed.app.auth_entry_path,
+    login_path: routeOf(config.loginUrl),
+    login_controls: config.loginTestIds ? 'seed' : 'detected-at-runtime',
+    ...(config.loginTestIds ? { login_test_ids: config.loginTestIds } : {}),
+    auth_marker_test_ids: config.authMarkerIds,
     test_id_attribute: config.testIdAttribute,
-    login_route: config.loginPath,
     credentials_source_type: config.credentialsSourceType,
     ...(config.credentialsSourceVariable ? { credentials_source_variable: config.credentialsSourceVariable } : {}),
-    login_test_ids: [config.usernameId, config.passwordId, config.submitId],
-    dashboard_auth_markers: config.authMarkerIds,
+    credentials_file_present: Boolean(config.credentialsPath && existsSync(config.credentialsPath)),
+    credentials_in_environment: Boolean(process.env[usernameVar] && process.env[passwordVar]),
     auth_allowed_origins: config.authAllowedOrigins,
-    route_count: config.manifest.routes.length,
-    not_scanned_count: config.manifest.routes.filter(route => route.scan_status === 'not_scanned').length,
+    manifest_present: Boolean(config.manifest),
+    route_count: config.manifest?.routes.length ?? 0,
+    not_scanned_count: config.manifest?.routes.filter(route => route.scan_status === 'not_scanned').length ?? 0,
   };
 }
 
 async function loadCredentials(config) {
-  const credentialText = await readFile(config.credentialsPath, 'utf8');
-  const fileValues = parseEnv(credentialText);
-  const username = process.env[config.options.usernameVar] ?? fileValues[config.options.usernameVar];
-  const password = process.env[config.options.passwordVar] ?? fileValues[config.options.passwordVar];
-  if (username) knownSecrets.add(username);
-  if (password) knownSecrets.add(password);
+  const { usernameVar, passwordVar } = config.options;
+  let username = process.env[usernameVar] || undefined;
+  let password = process.env[passwordVar] || undefined;
+  let fileRead = false;
+  if ((!username || !password) && config.credentialsPath) {
+    const { parse: parseEnv } = dependency('dotenv');
+    try {
+      const fileValues = parseEnv(await readFile(config.credentialsPath, 'utf8'));
+      username ||= fileValues[usernameVar];
+      password ||= fileValues[passwordVar];
+      fileRead = true;
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw new Error(`Unable to read the credentials_source file: ${error?.code ?? 'read error'}.`);
+    }
+  }
+  if (username) credentialSecrets.add(username);
+  if (password) credentialSecrets.add(password);
   traceAuth(config.options, 'credentials_resolved', {
     credentials_source_type: config.credentialsSourceType,
     credentials_source_variable: config.credentialsSourceVariable,
-    username_variable: config.options.usernameVar,
+    credentials_file_read: fileRead,
+    username_variable: usernameVar,
     username_present: Boolean(username),
-    password_variable: config.options.passwordVar,
+    password_variable: passwordVar,
     password_present: Boolean(password),
   });
   if (!username || !password) {
     throw new Error(
-      `${config.options.usernameVar} or ${config.options.passwordVar} is missing from credentials_source. Values were not printed.`,
+      `${usernameVar} or ${passwordVar} is missing from the environment and the credentials_source file. Values were not printed.`,
     );
   }
   return { username, password };
 }
 
-async function authenticate(config, page) {
-  const loginUrl = new URL(config.loginPath, config.baseUrl);
-  traceAuth(config.options, 'navigation_start', safeLocation(loginUrl.href));
-  await page.goto(loginUrl.href, { waitUntil: 'domcontentloaded' });
+function createNavigationGuard(config, options) {
+  const allowedOrigins = new Set([config.baseUrl.origin, ...config.authAllowedOrigins]);
+  const blocked = [];
+  const redirected = [];
+  const isAllowed = rawUrl => {
+    try {
+      const url = new URL(rawUrl);
+      return url.protocol === 'about:' || allowedOrigins.has(url.origin);
+    } catch {
+      return false;
+    }
+  };
+  const isTopLevel = request => {
+    try {
+      return request.frame().parentFrame() === null;
+    } catch {
+      // A popup's first navigation is issued before its frame exists: it is a new top-level page.
+      return request.isNavigationRequest();
+    }
+  };
+  const drain = list => [...new Set(list.splice(0))];
 
-  const usernameControl = page.getByTestId(config.usernameId).locator('input').first();
-  const passwordControl = page.getByTestId(config.passwordId).locator('input').first();
-  await Promise.all([
-    usernameControl.waitFor({ state: 'visible', timeout: readyTimeout }).catch(() => undefined),
-    passwordControl.waitFor({ state: 'visible', timeout: readyTimeout }).catch(() => undefined),
-  ]);
-  const loginVisible = await isVisible(usernameControl) && await isVisible(passwordControl);
-  traceAuth(config.options, 'login_form_state', { ...safeLocation(page.url()), visible: loginVisible });
+  return {
+    isAllowed,
+    // Context-level, so popups and new tabs are covered too. A 204 answer cancels the navigation and leaves the
+    // page where it was; aborting would replace it with the browser's error page.
+    async install(context) {
+      await context.route('**/*', async route => {
+        const request = route.request();
+        if (request.isNavigationRequest() && isTopLevel(request) && !isAllowed(request.url())) {
+          blocked.push(originOf(request.url()));
+          traceAuth(options, 'navigation_blocked', safeLocation(request.url()));
+          await route.fulfill({ status: 204, body: '' });
+          return;
+        }
+        await route.continue();
+      });
+      // A route handler sees only the first URL of a redirect chain: watch the later hops here.
+      context.on('request', request => {
+        if (request.redirectedFrom() && request.isNavigationRequest() && isTopLevel(request) && !isAllowed(request.url())) {
+          redirected.push(originOf(request.url()));
+        }
+      });
+    },
+    drainBlocked() {
+      return drain(blocked);
+    },
+    // Origins the page reached although they are not allowed: after a server redirect, or because the page is there.
+    drainEscapes(page) {
+      const reached = drain(redirected);
+      const current = page.url();
+      // about:blank and the browser's own error page have no origin to escape to.
+      if (/^https?:/i.test(current) && !isAllowed(current) && !reached.includes(originOf(current))) reached.push(originOf(current));
+      return reached;
+    },
+    async enforce(page) {
+      const reached = this.drainEscapes(page);
+      if (!reached.length) return;
+      await page.goto('about:blank').catch(() => undefined);
+      throw new Error(
+        `Navigation reached ${reached.join(', ')}, which is neither app.base_url nor in app.auth_allowed_origins; `
+        + 'the page was cleared. Use goto to return to the app.',
+      );
+    },
+  };
+}
+
+function authOriginError(origins) {
+  return new Error(
+    `Login navigated to ${origins.join(', ')}, which is not in app.auth_allowed_origins. If it is the identity `
+    + 'provider, ask the user to confirm its exact origin and add it there.',
+  );
+}
+
+function fillable(page, testId) {
+  const target = page.getByTestId(testId);
+  return target.and(page.locator(editableSelector)).or(target.locator(editableSelector)).first();
+}
+
+// The inner button is clicked only when the test id sits on a custom-element wrapper around exactly one button;
+// a row, card or toolbar with a test id is clicked itself.
+async function clickable(page, testId) {
+  const target = page.getByTestId(testId);
+  const wrapsOneButton = await target.evaluate(
+    element => element.localName.includes('-') && element.querySelectorAll('button').length === 1,
+    undefined,
+    { timeout: readyTimeout },
+  );
+  return wrapsOneButton ? target.locator('button') : target;
+}
+
+function passwordControl(config, page) {
+  return config.loginTestIds
+    ? fillable(page, config.loginTestIds.password)
+    : page.locator('input[type="password"]:visible').first();
+}
+
+async function readAuthState(config, page) {
+  const url = new URL(page.url());
+  if (url.origin === config.baseUrl.origin) {
+    if (await isVisible(passwordControl(config, page))) return { kind: 'form' };
+    if (routeOf(url) === routeOf(config.authEntryUrl)) return { kind: 'authenticated' };
+    return { kind: 'pending' };
+  }
+  if (config.authAllowedOrigins.includes(url.origin)) return { kind: 'identity-provider', origin: url.origin };
+  return { kind: 'pending' };
+}
+
+async function waitForAuthState(config, page, guard, timeout, accepted) {
+  const deadline = Date.now() + timeout;
+  let authenticatedSince = null;
+  for (;;) {
+    const escaped = [...guard.drainEscapes(page), ...guard.drainBlocked()];
+    if (escaped.length) throw authOriginError([...new Set(escaped)]);
+    const state = await readAuthState(config, page);
+    if (state.kind === 'authenticated') {
+      // A single-page app may render its login form after the route loads: accept only a settled state.
+      authenticatedSince ??= Date.now();
+      if (accepted.includes('authenticated') && Date.now() - authenticatedSince >= authenticatedSettleTime) {
+        // A route guard may still be asking the server for the session: let the network settle, then look again.
+        await page.waitForLoadState('networkidle', { timeout: readyTimeout }).catch(() => undefined);
+        if ((await readAuthState(config, page)).kind === 'authenticated') return state;
+        authenticatedSince = null;
+      }
+    } else {
+      authenticatedSince = null;
+      if (accepted.includes(state.kind)) return state;
+    }
+    if (Date.now() >= deadline) return state;
+    await page.waitForTimeout(pollInterval);
+  }
+}
+
+// The detected controls are tagged and then located by the tag: an index would count differently in Playwright,
+// whose CSS pierces open shadow roots, and in querySelectorAll, which does not.
+const loginTag = 'data-living-doc-login';
+
+async function detectLoginControls(page) {
+  const found = await page.evaluate(tag => {
+    for (const element of document.querySelectorAll(`[${tag}]`)) element.removeAttribute(tag);
+    const visible = element => {
+      const rect = element.getBoundingClientRect();
+      const style = window.getComputedStyle(element);
+      return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
+    };
+    const follows = (first, second) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const inputs = [...document.querySelectorAll('input')];
+    const password = inputs.find(input => input.type === 'password' && visible(input));
+    if (!password) return null;
+    const username = inputs
+      .filter(input => ['text', 'email', 'tel'].includes(input.type) && visible(input) && follows(input, password))
+      .filter(input => !password.form || input.form === password.form)
+      .at(-1);
+    if (!username) return null;
+    const buttons = [...document.querySelectorAll('button, input[type="submit"], input[type="image"]')];
+    const submit = (password.form
+      ? buttons.find(button => button.form === password.form && visible(button) && ['submit', 'image'].includes(button.type))
+      : undefined)
+      ?? buttons.find(button => visible(button) && follows(password, button)
+        && /^(log ?in|sign ?in|submit|continue|next)$/i.test((button.innerText || button.value || '').trim()));
+    username.setAttribute(tag, 'username');
+    password.setAttribute(tag, 'password');
+    submit?.setAttribute(tag, 'submit');
+    return { submit: Boolean(submit) };
+  }, loginTag);
+  if (!found) {
+    throw new Error(
+      'No login form was detected (a visible password field with a username field before it). '
+      + 'Set app.login_test_ids in seed.yaml.',
+    );
+  }
+  return {
+    username: page.locator(`[${loginTag}="username"]`),
+    password: page.locator(`[${loginTag}="password"]`),
+    submit: found.submit ? page.locator(`[${loginTag}="submit"]`) : null,
+  };
+}
+
+async function loginControls(config, page) {
+  if (!config.loginTestIds) return detectLoginControls(page);
+  return {
+    username: fillable(page, config.loginTestIds.username),
+    password: fillable(page, config.loginTestIds.password),
+    submit: config.loginTestIds.submit ? await clickable(page, config.loginTestIds.submit) : null,
+  };
+}
+
+// Checked right before each credential is typed: a page that moved to another origin never receives one.
+function assertOnAppOrigin(config, page) {
+  const origin = originOf(page.url());
+  if (origin !== config.baseUrl.origin) {
+    throw new Error(`The login page moved to ${origin} before the credentials were filled; none were filled.`);
+  }
+}
+
+// A marker id may repeat on the page, for example in a hidden mobile menu: the first visible one counts.
+function visibleMarker(page, testId) {
+  return page.getByTestId(testId).filter({ visible: true }).first();
+}
+
+async function authenticate(config, page, guard) {
+  const formTimeout = config.options.authTimeout ?? defaultAuthTimeout;
+  const interactiveTimeout = config.options.authTimeout ?? defaultInteractiveAuthTimeout;
+  traceAuth(config.options, 'navigation_start', safeLocation(config.loginUrl.href));
+  try {
+    await page.goto(config.loginUrl.href, { waitUntil: 'domcontentloaded' });
+  } catch (error) {
+    const escaped = [...guard.drainBlocked(), ...guard.drainEscapes(page)];
+    if (escaped.length) throw authOriginError([...new Set(escaped)]);
+    throw error;
+  }
+
+  let state = await waitForAuthState(config, page, guard, readyTimeout, ['form', 'identity-provider', 'authenticated']);
+  traceAuth(config.options, 'auth_state', { ...safeLocation(page.url()), state: state.kind });
   let authMethod = 'existing-session';
 
-  if (loginVisible) {
+  if (state.kind === 'form') {
     const { username, password } = await loadCredentials(config);
-    const submitWrapper = page.getByTestId(config.submitId);
-    const submitButton = submitWrapper.locator('button').first();
-    await usernameControl.fill(username);
-    await passwordControl.fill(password);
-    const button = await submitButton.count() ? submitButton : submitWrapper;
-    await button.click();
+    const controls = await loginControls(config, page);
+    assertOnAppOrigin(config, page);
+    await controls.username.fill(username);
+    assertOnAppOrigin(config, page);
+    await controls.password.fill(password);
+    if (controls.submit) await controls.submit.click();
+    else await controls.password.press('Enter');
     authMethod = 'form-login';
-    traceAuth(config.options, 'login_clicked');
-    try {
-      await page.waitForURL(
-        url => url.origin === config.baseUrl.origin && url.pathname === config.authEntryUrl.pathname,
-        { timeout: authTimeout },
+    traceAuth(config.options, 'login_submitted', { submit: controls.submit ? 'button' : 'enter' });
+    state = await waitForAuthState(config, page, guard, formTimeout, ['identity-provider', 'authenticated']);
+    if (state.kind === 'form') {
+      throw new Error(
+        `Authentication was not confirmed: the login form is still shown at ${safeLocation(page.url()).path}. `
+        + 'Check the credentials in credentials_source and the login controls; values were not printed.',
       );
-    } catch {
-      throw new Error(`Authentication was not confirmed at ${config.seed.app.auth_entry_path}; inspect the visible login or identity flow.`);
     }
   }
 
-  const currentUrl = new URL(page.url());
-  if (currentUrl.origin !== config.baseUrl.origin || currentUrl.pathname !== config.authEntryUrl.pathname) {
-    throw new Error(`Expected authenticated route ${config.seed.app.auth_entry_path}, reached ${currentUrl.pathname}.`);
+  if (state.kind === 'identity-provider') {
+    // The runner fills credentials on the app's own origin only; an identity provider is the user's to complete.
+    if (!config.options.headed) {
+      throw new Error(
+        `The login continues at the identity provider ${state.origin}. Re-run with --headed and complete the `
+        + 'sign-in in the browser window.',
+      );
+    }
+    emit({ type: 'auth_interaction_required', origin: state.origin, timeout_seconds: interactiveTimeout / 1000 });
+    authMethod = authMethod === 'form-login' ? 'form-login+identity-provider' : 'identity-provider';
+    state = await waitForAuthState(config, page, guard, interactiveTimeout, ['authenticated']);
   }
-  try {
-    await Promise.any(config.authMarkerIds.map(testId =>
-      page.getByTestId(testId).waitFor({ state: 'visible', timeout: readyTimeout }),
-    ));
-  } catch {
-    const markerStates = await Promise.all(config.authMarkerIds.map(async testId => ({
-      test_id: testId,
-      visible: await isVisible(page.getByTestId(testId)),
-    })));
+
+  if (state.kind !== 'authenticated') {
     throw new Error(
-      `Authenticated shell not confirmed at ${safeLocation(page.url()).path}; auth_markers=${JSON.stringify(markerStates)}.`,
+      `Authentication was not confirmed at ${config.seed.app.auth_entry_path}; reached ${safeLocation(page.url()).path}. `
+      + 'Set app.login_path in seed.yaml if the login page is elsewhere.',
     );
+  }
+  if (config.authMarkerIds.length) {
+    try {
+      await Promise.any(config.authMarkerIds.map(testId =>
+        visibleMarker(page, testId).waitFor({ state: 'visible', timeout: readyTimeout }),
+      ));
+    } catch {
+      throw new Error(
+        `Authenticated shell not confirmed at ${safeLocation(page.url()).path}: none of app.auth_marker_test_ids is visible.`,
+      );
+    }
   }
   return authMethod;
 }
 
 function scanPage(page, attribute) {
   return page.evaluate(testIdAttribute => {
+    const candidateSelector = 'button,a[href],input:not([type="hidden"]),select,textarea,'
+      + '[role="button"],[role="link"],[role="tab"],[role="menuitem"]';
     const visible = element => {
       const rect = element.getBoundingClientRect();
       const style = window.getComputedStyle(element);
       return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
     };
+    // The same rule as routeOf in the runner, which cannot be passed into the page.
+    const routeOf = url => {
+      const hashRoute = /^#!?\/[^?]*/.exec(url.hash)?.[0] ?? '';
+      return url.pathname + (/[=&;]/.test(hashRoute) ? '' : hashRoute);
+    };
+    // A wrapper with display: contents has no box of its own; it shows through its children.
+    const shown = element => visible(element)
+      || (window.getComputedStyle(element).display === 'contents' && [...element.children].some(shown));
     const labelOf = element => {
       const associatedLabel = element.labels?.[0]?.innerText?.trim();
       const text = element.innerText?.trim().replace(/\s+/g, ' ');
       return element.getAttribute('aria-label') || associatedLabel || element.getAttribute('placeholder') || text || null;
     };
+    // A control is covered by its own test id, or by a custom-element wrapper around it and nothing else.
+    // A page, layout, row or card with a test id covers none of the controls inside it.
+    const covered = element => {
+      if (element.hasAttribute(testIdAttribute)) return true;
+      const holder = element.parentElement?.closest(`[${testIdAttribute}]`);
+      return Boolean(holder) && holder.localName.includes('-') && holder.querySelectorAll(candidateSelector).length === 1;
+    };
     const elements = [...document.querySelectorAll(`[${testIdAttribute}]`)]
-      .filter(visible)
+      .filter(shown)
       .map(element => ({
         test_id: element.getAttribute(testIdAttribute),
-        tag: element.tagName.toLowerCase(),
+        tag: element.localName,
         label: labelOf(element),
       }));
-    const candidates = [...document.querySelectorAll(
-      'button,a[href],input,select,textarea,[role="button"],[role="link"],[role="tab"],[role="menuitem"],cps-button,cps-input,cps-select',
-    )];
     const usedIds = new Set(elements.map(element => element.test_id));
-    const coverageGaps = candidates
-      .filter(element => visible(element) && !element.closest(`[${testIdAttribute}]`))
+    const coverageGaps = [...document.querySelectorAll(candidateSelector)]
+      .filter(element => visible(element) && !covered(element))
       .map((element, index) => {
+        const tag = element.localName;
         const label = labelOf(element);
         const text = element.innerText?.trim().replace(/\s+/g, ' ');
         const ariaLabel = element.getAttribute('aria-label');
         const placeholder = element.getAttribute('placeholder');
-        const role = element.getAttribute('role');
-        const type = element.getAttribute('type');
-        const descriptor = label || ariaLabel || placeholder || text || type || role || element.tagName.toLowerCase();
+        // Every gap carries a descriptor the manifest schema accepts: the implicit role of a link, the type of a control.
+        const role = element.getAttribute('role') || (tag === 'a' ? 'link' : null);
+        const type = element.getAttribute('type') || (['button', 'input', 'select', 'textarea'].includes(tag) ? element.type : null);
+        const descriptor = label || ariaLabel || placeholder || text || type || role || tag;
         const slug = descriptor.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
         let suggestedTestId = `missing-${slug || index + 1}`;
         let suffix = 2;
         while (usedIds.has(suggestedTestId)) suggestedTestId = `missing-${slug || index + 1}-${suffix++}`;
         usedIds.add(suggestedTestId);
         return {
-          tag: element.tagName.toLowerCase(),
+          tag,
           ...(text ? { text } : {}),
           ...(label ? { label } : {}),
           ...(placeholder ? { placeholder } : {}),
@@ -398,13 +719,13 @@ function scanPage(page, attribute) {
       .map(element => {
         const target = new URL(element.href, location.href);
         return target.origin === location.origin
-          ? { text: labelOf(element), path: target.pathname }
+          ? { text: labelOf(element), path: routeOf(target) }
           : null;
       })
       .filter(Boolean);
     return {
       origin: location.origin,
-      path: location.pathname,
+      path: routeOf(new URL(location.href)),
       title: document.title,
       elements,
       coverage_gaps: coverageGaps,
@@ -413,7 +734,13 @@ function scanPage(page, attribute) {
   }, attribute);
 }
 
+// A path is the app's: from an identity-provider page or about:blank it resolves against app.base_url.
+function pageBase(page, config) {
+  return originOf(page.url()) === config.baseUrl.origin ? page.url() : config.baseUrl.href;
+}
+
 async function runCommand(command, page, config) {
+  const projectRoot = config.options.projectRoot;
   switch (command.op) {
     case 'status':
       return { type: 'status', ...safeLocation(page.url()), title: await page.title() };
@@ -425,39 +752,31 @@ async function runCommand(command, page, config) {
       return { type: 'scan', ...await scanPage(page, config.testIdAttribute) };
     case 'goto': {
       if (typeof command.path !== 'string') throw new Error('goto requires a path.');
-      const destination = new URL(command.path, page.url());
+      const destination = new URL(command.path, pageBase(page, config));
       if (destination.origin !== config.baseUrl.origin) throw new Error('goto is limited to the configured app origin.');
       await page.goto(destination.href, { waitUntil: 'domcontentloaded' });
       return { type: 'navigated', ...safeLocation(page.url()), title: await page.title() };
     }
     case 'click': {
-      let locator = command.test_id
-        ? page.getByTestId(command.test_id)
+      const locator = command.test_id
+        ? await clickable(page, command.test_id)
         : command.selector
           ? page.locator(command.selector)
           : command.text
             ? page.getByText(command.text, { exact: false }).first()
             : null;
       if (!locator) throw new Error('click requires test_id, selector, or text.');
-      if (command.test_id) {
-        const innerButton = locator.locator('button').first();
-        if (await innerButton.count()) locator = innerButton;
-      }
       await locator.click();
       return { type: 'clicked', ...safeLocation(page.url()) };
     }
     case 'fill': {
       if (typeof command.value !== 'string') throw new Error('fill requires a string value.');
-      let locator = command.test_id
-        ? page.getByTestId(command.test_id)
+      const locator = command.test_id
+        ? fillable(page, command.test_id)
         : command.selector
           ? page.locator(command.selector)
           : null;
       if (!locator) throw new Error('fill requires test_id or selector.');
-      if (command.test_id) {
-        const input = locator.locator('input,textarea,[contenteditable="true"]').first();
-        if (await input.count()) locator = input;
-      }
       await locator.fill(command.value);
       return { type: 'filled', test_id: command.test_id ?? null, ...safeLocation(page.url()) };
     }
@@ -468,42 +787,82 @@ async function runCommand(command, page, config) {
           ? page.locator(command.selector)
           : null;
       if (!locator) throw new Error('wait requires test_id or selector.');
-      await locator.waitFor({ state: command.state ?? 'visible', timeout: command.timeout ?? readyTimeout });
+      // Commands run one at a time: a wait without a limit (Playwright's 0) would block every later one.
+      const timeout = command.timeout ?? readyTimeout;
+      if (!Number.isFinite(timeout) || timeout <= 0) throw new Error('wait timeout must be a positive number of milliseconds.');
+      await locator.waitFor({ state: command.state ?? 'visible', timeout });
       return { type: 'waited', ...safeLocation(page.url()) };
     }
     case 'upload': {
       if (typeof command.path !== 'string') throw new Error('upload requires a project-relative fixture path.');
-      const source = path.resolve(config.options.projectRoot, command.path);
-      const relativePath = path.relative(config.options.projectRoot, source);
-      if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
-        throw new Error('upload path must stay inside the project root.');
-      }
+      const source = path.resolve(projectRoot, command.path);
+      if (!isInsideDirectory(projectRoot, source)) throw new Error('upload path must stay inside the project root.');
+      const relativePath = toPosix(path.relative(projectRoot, source));
       if (!existsSync(source)) throw new Error(`upload fixture not found: ${relativePath}`);
+      // The real file counts, so a link cannot lead out of the project or to the credentials.
+      const realSource = realpathSync(source);
+      if (!isInsideDirectory(realpathSync(projectRoot), realSource)) {
+        throw new Error('upload path must stay inside the project root, links included.');
+      }
+      // A folder would be uploaded whole, past the checks below.
+      if (!statSync(realSource).isFile()) throw new Error('upload takes a file, not a folder.');
+      if ([source, realSource].some(candidate => path.basename(candidate).startsWith('.env'))) {
+        throw new Error('upload refuses .env files.');
+      }
+      if (config.credentialsPath && existsSync(config.credentialsPath)) {
+        const [file, credentials] = [statSync(realSource), statSync(config.credentialsPath)];
+        if (file.dev === credentials.dev && file.ino === credentials.ino) {
+          throw new Error('upload refuses the credentials_source file.');
+        }
+      }
+      const fileInput = 'input[type="file"]';
       const locator = command.test_id
-        ? page.getByTestId(command.test_id).locator('input[type="file"]').first()
+        ? page.getByTestId(command.test_id).and(page.locator(fileInput))
+          .or(page.getByTestId(command.test_id).locator(fileInput)).first()
         : command.selector
           ? page.locator(command.selector)
           : null;
       if (!locator) throw new Error('upload requires test_id or selector.');
-      await locator.setInputFiles(source);
-      return { type: 'uploaded', path: relativePath.split(path.sep).join('/'), ...safeLocation(page.url()) };
+      await locator.setInputFiles(realSource);
+      return { type: 'uploaded', file: relativePath, ...safeLocation(page.url()) };
     }
     case 'screenshot': {
-      const requestedPath = command.path ?? 'bdd-scan.png';
-      const destination = path.resolve(config.options.projectRoot, requestedPath);
-      const relativePath = path.relative(config.options.projectRoot, destination);
-      if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
-        throw new Error('screenshot path must stay inside the project root.');
+      const directory = path.join(config.artifactsPath, 'screenshots');
+      const requested = command.path ?? 'bdd-scan.png';
+      if (typeof requested !== 'string' || path.isAbsolute(requested)) {
+        throw new Error('screenshot path must be relative to <bdd_artifacts>/screenshots.');
+      }
+      if (!/\.(png|jpe?g)$/i.test(requested)) throw new Error('screenshot path must end in .png, .jpg or .jpeg.');
+      const destination = path.resolve(directory, requested);
+      if (!isInsideDirectory(directory, destination)) {
+        throw new Error('screenshot path must stay inside <bdd_artifacts>/screenshots.');
       }
       await mkdir(path.dirname(destination), { recursive: true });
       await page.screenshot({ path: destination, fullPage: true });
-      return { type: 'screenshot', path: relativePath.split(path.sep).join('/') };
+      return { type: 'screenshot', path: toPosix(path.relative(projectRoot, destination)) };
     }
-    case 'quit':
-      return { type: 'closed' };
     default:
       throw new Error('Supported ops: status, snapshot, scan, goto, click, fill, wait, upload, screenshot, quit.');
   }
+}
+
+function commandStartedEvent(command, page, config) {
+  const event = { type: 'command_started', at: new Date().toISOString(), op: command.op, current: safeLocation(page.url()) };
+  if (command.op === 'goto' && typeof command.path === 'string') {
+    try {
+      event.destination = safeLocation(new URL(command.path, pageBase(page, config)).href);
+    } catch {
+      event.destination = { origin: 'unknown', path: 'unknown' };
+    }
+  } else if (command.test_id) {
+    event.target_type = 'test_id';
+    event.target = command.test_id;
+  } else if (command.selector) {
+    event.target_type = 'selector';
+  } else if (command.op === 'click' && command.text) {
+    event.target_type = 'text';
+  }
+  return event;
 }
 
 async function main() {
@@ -518,10 +877,22 @@ async function main() {
     return;
   }
 
-  const selectorsApi = selectors;
-  selectorsApi.setTestIdAttribute(config.testIdAttribute);
-  const browser = await chromium.launch({ headless: !options.headed });
-  const context = await browser.newContext({ baseURL: config.baseUrl.href, viewport: { width: 1440, height: 900 } });
+  const { chromium, selectors } = dependency('playwright');
+  selectors.setTestIdAttribute(config.testIdAttribute);
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: !options.headed });
+  } catch (error) {
+    throw browserLaunchError(error);
+  }
+  // Requests a service worker answers bypass the context's routes, and with them the navigation guard.
+  const context = await browser.newContext({
+    baseURL: config.baseUrl.href,
+    viewport: { width: 1440, height: 900 },
+    serviceWorkers: 'block',
+  });
+  const guard = createNavigationGuard(config, options);
+  await guard.install(context);
   const page = await context.newPage();
   if (options.diagnosticAuth) {
     page.on('framenavigated', frame => {
@@ -544,29 +915,12 @@ async function main() {
       }
     });
   }
-  const allowedNavigationOrigins = new Set([config.baseUrl.origin, ...config.authAllowedOrigins]);
-  await page.route('**/*', async route => {
-    const request = route.request();
-    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
-      try {
-        if (!allowedNavigationOrigins.has(new URL(request.url()).origin)) {
-          traceAuth(options, 'external_navigation_blocked', safeLocation(request.url()));
-          await route.abort();
-          return;
-        }
-      } catch {
-        await route.abort();
-        return;
-      }
-    }
-    await route.continue();
-  });
 
   try {
-    const authMethod = await authenticate(config, page);
+    const authMethod = await authenticate(config, page, guard);
     const visibleMarkers = [];
     for (const testId of config.authMarkerIds) {
-      if (await isVisible(page.getByTestId(testId))) visibleMarkers.push(testId);
+      if (await isVisible(visibleMarker(page, testId))) visibleMarkers.push(testId);
     }
     emit({
       type: 'ready',
@@ -580,33 +934,31 @@ async function main() {
     const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
     for await (const line of input) {
       if (!line.trim()) continue;
-      let command;
+      let command = null;
       try {
         command = JSON.parse(line);
-        const additionalSecrets = command.op === 'fill' ? [command.value] : [];
-        for (const secret of additionalSecrets.filter(Boolean)) knownSecrets.add(secret);
-        const commandEvent = {
-          type: 'command_started',
-          at: new Date().toISOString(),
-          op: command.op,
-          current: safeLocation(page.url()),
-        };
-        if (command.op === 'goto' && typeof command.path === 'string') {
-          commandEvent.destination = safeLocation(new URL(command.path, page.url()).href);
-        } else if (command.test_id) {
-          commandEvent.target_type = 'test_id';
-          commandEvent.target = command.test_id;
-        } else if (command.selector) {
-          commandEvent.target_type = 'selector';
-        } else if (command.op === 'click' && command.text) {
-          commandEvent.target_type = 'text';
+        if (!command || typeof command !== 'object' || Array.isArray(command)) throw new Error('Each line must be one JSON object.');
+        emit(commandStartedEvent(command, page, config));
+        if (command.op === 'quit') {
+          emit({ type: 'closed' });
+          break;
         }
-        emit(commandEvent, additionalSecrets);
+        await guard.enforce(page);
         const result = await runCommand(command, page, config);
-        emit(result, additionalSecrets);
-        if (command.op === 'quit') break;
+        await guard.enforce(page);
+        const blocked = guard.drainBlocked();
+        emit(blocked.length ? { ...result, blocked_navigation: blocked } : result);
       } catch (error) {
-        emit({ type: 'error', message: redactMessage(error, command?.op === 'fill' ? [command.value] : []) });
+        // A fill value is redacted in its own command's error only, so later events are never rewritten by it.
+        const blocked = guard.drainBlocked();
+        emit(
+          {
+            type: 'error',
+            message: error instanceof Error ? error.message : 'Command failed.',
+            ...(blocked.length ? { blocked_navigation: blocked } : {}),
+          },
+          command?.op === 'fill' ? [command.value] : [],
+        );
       }
     }
     input.close();
@@ -616,7 +968,21 @@ async function main() {
   }
 }
 
-main().catch(error => {
-  emit({ type: 'fatal', message: redactMessage(error) });
-  process.exitCode = 1;
-});
+function isEntryPoint() {
+  try {
+    return realpathSync(process.argv[1] ?? '') === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint()) {
+  main().catch(error => {
+    emit({
+      type: 'fatal',
+      message: error instanceof Error ? error.message : 'The runner failed.',
+      ...(error?.code === RUNTIME_UNAVAILABLE ? { code: RUNTIME_UNAVAILABLE } : {}),
+    });
+    process.exitCode = 1;
+  });
+}

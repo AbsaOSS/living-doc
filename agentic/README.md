@@ -21,7 +21,7 @@ The [skills CLI](#with-the-skills-cli) still works, one skill at a time.
 | install with agd | [agd](https://zejnilovic.github.io/agd/) 0.5.1 or newer, and git |
 | install with the skills CLI | Node, for `npx` |
 | run a skill's bundled scripts | Python 3.10+ with `PyYAML` and `jsonschema`, in an **activated virtual environment** — the commands in each skill are written as `python` |
-| use `living-doc-pageobject-scan`, or the agent's crawl, re-scan and healing modes | an MCP Playwright server connected in your editor; those modes stop without it |
+| use `living-doc-pageobject-scan`, or the agent's crawl, re-scan and healing modes | Node 20–24 and Chromium for the bundled scan CLI, the default (the skill's [setup](.claude/skills/living-doc-pageobject-scan/SKILL.md#bundled-cli-setup) installs both into the skill folder and the Playwright cache); an MCP Playwright server connected in your editor only for `backend=mcp` or the `backend=auto` fallback |
 
 ### With agd
 

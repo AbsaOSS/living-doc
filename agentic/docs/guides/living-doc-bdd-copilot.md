@@ -60,13 +60,13 @@ These files can live anywhere in the repository. On each session start, the agen
 - **Exploration Manifest:** `<relative-path>/manifest.json`
 ```
 
-**Credential safety:** Credentials in `seed.yaml` must always use `env:VAR_NAME` — never literal values.
+**Credential safety:** `seed.yaml` never holds credential values. `credentials_source` names a local env file, or `env:VAR_NAME`, a variable holding that file's path; the scan CLI takes `TEST_USERID` and `TEST_PASSWORD` from the environment first and from that file for what is missing. Use a dedicated test account.
 
 ```yaml
 app:
   name: My Application
   base_url: https://your-app.example.com
-  auth_entry_path: /login
+  auth_entry_path: /dashboard  # landing route after login; the app redirects it to its login
 credentials_source: env:BDD_CREDENTIALS  # or .env.test file path
 test_id_attribute: data-cy
 business_domains:
@@ -102,7 +102,7 @@ Collects sources A–E to build `seed.yaml`:
 
 ### Iterative exploration
 
-The agent navigates the live application via MCP Playwright, snapshots pages, identifies UI surfaces, and builds `manifest.json`. Exploration continues until a coverage plateau — no new surfaces in the last full iteration.
+The agent navigates the live application through the bundled scan CLI (or MCP Playwright when `backend=mcp` is selected), snapshots pages, identifies UI surfaces, and builds `manifest.json`. Exploration continues until a coverage plateau — no new surfaces in the last full iteration.
 
 If the agent hits an auth wall, multi-step wizard, CAPTCHA, or a form it cannot progress due to missing business knowledge (unknown valid input values, required lookup codes, business-specific field formats):
 

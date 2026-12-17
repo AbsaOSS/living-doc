@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/AbsaOSS/living-doc/agentic/.claude/skills/living-doc-shared/references/schemas/manifest.schema.json",
   "title": "Exploration Manifest (manifest.json)",
-  "description": "Canonical machine contract for .copilot/bdd/manifest.json. routes is a JSON array. Element and coverage_gap objects use normalized 'test_id' (not attribute-specific) and 'suggested_test_id' keys. test_id_attribute at manifest root specifies what attribute (e.g. data-cy, data-testid) these keys map to downstream. Routes declare scan_status; scanned routes require scan evidence. pageobjects_without_route lists existing shared/helper PageObjects without independent routes. See agentic-formats.md > manifest.json.",
+  "description": "Canonical machine contract for .copilot/bdd/manifest.json. routes is a JSON array. Element and coverage_gap objects use normalized 'test_id' (not attribute-specific) and 'suggested_test_id' keys. test_id_attribute at manifest root specifies what attribute (e.g. data-cy, data-testid) these keys map to downstream. A route's scan_status is scanned or not_scanned; without it the route counts as scanned, and a scanned route requires its scan evidence. pageobjects_without_route lists existing shared/helper PageObjects without independent routes. See agentic-formats.md > manifest.json.",
   "type": "object",
   "required": ["generated", "scan_version", "test_id_attribute", "routes"],
   "additionalProperties": true,
@@ -29,10 +29,7 @@
       "type": "object",
       "required": [
         "url",
-        "title",
-        "pageobject_path",
         "feature_id",
-        "scan_status",
         "navigation_context"
       ],
       "additionalProperties": true,
@@ -41,7 +38,11 @@
         "title": { "type": "string" },
         "pageobject_path": { "type": "string", "minLength": 1 },
         "feature_id": { "type": "string", "pattern": "^FEAT-(\\d{3,}|UNKNOWN)$" },
-        "scan_status": { "type": "string", "enum": ["scanned", "not_scanned"] },
+        "scan_status": {
+          "type": "string",
+          "enum": ["scanned", "not_scanned"],
+          "description": "Whether the route was visited and verified. Absent means scanned, so a manifest written before this field stays valid."
+        },
         "last_scanned": { "type": "string", "minLength": 1 },
         "note": { "type": "string" },
         "navigation_context": {
@@ -113,10 +114,10 @@
       "allOf": [
         {
           "if": {
-            "properties": { "scan_status": { "const": "scanned" } },
+            "properties": { "scan_status": { "const": "not_scanned" } },
             "required": ["scan_status"]
           },
-          "then": { "required": ["last_scanned", "elements", "coverage_gaps"] }
+          "else": { "required": ["title", "pageobject_path", "last_scanned", "elements", "coverage_gaps"] }
         }
       ]
     }
