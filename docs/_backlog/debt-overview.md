@@ -109,6 +109,8 @@ a search would use: a path, a symbol, a code. A row only points to its issue, wh
 | [living-doc#165](https://github.com/AbsaOSS/living-doc/issues/165) | `epic` `input-checks` `release` | `getByTestId` `trace_impact.py` `feature_registry` `living-doc-policy.yaml` | — |
 | [living-doc#171](https://github.com/AbsaOSS/living-doc/issues/171) | `docs` | `SPEC.md` `DEC-3` `docs/_archive/decisions.md` `CONTRIBUTING.md` | `when:release` |
 | [living-doc#189](https://github.com/AbsaOSS/living-doc/issues/189) | `epic` `security` `ci` | `AVD-PIPELINE-0006` `.github/workflows/check-pr-requirements.yml` | — |
+| [living-doc#201](https://github.com/AbsaOSS/living-doc/issues/201) | `agentic` `eval` | `agentic/agents/evals/living-doc-bdd-copilot/evals.json` | `when:release` |
+| [living-doc#202](https://github.com/AbsaOSS/living-doc/issues/202) | `agentic` `security` | `validate_artifacts.py` `login_test_ids` `manifest_diff.py` `load_profile_pageobjects()` | `when:release` |
 | [living-doc-collector-ad#65](https://github.com/AbsaOSS/living-doc-collector-ad/issues/65) | `epic` `security` | `python-logger-sensitive-information-disclosure-detection-aquasec-python` `action_inputs.py` | — |
 | [living-doc-collector-ad#67](https://github.com/AbsaOSS/living-doc-collector-ad/issues/67) | `epic` `security` `ci` | `AVD-PIPELINE-0003` `.github/workflows/agd-update.yml` `.github/workflows/link-check.yml` `.github/workflows/test.yml` | — |
 | [living-doc-collector-ad#73](https://github.com/AbsaOSS/living-doc-collector-ad/issues/73) | `epic` `security` `ci` | `AVD-PIPELINE-0006` `.github/workflows/check-pr-requirements.yml` | — |
