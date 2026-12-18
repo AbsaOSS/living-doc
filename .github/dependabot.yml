@@ -18,3 +18,44 @@ updates:
       github-actions:
         patterns:
           - "*"
+
+  # The PageObject scan CLI is shipped to consuming projects, so its pinned packages (playwright, js-yaml, dotenv)
+  # are bumped here. A bump that changes its package-lock.json is a manual step in the release notes.
+  - package-ecosystem: "npm"
+    directory: "/agentic/.claude/skills/living-doc-pageobject-scan/scripts"
+    target-branch: "master"
+    schedule:
+      interval: "weekly"
+      day: "sunday"
+    labels:
+      - "module:infrastructure"
+      - "scope:security"
+      - "pr:no-release-notes"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      scan-cli:
+        patterns:
+          - "*"
+
+  # The Shop eval fixture's own test dependencies; never shipped.
+  - package-ecosystem: "npm"
+    directory: "/agentic/scripts/evals/fixtures/shop/project"
+    target-branch: "master"
+    schedule:
+      interval: "weekly"
+      day: "sunday"
+    labels:
+      - "module:infrastructure"
+      - "scope:security"
+      - "pr:no-release-notes"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      shop-fixture:
+        patterns:
+          - "*"

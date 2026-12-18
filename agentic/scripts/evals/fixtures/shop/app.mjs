@@ -6,7 +6,7 @@
 
 import http from 'node:http';
 
-// The fixture project's .env.playwright holds the same values. They open this local app only.
+// The fixture project's .env.playwright.example holds the same values. They open this local app only.
 const USERNAME = 'shop.tester@example.test';
 const PASSWORD = 'fixture-only-password';
 const SESSION_COOKIE = 'shop_session=signed-in';

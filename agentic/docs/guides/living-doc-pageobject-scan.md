@@ -35,11 +35,12 @@ test failures
 
 ---
 
-## Three scopes
+## Four modes
 
-| Scope | Time | When |
+| Mode | Time | When |
 | ------- | ------ | ------ |
 | **CREATE** | 30–45 min | First scan; bootstrap all PageObjects |
+| **EXPLORATORY INVENTORY** | 10–20 min | Long inactivity or app-wide changes; read-only: reports what differs and writes no artifact |
 | **RE-SCAN** | 20–30 min | UI changed; new Feature shipped |
 | **HEALING** | 10–15 min | Tests failing; fix broken selectors only |
 
@@ -49,7 +50,7 @@ The bundled CLI is the default for live scans. Select `backend=mcp` to use Playw
 
 ### Bundled CLI
 
-The runner, its lockfile and a `.gitignore` for its `node_modules/` are part of the `living-doc-pageobject-scan` skill. Resolve the installed skill directory, then install its dependencies and Chromium once:
+The runner, its lockfile and a `.gitignore` for its `node_modules/` are part of the `living-doc-pageobject-scan` skill. Resolve the installed skill directory, then install its dependencies and Chromium once, and again after a kit update that changes `scripts/package-lock.json`:
 
 ```bash
 npm --prefix "<skill_dir>/scripts" ci
@@ -83,7 +84,7 @@ Use the browser tools only when `backend=mcp` is explicitly selected. Verify the
 
 ## Helper scripts
 
-The bundled Playwright CLI and its pinned Node dependencies are in `skills/living-doc-pageobject-scan/scripts/`.
+The bundled Playwright CLI and its pinned Node dependencies are in `.claude/skills/living-doc-pageobject-scan/scripts/`.
 Install and launch them as described in the skill's [Browser backend selection](../../.claude/skills/living-doc-pageobject-scan/SKILL.md#browser-backend-selection) section. They run from a consuming project root and do not require scanner dependencies in that project's package.
 
 Two Python utilities are also available there:

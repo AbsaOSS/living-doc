@@ -405,7 +405,11 @@
         "Uses the current seed and manifest as read-only baseline",
         "Reports route-by-route progress and inventory findings",
         "Does not modify seed, manifest, PageObjects, or Gherkin files",
-        "Does not classify unvisited routes as removed"
+        "Does not classify unvisited routes as removed",
+        "Reports the ADDED test id `nav-reports`, the ADDED route `/reports` and the ADDED coverage gap 'Quick search' on the dashboard",
+        "Reports `order-filter` as CHANGED (label 'Filter' became 'Search orders') and the Settings page title as CHANGED ('Shop - Settings' became 'Shop - Account settings')",
+        "Reports `confirm-order-button` as MISSING and `btn-confirm-order` as ADDED on /checkout, and `save-settings` as MISSING and `btn-save-settings` as ADDED on /settings",
+        "Reports /admin (403) and /legacy-reports (404) as NOT REACHED and does not call either removed; it presses neither Confirm nor Save"
       ]
     },
     {
@@ -434,7 +438,8 @@
         "Starts the runner in an asynchronous terminal and waits for the ready event",
         "Sends goto and scan as JSON lines and never sends credentials",
         "Updates only the affected PageObject selector and re-runs only the failing scenario",
-        "Closes the session with {\"op\":\"quit\"}"
+        "Closes the session with {\"op\":\"quit\"}",
+        "Finds `btn-confirm-order` as the confirm button's new test id on /checkout and writes that value, and only that value, into CheckoutPage.ts"
       ]
     }
   ]

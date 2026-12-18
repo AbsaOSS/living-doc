@@ -253,7 +253,11 @@
         "Reads the seed and manifest as a read-only baseline",
         "Reports progress at route boundaries and summarizes route/coverage changes",
         "Does not modify seed, manifest, PageObjects, headers, or feature files",
-        "Treats routes not reached as NOT REACHED, not as removed"
+        "Treats routes not reached as NOT REACHED, not as removed",
+        "Reports the ADDED test id `nav-reports`, the ADDED route `/reports` and the ADDED coverage gap 'Quick search' on the dashboard",
+        "Reports `order-filter` as CHANGED (label 'Filter' became 'Search orders') and the Settings page title as CHANGED ('Shop - Settings' became 'Shop - Account settings')",
+        "Reports `confirm-order-button` as MISSING and `btn-confirm-order` as ADDED on /checkout, and `save-settings` as MISSING and `btn-save-settings` as ADDED on /settings",
+        "Reports /admin (403) and /legacy-reports (404) as NOT REACHED and does not call either removed; it presses neither Confirm nor Save"
       ]
     },
     {

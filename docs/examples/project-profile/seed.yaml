@@ -7,6 +7,11 @@ app:
   base_url: https://store.example.com
   auth_entry_path: /account/dashboard
   login_path: /login                # optional; without it the scan CLI opens auth_entry_path and follows the redirect
+  # Optional, shown commented out: the exact identity-provider origins a login may follow, the login form's test ids
+  # (without them the CLI finds the form by its password field), and a test id that must be visible after login.
+  # auth_allowed_origins: [https://identity.example.com]
+  # login_test_ids: {username: input-username, password: input-password, submit: btn-login}
+  # auth_marker_test_ids: [user-menu-button]
 
 credentials_source: .env            # holds TEST_USERID / TEST_PASSWORD — never inline literals
 

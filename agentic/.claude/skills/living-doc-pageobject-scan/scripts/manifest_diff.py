@@ -16,7 +16,8 @@ Defaults:
   --root       . (current working directory)
   --profile    .project-profile.yaml next to the manifest
 
-Exit code: 0 if manifest and disk are in sync, 1 if drift is detected.
+Exit code: 0 if manifest and disk are in sync, 1 if drift is detected, 2 if the Project Profile cannot be read
+(PyYAML is missing, or the file is not valid YAML or UTF-8): that is not drift, so the manifest is left alone.
 
 Glossary reference: skills/living-doc-shared/references/living-doc-glossary.md
 """
@@ -68,9 +69,21 @@ def load_profile_pageobjects(profile_path: Path) -> str | None:
     """Return the Project Profile's paths.pageobjects, or None without a profile or without that path."""
     if not profile_path.exists():
         return None
-    import yaml  # noqa: PLC0415 — only a project with a profile needs PyYAML here
+    try:
+        import yaml  # noqa: PLC0415 — only a project with a profile needs PyYAML here
+    except ImportError:
+        print(f"Error: reading {profile_path.name} needs PyYAML. Run: pip install pyyaml")
+        sys.exit(2)
 
-    profile = yaml.safe_load(profile_path.read_text(encoding="utf-8")) or {}
+    try:
+        profile = yaml.safe_load(profile_path.read_text(encoding="utf-8")) or {}
+    except (UnicodeDecodeError, OSError) as error:
+        print(f"Error: {profile_path.name} cannot be read: {error}")
+        sys.exit(2)
+    except yaml.YAMLError as error:
+        # Exit 1 means drift: an unreadable profile gets its own code, so the agent does not re-scan for it.
+        print(f"Error: {profile_path.name} is not valid YAML: {str(error).splitlines()[0] if str(error) else error}")
+        sys.exit(2)
     paths = profile.get("paths") if isinstance(profile, dict) else None
     pageobjects = paths.get("pageobjects") if isinstance(paths, dict) else None
     return pageobjects if isinstance(pageobjects, str) and pageobjects else None

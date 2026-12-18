@@ -23,9 +23,10 @@ sees each kind of difference below.
    the copy in the runner's prompt as its working directory, which it may change. Never point a runner at
    this folder: it is inside an `evals/` path.
 
-The test user is in `project/.env.playwright` (`credentials_source`, also loaded by `playwright.config.ts`);
-the values open this local app only. A run that re-runs a scenario installs the copy's test dependencies with
-`npm ci` there.
+The test user is in `project/.env.playwright.example`; the staging script and the CLI test copy it to
+`.env.playwright` (the seed's `credentials_source`, also loaded by `playwright.config.ts`), so the repository
+commits no `.env` file. The values open this local app only. A run that re-runs a scenario installs the copy's
+test dependencies with `npm ci` there.
 
 ## What differs from the manifest
 

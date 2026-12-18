@@ -191,6 +191,60 @@ def test_main_says_when_no_pageobject_folder_exists():
     print("✓ main() reports that no PageObject folder exists and tells the agent to ask the user")
 
 
+def _profile_case(profile_text: str) -> tuple[int, str]:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "pages").mkdir()
+        (root / "pages" / "LoginPage.ts").write_text("", encoding="utf-8")
+        (root / ".project-profile.yaml").write_text(profile_text, encoding="utf-8")
+        manifest = {"routes": [{"url": "/login", "pageobject_path": "pages/LoginPage.ts"}]}
+        (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        return _run_main_output(root)
+
+
+def test_main_exits_2_for_a_profile_it_cannot_read():
+    """Exit 1 means drift, so an unreadable profile must not look like drift: it gets exit 2 and a plain message."""
+    code, output = _profile_case("paths: [unclosed\n")
+    assert code == 2, (code, output)
+    assert "Traceback" not in output and "project-profile.yaml" in output, output
+    print("✓ main() exits 2 with a message for a malformed profile")
+
+
+def test_main_exits_2_for_a_profile_that_is_not_utf8():
+    """A profile that cannot be decoded is as unreadable as invalid YAML: no traceback, no drift code."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "pages").mkdir()
+        (root / "pages" / "LoginPage.ts").write_text("", encoding="utf-8")
+        (root / ".project-profile.yaml").write_bytes(b"paths:\n  pageobjects: \xff\xfe\n")
+        manifest = {"routes": [{"url": "/login", "pageobject_path": "pages/LoginPage.ts"}]}
+        (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        code, output = _run_main_output(root)
+    assert code == 2 and "Traceback" not in output and "project-profile.yaml" in output, (code, output)
+    print("✓ main() exits 2 for a profile that is not valid UTF-8")
+
+
+def test_main_exits_2_when_pyyaml_is_missing():
+    """A machine without PyYAML must not end in an ImportError traceback with the exit code of drift."""
+    import builtins
+
+    real_import = builtins.__import__
+
+    def refuse_yaml(name, *args, **kwargs):
+        if name == "yaml":
+            raise ImportError("No module named 'yaml'")
+        return real_import(name, *args, **kwargs)
+
+    builtins.__import__ = refuse_yaml
+    try:
+        code, output = _profile_case("paths:\n  pageobjects: pages\n")
+    finally:
+        builtins.__import__ = real_import
+    assert code == 2, (code, output)
+    assert "PyYAML" in output and "pip install" in output, output
+    print("✓ main() exits 2 and names PyYAML when it is not installed")
+
+
 if __name__ == "__main__":
     try:
         test_find_pageobject_files_uses_forward_slashes()
@@ -202,6 +256,9 @@ if __name__ == "__main__":
         test_main_skips_pageobject_paths_outside_the_root()
         test_main_also_searches_the_profile_pageobjects_folder()
         test_main_says_when_no_pageobject_folder_exists()
+        test_main_exits_2_for_a_profile_it_cannot_read()
+        test_main_exits_2_for_a_profile_that_is_not_utf8()
+        test_main_exits_2_when_pyyaml_is_missing()
         print("\n✓ All tests passed!")
     except AssertionError as e:
         print(f"✗ Test failed: {e}")

@@ -80,6 +80,9 @@ function dashboardPage() {
   <button data-testid="user-menu-button" style="display:none">Menu</button></header>
 <main data-testid="orders-page">
   <button onclick="document.title='approved'">Approve</button>
+  <button onclick="document.title='accent'">Uložit objednávku</button>
+  <button onclick="document.title='cjk'">保存</button>
+  <button onclick="document.title='confirm'">Please confirm your account for ${USERNAME}</button>
   <button class="icon" style="width:24px;height:24px"></button>
   <x-button data-testid="save-button"><button onclick="document.title='saved'">Save</button></x-button>
   <x-button data-testid="publish-button" style="display:contents"><button>Publish</button></x-button>
@@ -165,6 +168,13 @@ async function appHandler(request, response) {
   if (url.pathname === '/post-307') {
     response.writeHead(307, { location: `${foreign.origin}/stolen` });
     response.end();
+    return;
+  }
+  if (url.pathname === '/login-reset') return html(response, loginPage('', '/post-reset'));
+  if (url.pathname === '/post-reset') {
+    // The server has read the form when the connection dies: Node cannot tell whether it was processed.
+    for await (const chunk of request) void chunk;
+    request.socket.destroy();
     return;
   }
   if (url.pathname === '/login-multipart-307') return html(response, loginPage('', '/post-307-multipart', 'multipart/form-data'));
@@ -330,9 +340,15 @@ test('structural fields keep a value that contains a credential', () => {
   assert.deepEqual(redact(message, ['admin']), {
     type: 'scan', path: '/admin/orders', target: 'admin-menu', auth_markers: ['admin-menu'],
     elements: [{ test_id: 'admin-menu', label: '[redacted]' }],
-    coverage_gaps: [{ suggested_test_id: 'missing-[redacted]', text: 'Hi [redacted]' }],
+    coverage_gaps: [{ suggested_test_id: 'missing-redacted', text: 'Hi [redacted]' }],
     links: [{ text: '[redacted]', path: '/admin' }],
   });
+});
+
+test('a suggested test id built from a secret stays a usable id', () => {
+  const redacted = redact({ coverage_gaps: [{ suggested_test_id: 'missing-hunter-2-panel', label: 'Hunter 2 panel' }] }, ['Hunter 2']);
+  assert.deepEqual(redacted, { coverage_gaps: [{ suggested_test_id: 'missing-redacted-panel', label: '[redacted] panel' }] });
+  assert.match(redacted.coverage_gaps[0].suggested_test_id, /^[a-z0-9-]+$/);
 });
 
 test('a route keeps a router hash but never a token fragment or a query', () => {
@@ -443,6 +459,43 @@ test('without its dependencies the runner reports cli_runtime_unavailable with t
   assert.match(event.message, /npm --prefix .* exec -- playwright install chromium/);
 });
 
+test('a dependency found outside the runner\'s own node_modules is refused', () => {
+  // A copy of the runner with its package.json, under a folder that has a node_modules of its own, as a project does.
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'living-doc-cli-hoisted-'));
+  projects.push(parent);
+  cpSync(path.join(scriptDirectory, 'node_modules'), path.join(parent, 'node_modules'), { recursive: true });
+  const bare = path.join(parent, 'scripts');
+  mkdirSync(bare);
+  copyFileSync(cliPath, path.join(bare, 'bdd-rescan-cli.mjs'));
+  copyFileSync(path.join(scriptDirectory, 'package.json'), path.join(bare, 'package.json'));
+  const result = spawnSync(process.execPath, [path.join(bare, 'bdd-rescan-cli.mjs'), '--check-config', '--project-root', makeProject()], {
+    encoding: 'utf8',
+    env: cleanEnvironment(),
+  });
+  assert.equal(result.status, 1, result.stdout);
+  const event = JSON.parse(result.stdout.trim());
+  assert.equal(event.code, 'cli_runtime_unavailable');
+  assert.match(event.message, /outside/);
+});
+
+test('the config check fails when Playwright is not installed next to the runner', () => {
+  const bare = mkdtempSync(path.join(os.tmpdir(), 'living-doc-cli-noplaywright-'));
+  projects.push(bare);
+  copyFileSync(cliPath, path.join(bare, 'bdd-rescan-cli.mjs'));
+  copyFileSync(path.join(scriptDirectory, 'package.json'), path.join(bare, 'package.json'));
+  for (const name of ['js-yaml', 'argparse', 'dotenv']) {
+    cpSync(path.join(scriptDirectory, 'node_modules', name), path.join(bare, 'node_modules', name), { recursive: true });
+  }
+  const result = spawnSync(process.execPath, [path.join(bare, 'bdd-rescan-cli.mjs'), '--check-config', '--project-root', makeProject()], {
+    encoding: 'utf8',
+    env: cleanEnvironment(),
+  });
+  assert.equal(result.status, 1, result.stdout);
+  const event = JSON.parse(result.stdout.trim());
+  assert.equal(event.code, 'cli_runtime_unavailable');
+  assert.match(event.message, /playwright/);
+});
+
 // ---------------------------------------------------------------- live session against the local app
 
 test('a detected login form signs in and the session commands behave', async () => {
@@ -474,6 +527,11 @@ test('a detected login form signs in and the session commands behave', async () 
   const gaps = scan.coverage_gaps;
   assert.ok(gaps.some(gap => gap.text === 'Approve'), 'a control inside a page container with a test id is a gap');
   assert.ok(!gaps.some(gap => gap.text === 'Save'), 'the one control inside a test-id wrapper is covered');
+  assert.equal(gaps.find(gap => gap.text === 'Uložit objednávku')?.suggested_test_id, 'missing-ulozit-objednavku', 'an accent is dropped, not the letter');
+  const secretGap = gaps.find(gap => gap.text?.startsWith('Please confirm your account'));
+  assert.ok(secretGap, 'the control that names the user is a gap');
+  assert.equal(secretGap.suggested_test_id.includes('scan'), false, 'a slug cut at 40 characters keeps no prefix of the username');
+  assert.match(gaps.find(gap => gap.text === '保存')?.suggested_test_id ?? '', /^missing-button-\d+$/, 'a label with no Latin letter falls back to the tag');
   assert.ok(scan.elements.some(element => element.test_id === 'publish-button'), 'a display:contents wrapper is listed');
   assert.ok(gaps.some(gap => gap.tag === 'cps-select' && gap.ariaLabel === 'Currency'), 'a focusable custom control is a gap');
   assert.ok(gaps.some(gap => gap.text === 'Shadow action'), 'a control in an open shadow root is scanned');
@@ -740,6 +798,21 @@ test('a submitted form that 307s within the app and then to another origin is st
   assert.match(events.find(event => event.type === 'fatal')?.message ?? stdout, /not in app\.auth_allowed_origins/);
 });
 
+test('a form the runner cannot send is stopped, not sent again by the browser', async () => {
+  const projectRoot = makeProject({ app: { login_path: '/login-reset' } });
+  const hitsBefore = appHits.filter(hit => hit === 'POST /post-reset').length;
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 1, stdout);
+  assertNoCredentials(stdout);
+  assert.equal(appHits.filter(hit => hit === 'POST /post-reset').length - hitsBefore, 1, 'the server saw the form more than once');
+  const fatal = events.find(event => event.type === 'fatal');
+  assert.ok(fatal, stdout);
+  assert.equal(fatal.code, 'cli_runtime_unavailable');
+  assert.match(fatal.message, /NODE_EXTRA_CA_CERTS/);
+  assert.match(fatal.message, /may have (reached|received)/);
+  assert.match(fatal.message, /backend=mcp/);
+});
+
 test('a login form sent as multipart is checked hop by hop too', async () => {
   const projectRoot = makeProject({ app: { login_path: '/login-multipart-307' } });
   const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
@@ -805,6 +878,8 @@ test('the Shop eval fixture: the runner signs in and finds the differences the e
     const projectRoot = mkdtempSync(path.join(os.tmpdir(), 'living-doc-shop-'));
     projects.push(projectRoot);
     cpSync(path.join(shopFixture, 'project'), projectRoot, { recursive: true });
+    // The repository holds the fixture user as an example file; the copy gets the name the seed points to.
+    copyFileSync(path.join(projectRoot, '.env.playwright.example'), path.join(projectRoot, '.env.playwright'));
     const seedPath = path.join(projectRoot, '.copilot', 'bdd', 'seed.yaml');
     writeFileSync(seedPath, readFileSync(seedPath, 'utf8').replace('http://127.0.0.1:7317', origin));
 

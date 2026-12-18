@@ -48,13 +48,25 @@ export function browserLaunchError(error) {
   return error;
 }
 
-function dependency(name) {
+// Only the install next to the runner counts: a copy found in a parent folder, such as the consuming project's own
+// node_modules, is unpinned and unlocked, and its browser build may not match the one the runner installs.
+function ownDependencyPath(name) {
+  let resolved;
   try {
-    return require(name);
+    resolved = require.resolve(name);
   } catch (error) {
     if (error?.code === 'MODULE_NOT_FOUND') throw runtimeUnavailable(`The runner's dependency ${name} is not installed.`);
     throw error;
   }
+  const own = path.join(scriptDirectory, 'node_modules');
+  if (!existsSync(own) || !isInsideDirectory(realpathSync(own), realpathSync(resolved))) {
+    throw runtimeUnavailable(`The runner's dependency ${name} was found outside ${own}, in ${path.dirname(resolved)}.`);
+  }
+  return resolved;
+}
+
+function dependency(name) {
+  return require(ownDependencyPath(name));
 }
 
 function parseOptions(argv) {
@@ -264,11 +276,23 @@ async function loadConfig(options) {
 
 // Fields that name a route or a control keep their value: a username such as "admin" would otherwise rewrite test
 // ids and routes ("[redacted]-menu"). Free text, titles, labels and messages are redacted.
-// A suggested test id is made from page text, so it is redacted like that text.
 const structuralKeys = new Set(['test_id', 'path', 'target', 'auth_markers', 'file', 'origin']);
+
+// The same slug the page scan builds a suggested test id from: no accent, lower case, letters and digits joined by "-".
+function slugOf(text) {
+  return text.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
 
 export function redact(value, secrets, key = null) {
   if (structuralKeys.has(key)) return value;
+  // A suggested test id is made from page text, so a secret's slug is taken out of it. The placeholder is a word, not
+  // "[redacted]": the id must stay a usable selector value.
+  if (key === 'suggested_test_id' && typeof value === 'string') {
+    return secrets.reduce((id, secret) => {
+      const slug = slugOf(secret);
+      return slug ? id.split(slug).join('redacted') : id;
+    }, value);
+  }
   if (typeof value === 'string') {
     return secrets.reduce((text, secret) => text.split(secret).join('[redacted]'), value);
   }
@@ -409,6 +433,7 @@ function createNavigationGuard(config, options) {
   const allowedOrigins = new Set([config.baseUrl.origin, ...config.authAllowedOrigins]);
   const blocked = [];
   const redirected = [];
+  const formFailures = [];
   let signingIn = true;
   const isAllowed = rawUrl => {
     try {
@@ -443,6 +468,9 @@ function createNavigationGuard(config, options) {
       // asking the route. The runner follows those hops one by one and stops one that leaves the allowed origins
       // before it is sent. Other navigations keep the browser's own network stack (company CAs, proxies,
       // integrated sign-on, file uploads); their redirects are caught right after the fact.
+      // A form the runner cannot send is never handed to the browser: Node may already have sent it (a reset after
+      // the server read it), and the browser would send it again, without the hop check. It is stopped, and the next
+      // command or the login reports why.
       // Until the login is confirmed every form goes this way, multipart too: page content can set a login form's
       // enctype, and a login form has no files to lose. Afterwards a multipart form (a file upload) keeps the
       // browser's network, which sends the file parts Node would not see.
@@ -466,12 +494,9 @@ function createNavigationGuard(config, options) {
         try {
           response = await route.fetch({ maxRedirects: 0 });
         } catch (error) {
-          // Node could not send it (a company CA, a proxy): the browser sends it, without the hop-by-hop check.
-          traceAuth(options, 'form_check_unavailable', {
-            ...safeLocation(request.url()),
-            reason: String(error?.message ?? error).split('\n')[0],
-          });
-          await route.continue();
+          formFailures.push(String(error?.message ?? error).split('\n')[0]);
+          traceAuth(options, 'form_not_sent', safeLocation(request.url()));
+          await route.abort('failed');
           return;
         }
         let url = request.url();
@@ -494,7 +519,8 @@ function createNavigationGuard(config, options) {
           try {
             response = await route.fetch({ url, maxRedirects: 0 });
           } catch (error) {
-            traceAuth(options, 'form_redirect_failed', { ...safeLocation(url), reason: String(error?.message ?? error).split('\n')[0] });
+            formFailures.push(String(error?.message ?? error).split('\n')[0]);
+            traceAuth(options, 'form_redirect_failed', safeLocation(url));
             await route.abort('failed');
             return;
           }
@@ -517,6 +543,15 @@ function createNavigationGuard(config, options) {
     drainBlocked() {
       return drain(blocked);
     },
+    // The reason a form could not be sent, as an error that names the fix; null when every form went out.
+    formFailure() {
+      const reasons = drain(formFailures);
+      if (!reasons.length) return null;
+      return runtimeUnavailable(
+        `A form could not be sent by the runner (${reasons.join('; ')}). The browser did not send it either, but the server may have received it once: check before sending it again.`,
+        'If Node does not trust a company certificate, set NODE_EXTRA_CA_CERTS to that certificate file (or, on Node 22.15 or newer, NODE_OPTIONS=--use-system-ca) and start the runner again. If the sign-in needs the browser\'s own proxy or integrated sign-on, the CLI cannot send it: use backend=mcp.',
+      );
+    },
     signedIn() {
       signingIn = false;
     },
@@ -529,6 +564,8 @@ function createNavigationGuard(config, options) {
       return reached;
     },
     async enforce(page) {
+      const failure = this.formFailure();
+      if (failure) throw failure;
       const reached = this.drainEscapes(page);
       if (!reached.length) return;
       await page.goto('about:blank').catch(() => undefined);
@@ -594,6 +631,8 @@ async function waitForAuthState(config, page, guard, timeout, accepted) {
   const deadline = Date.now() + timeout;
   let authenticatedSince = null;
   for (;;) {
+    const failure = guard.formFailure();
+    if (failure) throw failure;
     const escaped = [...guard.drainEscapes(page), ...guard.drainBlocked()];
     if (escaped.length) throw authOriginError([...new Set(escaped)]);
     const state = await readAuthState(config, page);
@@ -603,7 +642,12 @@ async function waitForAuthState(config, page, guard, timeout, accepted) {
       if (accepted.includes('authenticated') && Date.now() - authenticatedSince >= authenticatedSettleTime) {
         // A route guard may still be asking the server for the session: let the network settle, then look again.
         await page.waitForLoadState('networkidle', { timeout: readyTimeout }).catch(() => undefined);
-        if ((await readAuthState(config, page)).kind === 'authenticated') return state;
+        if ((await readAuthState(config, page)).kind === 'authenticated') {
+          // A form that failed while the network settled is reported here, not as the first command's error.
+          const late = guard.formFailure();
+          if (late) throw late;
+          return state;
+        }
         authenticatedSince = null;
       }
     } else {
@@ -768,8 +812,10 @@ async function authenticate(config, page, guard) {
   return authMethod;
 }
 
-function scanPage(page, attribute) {
-  return page.evaluate(testIdAttribute => {
+// secretSlugs: the slugs of this session's credentials, taken out of a suggested id before it is cut to 40 characters,
+// so a secret that straddles the cut cannot leave a prefix behind.
+function scanPage(page, attribute, secretSlugs) {
+  return page.evaluate(([testIdAttribute, secrets]) => {
     // Native controls, ARIA widgets, and custom controls that take focus or text without either.
     const nativeSelector = 'button,a[href],input:not([type="hidden"]),select,textarea,'
       + '[role="button"],[role="link"],[role="tab"],[role="menuitem"]';
@@ -860,10 +906,13 @@ function scanPage(page, attribute) {
         const role = element.getAttribute('role') || (tag === 'a' ? 'link' : null);
         const type = element.getAttribute('type') || (['button', 'input', 'select', 'textarea'].includes(tag) ? element.type : null);
         const descriptor = label || ariaLabel || placeholder || text || type || role || tag;
-        const slug = descriptor.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
-        let suggestedTestId = `missing-${slug || index + 1}`;
+        // Accents are dropped, not the letter ("Uložit" is "ulozit"); a label with no Latin letter or digit falls back to the tag.
+        const slugOf = text => text.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const clean = secrets.reduce((id, secret) => id.split(secret).join('redacted'), slugOf(descriptor));
+        const slug = clean.slice(0, 40).replace(/-$/, '') || `${slugOf(tag) || 'control'}-${index + 1}`;
+        let suggestedTestId = `missing-${slug}`;
         let suffix = 2;
-        while (usedIds.has(suggestedTestId)) suggestedTestId = `missing-${slug || index + 1}-${suffix++}`;
+        while (usedIds.has(suggestedTestId)) suggestedTestId = `missing-${slug}-${suffix++}`;
         usedIds.add(suggestedTestId);
         const tab = tabOf(element);
         // A custom control with no text, label or role still needs a descriptor: an empty label says so.
@@ -905,7 +954,7 @@ function scanPage(page, attribute) {
       coverage_gaps: coverageGaps,
       links,
     };
-  }, attribute);
+  }, [attribute, secretSlugs]);
 }
 
 // How many elements carry the command's test id, when that is more than the one the command acted on.
@@ -930,7 +979,7 @@ async function runCommand(command, page, config) {
       return { type: 'snapshot', ...safeLocation(page.url()), title: await page.title(), text: text.slice(0, 12_000) };
     }
     case 'scan':
-      return { type: 'scan', ...await scanPage(page, config.testIdAttribute) };
+      return { type: 'scan', ...await scanPage(page, config.testIdAttribute, [...credentialSecrets].map(slugOf).filter(Boolean)) };
     case 'goto': {
       if (typeof command.path !== 'string') throw new Error('goto requires a path.');
       const destination = new URL(command.path, pageBase(page, config));
@@ -1061,6 +1110,8 @@ async function main() {
   const config = await loadConfig(options);
   await assertLoginIdsAreNotCredentials(config);
   if (options.checkConfig) {
+    // The check opens no browser, but it still proves the pinned install is there.
+    ownDependencyPath('playwright');
     console.log(JSON.stringify(configOutput(config), null, 2));
     return;
   }

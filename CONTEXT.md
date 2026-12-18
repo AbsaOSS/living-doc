@@ -11,6 +11,7 @@ Not here: the collectors, toolkit, generators and utilities. Each lives in its o
 - Markdown: most changes are prose under `docs/`.
 - Python: standalone scripts under `tests/` and `agentic/`. No package, no `pyproject.toml`, no `Makefile`, no lint, type-check or coverage gate.
 - Bash: the runners `tests/**/*.sh` and `agentic/scripts/*.sh`.
+- Node: only the PageObject scan CLI, a Playwright runner with a lockfile in `agentic/.claude/skills/living-doc-pageobject-scan/scripts/`; its test runs in CI on Node 22. Nothing else here needs Node ([agentic/CONTEXT.md](agentic/CONTEXT.md)).
 - GitHub Actions, Python 3.14; the agentic script tests also run on 3.10.
 - Pinned externals: `living-doc-collector-gh`, `living-doc-toolkit` and `living-doc-generator-markdown` (`tests/collector/collector-pins.env`), `living-doc-utilities` (`tests/examples/requirements-examples-check.txt`). Read unpinned: `AbsaOSS/living-doc-testbed` at `master`.
 

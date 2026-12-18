@@ -58,6 +58,8 @@ for tdir in sorted(IT.iterdir()):
                 if project.exists():
                     shutil.rmtree(project)
                 shutil.copytree(SHOP, project)
+                # The repository holds the fixture user as an example file; the run's copy gets the real name.
+                shutil.copyfile(project / ".env.playwright.example", project / ".env.playwright")
             workplace = (f"""
 The project this request is about is {project}. Run every command there and use it as the project root; its web app runs at the base_url in its .copilot/bdd/seed.yaml. Its test dependencies are not installed (`npm ci` there installs them).
 """ if project else "")
