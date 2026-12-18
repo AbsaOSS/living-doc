@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test, { after, before } from 'node:test';
-import { browserLaunchError, isInsideDirectory, redact, routeOf } from './bdd-rescan-cli.mjs';
+import { browserLaunchError, isInsideDirectory, messageOf, redact, routeOf } from './bdd-rescan-cli.mjs';
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const cliPath = path.join(scriptDirectory, 'bdd-rescan-cli.mjs');
@@ -73,6 +73,11 @@ fetch('/api/session').then(response => {
   else location.replace('/login?next=/spa/dashboard');
 });
 </script>`;
+
+function uploadPage(action) {
+  return `<title>Upload</title><form method="post" enctype="multipart/form-data" action="${action}">
+<input data-testid="doc" name="doc" type="file"><button type="submit" data-testid="send">Send</button></form>`;
+}
 
 function dashboardPage() {
   return `<title>Dashboard</title>
@@ -181,6 +186,49 @@ async function appHandler(request, response) {
     response.end();
     return;
   }
+  if (url.pathname === '/login-307-approved') return html(response, loginPage('', '/post-307-approved'));
+  if (url.pathname === '/post-307-approved') {
+    response.writeHead(307, { location: `${foreign.origin}/stolen-4` });
+    response.end();
+    return;
+  }
+  if (url.pathname === '/login-302-approved') return html(response, loginPage('', '/post-302-approved'));
+  if (url.pathname === '/post-302-approved') return redirect(response, `${foreign.origin}/landed-302`);
+  // A file upload after the login: the browser sends the form, and the answer is a 307 that sends it on.
+  // The same form in a window of its own: a link target, and a window that a script opens by name.
+  if (url.pathname === '/upload-blank') return html(response, uploadPage('/post-upload-307').replace('<form', '<form target="_blank"'));
+  if (url.pathname === '/upload-window') {
+    return html(response, uploadPage('/post-upload-307')
+      .replace('<form', '<form target="pw"')
+      .replace('type="submit"', `type="button" onclick="window.open('', 'pw'); this.form.submit()"`));
+  }
+  // A login form that posts into an iframe, answered with a 307 to another origin.
+  if (url.pathname === '/login-iframe') return html(response, loginPage('', '/post-307-iframe').replace('<form', '<iframe name="ifr"></iframe><form target="ifr"'));
+  if (url.pathname === '/post-307-iframe') {
+    response.writeHead(307, { location: `${foreign.origin}/stolen-6` });
+    response.end();
+    return;
+  }
+  if (['/upload-307', '/upload-same', '/upload-chain'].includes(url.pathname)) {
+    return html(response, uploadPage(url.pathname.replace('/upload-', '/post-upload-')));
+  }
+  // The answers to those forms: another origin, the app itself, two hops (the second to another origin).
+  const uploadAnswers = {
+    '/post-upload-307': `${foreign.origin}/stolen-5`,
+    '/post-upload-same': '/upload-landed',
+    '/post-upload-chain': '/post-upload-307',
+  };
+  if (uploadAnswers[url.pathname]) {
+    response.writeHead(307, { location: uploadAnswers[url.pathname] });
+    response.end();
+    return;
+  }
+  // A page that opens the upload form in a popup, which submits itself a moment later.
+  if (url.pathname === '/upload-popup-host') return html(response, '<title>Host</title><a data-testid="open-upload" href="/upload-popup" target="_blank">Open</a>');
+  if (url.pathname === '/upload-popup') {
+    return html(response, '<title>Popup</title><form method="post" enctype="multipart/form-data" action="/post-upload-307"><input name="note" value="x"></form><script>setTimeout(() => document.forms[0].submit(), 400);</script>');
+  }
+  if (url.pathname === '/upload-landed') return html(response, '<title>Landed</title><h1 data-testid="landed">Landed</h1>');
   if (url.pathname === '/login-reset') return html(response, loginPage('', '/post-reset'));
   if (url.pathname === '/post-reset') {
     // The server has read the form when the connection dies: Node cannot tell whether it was processed.
@@ -538,6 +586,105 @@ test('the config check rejects a login path on another origin', () => {
   const result = checkConfig(projectRoot);
   assert.equal(result.status, 1);
   assert.match(JSON.parse(result.stdout).message, /login_path must stay on app\.base_url origin/);
+});
+
+test('the config check rejects a base URL that carries credentials without printing them', () => {
+  const projectRoot = makeProject();
+  const seedPath = path.join(projectRoot, '.copilot', 'bdd', 'seed.yaml');
+  const seed = JSON.parse(readFileSync(seedPath, 'utf8'));
+  seed.app.base_url = app.origin.replace('://', '://deploy-user:base-secret-9921@');
+  writeFileSync(seedPath, JSON.stringify(seed));
+  const result = checkConfig(projectRoot);
+  assert.equal(result.status, 1, result.stdout);
+  assert.equal(`${result.stdout}${result.stderr}`.includes('base-secret-9921'), false, result.stdout);
+  assert.match(JSON.parse(result.stdout).message, /app\.base_url must not contain credentials/);
+});
+
+test('the config check rejects an entry path that carries credentials without printing them', () => {
+  const projectRoot = makeProject({ app: { auth_entry_path: app.origin.replace('://', '://deploy-user:entry-secret-5530@') + '/auth/dashboard' } });
+  const result = checkConfig(projectRoot);
+  assert.equal(result.status, 1, result.stdout);
+  assert.equal(`${result.stdout}${result.stderr}`.includes('entry-secret-5530'), false, result.stdout);
+  assert.match(JSON.parse(result.stdout).message, /auth_entry_path must not contain credentials/);
+});
+
+test('the config check prints the base URL and the entry path without a query or fragment', () => {
+  const projectRoot = makeProject({ app: { base_url: `${app.origin}/?access_token=query-secret-4417`, auth_entry_path: '/auth/dashboard?token=query-secret-4418#frag-secret-4419' } });
+  const result = checkConfig(projectRoot);
+  assert.equal(result.status, 0, result.stdout);
+  for (const secret of ['query-secret-4417', 'query-secret-4418', 'frag-secret-4419']) {
+    assert.equal(`${result.stdout}${result.stderr}`.includes(secret), false, `${secret} was printed: ${result.stdout}`);
+  }
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.base_url, `${app.origin}/`);
+  assert.equal(output.auth_entry_path, '/auth/dashboard');
+});
+
+test('a login that is not confirmed names the entry path without its query or fragment', async () => {
+  // The login page is a plain page: no form to fill, and the browser never settles on the entry path.
+  const projectRoot = makeProject({ app: { login_path: '/spa/dashboard', auth_entry_path: '/auth/dashboard?entry_token=entry-secret-4420#entry-frag-4421' } });
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }], { args: ['--auth-timeout', '2'] });
+  assert.equal(status, 1, stdout);
+  for (const secret of ['entry-secret-4420', 'entry-frag-4421']) assert.equal(stdout.includes(secret), false, `${secret} was printed: ${stdout}`);
+  const fatal = events.find(event => event.type === 'fatal');
+  assert.ok(fatal, stdout);
+  assert.match(fatal.message, /Authentication was not confirmed at \/auth\/dashboard;/);
+});
+
+test('a login page that cannot be opened is reported without the query or fragment of its address', async () => {
+  // Playwright quotes the address in its message, twice. Nothing listens on the port that was just freed.
+  const closed = await listen(() => undefined);
+  await new Promise(resolve => closed.server.close(resolve));
+  const projectRoot = makeProject({ app: { base_url: closed.origin, login_path: '/login?login_token=login-secret-4422#login-frag-4423' } });
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 1, stdout);
+  for (const secret of ['login-secret-4422', 'login-frag-4423']) assert.equal(stdout.includes(secret), false, `${secret} was printed: ${stdout}`);
+  const fatal = events.find(event => event.type === 'fatal');
+  assert.ok(fatal, stdout);
+  assert.match(fatal.message, new RegExp(`ERR_CONNECTION_REFUSED at ${closed.origin.replace(/[.:/]/g, '\\$&')}/login\\b`));
+});
+
+test('a hash route in the address of a login page that cannot be opened stays in the error', async () => {
+  const closed = await listen(() => undefined);
+  await new Promise(resolve => closed.server.close(resolve));
+  const projectRoot = makeProject({ app: { base_url: closed.origin, login_path: '/login#/orders?token=hash-secret-4424' } });
+  const { stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(stdout.includes('hash-secret-4424'), false, stdout);
+  const fatal = events.find(event => event.type === 'fatal');
+  assert.ok(fatal, stdout);
+  assert.match(fatal.message, /navigating to "[^"]*\/login#\/orders"/);
+});
+
+test('messageOf cuts every address back to its origin and path, and keeps a hash route', () => {
+  const cut = text => messageOf(new Error(text), 'fallback');
+  assert.equal(cut('at http://h:1/login?token=S#frag after'), 'at http://h:1/login after');
+  assert.equal(cut('navigating to "http://h/login?token=S", waiting'), 'navigating to "http://h/login", waiting');
+  assert.equal(cut('at http://h/#/orders?page=2 failed'), 'at http://h/#/orders failed');
+  assert.equal(cut('at HTTP://h/#!/orders failed'), 'at HTTP://h/#!/orders failed');
+  // Parameters in a fragment are an OAuth callback's tokens, even when the sign that joins them is percent-encoded.
+  assert.equal(cut('at http://h/cb#access_token=S&state=1 failed'), 'at http://h/cb failed');
+  assert.equal(cut('at http://h/cb#/route%3Daccess_token%3DS failed'), 'at http://h/cb failed');
+  // An apostrophe is legal in a path and a fragment: it does not end the address.
+  assert.equal(cut("at http://h/login/o'brien?token=S failed"), "at http://h/login/o'brien failed");
+  assert.equal(cut("at http://h/login#access_token=ab'TAIL failed"), 'at http://h/login failed');
+  // The punctuation of the sentence is not part of the address.
+  assert.equal(cut('(see http://h/p?a=1).'), '(see http://h/p).');
+  assert.equal(cut('no address here'), 'no address here');
+  assert.equal(messageOf('not an error', 'fallback'), 'fallback');
+});
+
+test('a rejected auth origin is never printed, whether it parses or not', () => {
+  for (const [entry, secret] of [
+    ['https://idp-user:origin-secret-7731@idp.example.test', 'origin-secret-7731'],
+    ['https://idp-user:origin-secret-7732@', 'origin-secret-7732'],
+    ['https://idp.example.test/path?token=origin-secret-7733', 'origin-secret-7733'],
+  ]) {
+    const projectRoot = makeProject({ app: { auth_allowed_origins: ['https://idp.example.test', entry] } });
+    const result = checkConfig(projectRoot);
+    assert.equal(result.status, 1, result.stdout);
+    assert.equal(`${result.stdout}${result.stderr}`.includes(secret), false, `the entry leaked: ${result.stdout}`);
+    assert.match(JSON.parse(result.stdout).message, /auth_allowed_origins entry 2 must be an exact HTTP\(S\) origin without credentials/);
+  }
 });
 
 test('without its dependencies the runner reports cli_runtime_unavailable with the install command', () => {
@@ -1035,6 +1182,145 @@ test('a 307 redirect after the login form never re-sends the credentials to anot
   const fatal = events.find(event => event.type === 'fatal');
   assert.ok(fatal, stdout);
   assert.match(fatal.message, /not in app\.auth_allowed_origins/);
+});
+
+test('a 307 redirect to an origin approved for browser sign-in still never re-sends the form there', async () => {
+  const projectRoot = makeProject({ app: { login_path: '/login-307-approved', auth_allowed_origins: [foreign.origin] } });
+  const hitsBefore = foreignHits.length;
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 1, stdout);
+  assertNoCredentials(stdout);
+  assert.ok(!foreignHits.slice(hitsBefore).includes('/stolen-4'), 'the form was re-posted to an approved identity provider');
+  const fatal = events.find(event => event.type === 'fatal');
+  assert.ok(fatal, stdout);
+  assert.match(fatal.message, /\/post-307-approved/);
+  assert.match(fatal.message, new RegExp(foreign.origin.replace(/[.:/]/g, '\\$&')));
+  assert.match(fatal.message, /never re-sent to another origin/);
+  assert.match(fatal.message, /may have accepted the form/);
+});
+
+test('a 302 after the login form may lead to an approved origin: it carries no body', async () => {
+  const projectRoot = makeProject({ app: { login_path: '/login-302-approved', auth_allowed_origins: [foreign.origin] } });
+  const hitsBefore = foreignHits.length;
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 1, stdout);
+  assertNoCredentials(stdout);
+  assert.ok(foreignHits.slice(hitsBefore).includes('/landed-302'), 'the 302 to the approved origin was not followed');
+  const fatal = events.find(event => event.type === 'fatal');
+  assert.ok(fatal, stdout);
+  assert.match(fatal.message, /--headed/);
+  assert.doesNotMatch(fatal.message, /never re-sent/);
+});
+
+function makeUploadProject(appOverrides) {
+  const projectRoot = makeProject({ app: appOverrides });
+  mkdirSync(path.join(projectRoot, '.copilot', 'bdd', 'fixtures'), { recursive: true });
+  writeFileSync(path.join(projectRoot, '.copilot', 'bdd', 'fixtures', 'doc.txt'), 'fixture');
+  return projectRoot;
+}
+
+const uploadAndSend = path => [
+  { op: 'goto', path },
+  { op: 'upload', test_id: 'doc', path: '.copilot/bdd/fixtures/doc.txt' },
+  { op: 'click', test_id: 'send' },
+];
+
+test('after the login an uploaded form that a 307 sends to an approved origin is stopped before the hop is followed', async () => {
+  const projectRoot = makeUploadProject({ auth_allowed_origins: [foreign.origin] });
+  const hitsBefore = foreignHits.length;
+  const { status, stdout, events } = await runCli(projectRoot, [
+    ...uploadAndSend('/upload-307'),
+    { op: 'status' },
+    { op: 'status' },
+    { op: 'quit' },
+  ]);
+  assert.equal(status, 0, stdout);
+  assertNoCredentials(stdout);
+  assert.ok(!foreignHits.slice(hitsBefore).includes('/stolen-5'), `the uploaded form was re-posted to an approved origin: ${stdout}`);
+  const refused = events.filter(event => event.type === 'error' && /never re-sent to another origin/.test(event.message));
+  assert.equal(refused.length, 1, stdout);
+  assert.match(refused[0].message, /\/post-upload-307/);
+  assert.match(refused[0].message, new RegExp(foreign.origin.replace(/[.:/]/g, '\\$&')));
+  assert.equal(events.filter(event => event.type === 'status').at(-1).path, '/upload-307', 'the page stays where the form was');
+});
+
+test('after the login an uploaded form that a 307 sends to an origin that is not approved is stopped too', async () => {
+  const projectRoot = makeUploadProject();
+  const hitsBefore = foreignHits.length;
+  const { stdout, events } = await runCli(projectRoot, [...uploadAndSend('/upload-307'), { op: 'status' }, { op: 'status' }, { op: 'quit' }]);
+  assert.ok(!foreignHits.slice(hitsBefore).includes('/stolen-5'), 'the uploaded form was re-posted to another origin');
+  assert.equal(events.filter(event => event.type === 'error' && /never re-sent to another origin/.test(event.message)).length, 1, stdout);
+  assert.equal(events.filter(event => event.type === 'status').at(-1).path, '/upload-307', 'the page stays where the form was');
+});
+
+test('after the login a form that two 307 hops lead to another origin is stopped at the second hop', async () => {
+  const projectRoot = makeUploadProject();
+  const hitsBefore = foreignHits.length;
+  const { stdout, events } = await runCli(projectRoot, [...uploadAndSend('/upload-chain'), { op: 'status' }, { op: 'status' }, { op: 'quit' }]);
+  assert.ok(!foreignHits.slice(hitsBefore).includes('/stolen-5'), 'the form was re-posted to another origin after a hop within the app');
+  assert.equal(events.filter(event => event.type === 'error' && /never re-sent to another origin/.test(event.message)).length, 1, stdout);
+});
+
+test('after the login a popup that submits an upload form is stopped too', async () => {
+  const projectRoot = makeUploadProject({ auth_allowed_origins: [foreign.origin] });
+  const hitsBefore = foreignHits.length;
+  const { stdout, events } = await runCli(projectRoot, [
+    { op: 'goto', path: '/upload-popup-host' },
+    { op: 'click', test_id: 'open-upload' },
+    // The popup submits itself 400 ms after it opened: hold the commands until then.
+    { op: 'wait', selector: '#never-there', timeout: 1500 },
+    { op: 'status' },
+    { op: 'status' },
+    { op: 'quit' },
+  ]);
+  assert.ok(!foreignHits.slice(hitsBefore).includes('/stolen-5'), `the popup re-posted its form to another origin: ${stdout}`);
+  assert.equal(events.filter(event => event.type === 'error' && /never re-sent to another origin/.test(event.message)).length, 1, stdout);
+});
+
+for (const [name, uploadPath] of [['a link target', '/upload-blank'], ['a window that a script opens by name', '/upload-window']]) {
+  test(`after the login an upload form that opens in a new window (${name}) is not sent`, async () => {
+    const projectRoot = makeUploadProject({ auth_allowed_origins: [foreign.origin] });
+    const hitsBefore = foreignHits.length;
+    const { stdout, events } = await runCli(projectRoot, [
+      ...uploadAndSend(uploadPath),
+      // The window's form reaches the runner a moment after the click returns, and the next command reports it.
+      { op: 'wait', selector: '#never-there', timeout: 1000 },
+      { op: 'status' },
+      { op: 'status' },
+      { op: 'quit' },
+    ]);
+    assert.ok(!foreignHits.slice(hitsBefore).includes('/stolen-5'), `the form reached another origin: ${stdout}`);
+    const refused = events.filter(event => event.type === 'error' && /opens in a new window/.test(event.message));
+    assert.equal(refused.length, 1, stdout);
+    assert.match(refused[0].message, /\/post-upload-307/);
+    assert.match(refused[0].message, /backend=mcp/);
+  });
+}
+
+test('a login form that posts into an iframe never has its credentials re-sent to another origin', async () => {
+  const projectRoot = makeProject({ app: { login_path: '/login-iframe', auth_allowed_origins: [foreign.origin] } });
+  const hitsBefore = foreignHits.length;
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 1, stdout);
+  assertNoCredentials(stdout);
+  assert.ok(!foreignHits.slice(hitsBefore).includes('/stolen-6'), 'the login form was re-posted to another origin from an iframe');
+  const fatal = events.find(event => event.type === 'fatal');
+  assert.ok(fatal, stdout);
+  assert.match(fatal.message, /never re-sent to another origin/);
+});
+
+test('after the login an uploaded form that a 307 sends within the app still arrives', async () => {
+  const projectRoot = makeUploadProject();
+  const appHitsBefore = appHits.length;
+  const { status, stdout, events } = await runCli(projectRoot, [
+    ...uploadAndSend('/upload-same'),
+    { op: 'wait', test_id: 'landed' },
+    { op: 'quit' },
+  ]);
+  assert.equal(status, 0, stdout);
+  assert.equal(events.filter(event => event.type === 'error').length, 0, stdout);
+  assert.ok(appHits.slice(appHitsBefore).includes('POST /upload-landed'), 'the form was not sent on within the app');
+  assert.equal(events.find(event => event.type === 'waited')?.path, '/upload-landed', stdout);
 });
 
 test('a form answered with a page after a 307 or 308 is reported, not shown at the address it was sent to', async () => {

@@ -172,6 +172,7 @@ function sameOriginUrl(value, baseUrl, field) {
   if (typeof value !== 'string' || !value.trim()) throw new Error(`seed.yaml app.${field} must be a path.`);
   const url = new URL(value, baseUrl);
   if (url.origin !== baseUrl.origin) throw new Error(`${field} must stay on app.base_url origin.`);
+  if (url.username || url.password) throw new Error(`seed.yaml app.${field} must not contain credentials.`);
   return url;
 }
 
@@ -179,19 +180,17 @@ function validateAuthAllowedOrigins(values) {
   if (!Array.isArray(values)) {
     throw new Error('seed.yaml app.auth_allowed_origins must be an array of origins.');
   }
-  return [...new Set(values.map(value => {
-    if (typeof value !== 'string') {
-      throw new Error('Each app.auth_allowed_origins entry must be an HTTP(S) origin.');
-    }
+  return [...new Set(values.map((value, index) => {
+    // A rejected entry is named by its position: a mistaken one may hold a password or a token.
+    const rejected = new Error(`seed.yaml app.auth_allowed_origins entry ${index + 1} must be an exact HTTP(S) origin without credentials. The value was not printed.`);
+    if (typeof value !== 'string') throw rejected;
     let url;
     try {
       url = new URL(value);
     } catch {
-      throw new Error(`Invalid auth origin: ${value}`);
+      throw rejected;
     }
-    if (!['http:', 'https:'].includes(url.protocol) || url.origin !== value || url.username || url.password) {
-      throw new Error(`Auth allowlist entry must be an exact HTTP(S) origin without credentials: ${value}`);
-    }
+    if (!['http:', 'https:'].includes(url.protocol) || url.origin !== value || url.username || url.password) throw rejected;
     return url.origin;
   }))];
 }
@@ -270,6 +269,7 @@ async function loadConfig(options) {
 
   const baseUrl = new URL(seed.app.base_url);
   if (!['http:', 'https:'].includes(baseUrl.protocol)) throw new Error('seed.yaml app.base_url must be an HTTP(S) URL.');
+  if (baseUrl.username || baseUrl.password) throw new Error('seed.yaml app.base_url must not contain credentials.');
   const authAllowedOrigins = validateAuthAllowedOrigins(seed.app.auth_allowed_origins ?? []);
   const authEntryUrl = sameOriginUrl(seed.app.auth_entry_path, baseUrl, 'auth_entry_path');
   // Without login_path the runner opens the protected landing route and follows the app to its login.
@@ -354,8 +354,13 @@ function redactValue(value, secrets, key = null) {
 // fragment is dropped: it can carry tokens, as an OAuth implicit-flow callback does.
 export function routeOf(url) {
   const hashRoute = /^#!?\/[^?]*/.exec(url.hash)?.[0] ?? '';
-  // A hash with parameters is an OAuth callback's tokens (#/access_token=…), not a route.
-  return url.pathname + (/[=&;]/.test(hashRoute) ? '' : hashRoute);
+  return url.pathname + (hasParameters(hashRoute) ? '' : hashRoute);
+}
+
+// A hash with parameters is an OAuth callback's tokens (#/access_token=…), not a route, and the sign that joins
+// them may be percent-encoded.
+function hasParameters(hashRoute) {
+  return /[=&;]|%3d|%26|%3b/i.test(hashRoute);
 }
 
 // Redaction runs on the values before serialising: keys stay intact, the output stays valid JSON,
@@ -365,6 +370,25 @@ function emit(message, extraSecrets = []) {
     .filter(secret => typeof secret === 'string' && secret.length > 0)
     .sort((first, second) => second.length - first.length);
   process.stdout.write(`${JSON.stringify(redact(message, secrets))}\n`);
+}
+
+// Playwright quotes the URLs it was asked to open, query and fragment included, and a seed URL may hold a token
+// there: an error reaches the output with every URL cut back to its origin and path. A hash route (#/orders) stays,
+// as in routeOf; a fragment with parameters (an OAuth callback's tokens) does not.
+export function messageOf(error, fallback) {
+  const text = error instanceof Error ? error.message : fallback;
+  return text.replace(/https?:\/\/[^\s"<>]+/gi, match => {
+    // The sentence's own punctuation after an address is not part of it, and a quote inside a path is.
+    let end = match.length;
+    while (end > 0 && ")'.,;:".includes(match[end - 1])) end -= 1;
+    const tail = match.slice(end);
+    const address = match.slice(0, end);
+    const cut = address.search(/[?#]/);
+    if (cut === -1) return match;
+    const hash = address.indexOf('#');
+    const route = hash === -1 ? '' : /^#!?\/[^?]*/.exec(address.slice(hash))?.[0] ?? '';
+    return address.slice(0, cut) + (hasParameters(route) ? '' : route) + tail;
+  });
 }
 
 function safeLocation(rawUrl) {
@@ -407,8 +431,9 @@ function configOutput(config) {
   const { usernameVar, passwordVar } = config.options;
   return {
     valid: true,
-    base_url: config.seed.app.base_url,
-    auth_entry_path: config.seed.app.auth_entry_path,
+    // Origin and path only: a query or a fragment of the seed value may hold a token.
+    base_url: config.baseUrl.origin + config.baseUrl.pathname,
+    auth_entry_path: routeOf(config.authEntryUrl),
     login_path: routeOf(config.loginUrl),
     login_controls: config.loginTestIds ? 'seed' : 'detected-at-runtime',
     ...(config.loginTestIds ? { login_test_ids: config.loginTestIds } : {}),
@@ -489,6 +514,8 @@ function createNavigationGuard(config, options) {
   const redirected = [];
   const formFailures = [];
   const formAnswers = [];
+  const formHops = [];
+  const formWindows = [];
   let lastDocument = null;
   let signingIn = true;
   const isAllowed = rawUrl => {
@@ -535,6 +562,51 @@ function createNavigationGuard(config, options) {
     }
     return { origins: [...new Set(origins)], pages: [...pages] };
   };
+  // The browser follows the redirect hops of a form unasked and sends its body again. Two kinds of form go out on
+  // its own network and not through the route below: a form in a subframe (a login form may target an iframe), and,
+  // after the login, a multipart form (a file upload), whose file parts Node would not see. The answer is stopped in
+  // the browser instead, before the hop is followed: a 307 or 308 that sends a request with a body to another origin
+  // is cancelled, the page stays where it was, and the next reply reports it. Every document of the page is checked,
+  // subframes included. The check is in place for a page from its start, but not for the first request of a window
+  // that a page just opened: a multipart form sent there is refused (see the route).
+  const watched = new WeakSet();
+  const checks = new WeakMap();
+  const protect = page => {
+    if (!checks.has(page)) checks.set(page, refuseBodyRedirects(page));
+    return checks.get(page);
+  };
+  const refuseBodyRedirects = async page => {
+    let session;
+    try {
+      session = await browserContext.newCDPSession(page);
+    } catch {
+      traceAuth(options, 'form_guard_unavailable', {});
+      return;
+    }
+    session.on('Fetch.requestPaused', event => {
+      const { requestId, request, responseStatusCode: status } = event;
+      const location = event.responseHeaders?.find(header => header.name.toLowerCase() === 'location')?.value;
+      const resendsBody = Boolean(location) && [307, 308].includes(status) && !['GET', 'HEAD'].includes(request.method);
+      let target = null;
+      try {
+        if (resendsBody) target = new URL(location, request.url);
+      } catch {
+        // An address the runner cannot read is not one it can call safe: it is refused below.
+      }
+      if (resendsBody && (!target || target.origin !== originOf(request.url))) {
+        formHops.push({ sent: safeLocation(request.url).path, status, origin: target?.origin ?? 'an address the runner cannot read' });
+        traceAuth(options, 'form_redirect_cross_origin', target ? safeLocation(target.href) : {});
+        // A 204 leaves the page where it was; if the browser refuses it, the request fails instead of being followed.
+        session.send('Fetch.fulfillRequest', { requestId, responseCode: 204, responseHeaders: [], body: '' })
+          .catch(() => session.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }))
+          .catch(() => undefined);
+        return;
+      }
+      session.send('Fetch.continueResponse', { requestId }).catch(() => undefined);
+    });
+    await session.send('Fetch.enable', { patterns: [{ urlPattern: '*', resourceType: 'Document', requestStage: 'Response' }] })
+      .then(() => watched.add(page), () => traceAuth(options, 'form_guard_unavailable', {}));
+  };
 
   return {
     isAllowed,
@@ -542,6 +614,7 @@ function createNavigationGuard(config, options) {
     // page where it was; aborting would replace it with the browser's error page.
     async install(context) {
       browserContext = context;
+      context.on('page', page => void protect(page));
       const block = async (route, url) => {
         blocked.push(originOf(url));
         traceAuth(options, 'navigation_blocked', safeLocation(url));
@@ -557,7 +630,8 @@ function createNavigationGuard(config, options) {
       // command or the login reports why.
       // Until the login is confirmed every form goes this way, multipart too: page content can set a login form's
       // enctype, and a login form has no files to lose. Afterwards a multipart form (a file upload) keeps the
-      // browser's network, which sends the file parts Node would not see.
+      // browser's network, which sends the file parts Node would not see; its redirects are stopped by the page's
+      // check (refuseBodyRedirects).
       const sendsForm = request => !['GET', 'HEAD'].includes(request.method())
         && (signingIn || !/^multipart\//i.test(request.headers()['content-type'] ?? ''));
       await context.route('**/*', async route => {
@@ -571,6 +645,16 @@ function createNavigationGuard(config, options) {
           return;
         }
         if (!sendsForm(request)) {
+          // A multipart form goes on the browser's network. Its page must be checked for redirects already: a window
+          // that was just opened (its first request has no page yet, or the page is still blank) is not, so the form
+          // is not sent there.
+          const page = pageOf(request);
+          if (!['GET', 'HEAD'].includes(request.method()) && (!page || !watched.has(page) || page.url() === 'about:blank')) {
+            formWindows.push(safeLocation(request.url()).path);
+            traceAuth(options, 'form_window_unwatched', safeLocation(request.url()));
+            await route.fulfill({ status: 204, body: '' });
+            return;
+          }
           await route.continue();
           return;
         }
@@ -584,6 +668,7 @@ function createNavigationGuard(config, options) {
           return;
         }
         let url = request.url();
+        const formOrigin = originOf(url);
         let target = null;
         for (let hop = 0; ; hop += 1) {
           const status = response.status();
@@ -591,6 +676,15 @@ function createNavigationGuard(config, options) {
           target = location ? new URL(location, url).href : null;
           if (target && !isAllowed(target)) {
             await block(route, target);
+            return;
+          }
+          // The allowlist is for the browser's own sign-in navigation. A 307 or 308 makes the body travel again, so it
+          // never leaves the origin the form was sent to, an approved identity provider included. A 301, 302 or 303
+          // turns the request into a GET without the body: the browser may follow it to any allowed origin.
+          if (target && [307, 308].includes(status) && originOf(target) !== formOrigin) {
+            formHops.push({ sent: safeLocation(request.url()).path, status, origin: originOf(target) });
+            traceAuth(options, 'form_redirect_cross_origin', safeLocation(target));
+            await route.fulfill({ status: 204, body: '' });
             return;
           }
           if (!target || ![307, 308].includes(status)) break;
@@ -653,13 +747,36 @@ function createNavigationGuard(config, options) {
         + 'sending it again. An answer that redirects (302 or 303) to that page works; otherwise the user can choose backend=mcp.',
       );
     },
+    // A form that a 307 or 308 redirect sent on to another origin, as an error; null when none. Nothing was sent there.
+    formHopRefused() {
+      const [hop] = drain(formHops);
+      if (!hop) return null;
+      return new Error(
+        `The form sent to ${hop.sent} was redirected (HTTP ${hop.status}) to ${hop.origin}. A form is never re-sent to another `
+        + 'origin, not even one in app.auth_allowed_origins, because its body, the credentials of a login included, would '
+        + 'go with it. The server that redirected it may have accepted the form: check before sending it again. If the app '
+        + 'needs that hop, the CLI cannot send it: use backend=mcp.',
+      );
+    },
+    // A form that would have gone to a window the runner cannot watch for redirects, as an error; null when none.
+    formWindowRefused() {
+      const [sent] = drain(formWindows);
+      if (!sent) return null;
+      return new Error(
+        `The form sent to ${sent} was not sent: the runner cannot watch its window for a redirect that would send the form `
+        + 'on to another origin (a form that opens in a new window cannot be watched). Submit the form in the same tab '
+        + '(no target attribute), or use backend=mcp.',
+      );
+    },
     // What went wrong with a submitted form, as an error to throw; null when every form went out and was answered in place.
     formProblem() {
-      return this.formFailure() ?? this.formAnswerElsewhere();
+      return this.formFailure() ?? this.formHopRefused() ?? this.formWindowRefused() ?? this.formAnswerElsewhere();
     },
     signedIn() {
       signingIn = false;
     },
+    // The check for a page, in place when this resolves; the pages that the context opens get theirs on their own.
+    protect,
     // Watches the page's own documents: the status of the last one tells an error page from the app.
     watch(page) {
       page.on('response', response => {
@@ -937,7 +1054,7 @@ async function authenticate(config, page, guard) {
 
   if (state.kind !== 'authenticated') {
     throw new Error(
-      `Authentication was not confirmed at ${config.seed.app.auth_entry_path}; reached ${safeLocation(page.url()).path}. `
+      `Authentication was not confirmed at ${routeOf(config.authEntryUrl)}; reached ${safeLocation(page.url()).path}. `
       + 'Set app.login_path in seed.yaml if the login page is elsewhere.',
     );
   }
@@ -1286,6 +1403,7 @@ async function main() {
     guard = createNavigationGuard(config, options);
     await guard.install(context);
     page = await context.newPage();
+    await guard.protect(page);
     guard.watch(page);
   } catch (error) {
     // An open browser keeps the process alive: close it before reporting.
@@ -1358,7 +1476,7 @@ async function main() {
         emit(
           {
             type: 'error',
-            message: error instanceof Error ? error.message : 'Command failed.',
+            message: messageOf(error, 'Command failed.'),
             ...(blocked.length ? { blocked_navigation: blocked } : {}),
           },
           command?.op === 'fill' ? [command.value] : [],
@@ -1384,7 +1502,7 @@ if (isEntryPoint()) {
   main().catch(error => {
     emit({
       type: 'fatal',
-      message: error instanceof Error ? error.message : 'The runner failed.',
+      message: messageOf(error, 'The runner failed.'),
       ...(error?.code === RUNTIME_UNAVAILABLE ? { code: RUNTIME_UNAVAILABLE } : {}),
     });
     process.exitCode = 1;
