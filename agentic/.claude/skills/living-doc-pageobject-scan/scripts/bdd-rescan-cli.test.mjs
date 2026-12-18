@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, linkSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, linkSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -199,6 +199,37 @@ async function appHandler(request, response) {
     return redirect(response, ok ? 'landing' : '/login', ok ? { 'set-cookie': 'session=ok; Path=/' } : {});
   }
   if (url.pathname === '/y/landing') return redirect(response, '/auth/dashboard');
+  if (url.pathname === '/login-308-page') return html(response, loginPage('', '/post-308-page'));
+  if (url.pathname === '/post-308-page') {
+    response.writeHead(308, { location: '/answer-200' });
+    response.end();
+    return;
+  }
+  // The posted form is answered with a page, not a redirect: signed in, but not at the address it was sent to.
+  if (url.pathname === '/answer-200') return html(response, dashboardPage(), { 'set-cookie': 'session=ok; Path=/' });
+  // A host that answers every client route with its shell and a 404; the shell then moves to the app's own route.
+  if (url.pathname === '/shell-404') {
+    response.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
+    response.end('<!doctype html><title>Shell</title><main>App</main><script>history.replaceState(null, "", "/auth/dashboard")</script>');
+    return;
+  }
+  // The same host with a real login: the shell asks the server for the session, then draws the form or the app.
+  if (url.pathname === '/shell-404-spa') {
+    response.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html><title>Shell</title><body></body><script>
+fetch('/api/session').then(answer => {
+  document.body.innerHTML = answer.ok
+    ? '<button data-testid="user-menu-button">Menu</button>'
+    : ${JSON.stringify(loginPage('/shell-404-spa'))};
+});
+</script>`);
+    return;
+  }
+  if (url.pathname === '/broken-500') {
+    response.writeHead(500, { 'content-type': 'text/html; charset=utf-8' });
+    response.end('<!doctype html><title>Error</title><h1>Internal Server Error</h1>');
+    return;
+  }
   if (url.pathname === '/login-307-chain') return html(response, loginPage('', '/post-307-chain'));
   if (url.pathname === '/login-307-ok') return html(response, loginPage('', '/post-307-ok'));
   if (['/post-307-chain', '/post-307-hop', '/post-307-ok'].includes(url.pathname)) {
@@ -343,6 +374,35 @@ test('structural fields keep a value that contains a credential', () => {
     coverage_gaps: [{ suggested_test_id: 'missing-redacted', text: 'Hi [redacted]' }],
     links: [{ text: '[redacted]', path: '/admin' }],
   });
+});
+
+test('an event keeps its own protocol fields when a secret is part of their value', () => {
+  assert.deepEqual(redact({ type: 'error', message: 'e' }, ['e']), { type: 'error', message: '[redacted]' });
+  assert.deepEqual(
+    redact({ type: 'ready', backend: 'cli', auth_method: 'form-login', authenticated: true }, ['login', 'cli', 'ready']),
+    { type: 'ready', backend: 'cli', auth_method: 'form-login', authenticated: true },
+  );
+  assert.deepEqual(
+    redact({ type: 'fatal', code: 'cli_runtime_unavailable', message: 'runtime' }, ['runtime']),
+    { type: 'fatal', code: 'cli_runtime_unavailable', message: '[redacted]' },
+  );
+  // The other fields the runner sets itself: the time, what a command targets, a trace event and its state.
+  assert.deepEqual(
+    redact({ type: 'command_started', at: '2026-12-18T10:00:00.000Z', op: 'click', target_type: 'test_id', target: 'save' }, ['2026', 'test']),
+    { type: 'command_started', at: '2026-12-18T10:00:00.000Z', op: 'click', target_type: 'test_id', target: 'save' },
+  );
+  assert.deepEqual(
+    redact({ type: 'auth_trace', event: 'navigation_start', state: 'form', path: '/login' }, ['start', 'form']),
+    { type: 'auth_trace', event: 'navigation_start', state: 'form', path: '/login' },
+  );
+  // A supported op is the runner's own word; any other op is what the command sent and may hold input.
+  assert.deepEqual(redact({ type: 'command_started', op: 'fill' }, ['fill']), { type: 'command_started', op: 'fill' });
+  assert.deepEqual(redact({ type: 'command_started', op: 'secret-op' }, ['secret']), { type: 'command_started', op: '[redacted]-op' });
+  // Only the event's own fields: a type nested in the scan comes from the page.
+  assert.deepEqual(
+    redact({ type: 'scan', coverage_gaps: [{ type: 'password' }] }, ['pass']),
+    { type: 'scan', coverage_gaps: [{ type: '[redacted]word' }] },
+  );
 });
 
 test('a suggested test id built from a secret stays a usable id', () => {
@@ -706,6 +766,47 @@ test('upload takes one file from <bdd_artifacts>/fixtures, never a .env file, th
   assert.match(messages[6], /takes a file/);
 });
 
+test('screenshot writes inside <bdd_artifacts>/screenshots, never through a link out of it', async () => {
+  const projectRoot = makeProject();
+  const screenshots = path.join(projectRoot, '.copilot', 'bdd', 'screenshots');
+  const outside = mkdtempSync(path.join(os.tmpdir(), 'living-doc-cli-outside-'));
+  projects.push(outside);
+  mkdirSync(screenshots, { recursive: true });
+  writeFileSync(path.join(outside, 'keep.png'), 'keep');
+  symlinkSync(outside, path.join(screenshots, 'folder-link'));
+  symlinkSync(path.join(outside, 'keep.png'), path.join(screenshots, 'file-link.png'));
+  symlinkSync(path.join(outside, 'new.png'), path.join(screenshots, 'dangling-link.png'));
+  const shot = file => ({ op: 'screenshot', path: file });
+  const { status, stdout, events } = await runCli(projectRoot, [
+    shot('folder-link/inside.png'),
+    shot('folder-link/deeper/inside.png'),
+    shot('file-link.png'),
+    shot('dangling-link.png'),
+    shot('sub/ok.png'),
+    { op: 'quit' },
+  ]);
+  assert.equal(status, 0, stdout);
+  const [, ...replies] = results(events);
+  for (const reply of replies.slice(0, 4)) {
+    assert.equal(reply.type, 'error', JSON.stringify(reply));
+    assert.match(reply.message, /link/);
+  }
+  assert.equal(replies[4].type, 'screenshot', JSON.stringify(replies[4]));
+  assert.equal(replies[4].path, '.copilot/bdd/screenshots/sub/ok.png');
+  assert.equal(readFileSync(path.join(outside, 'keep.png'), 'utf8'), 'keep', 'a file behind a link was overwritten');
+  assert.deepEqual(readdirSync(outside), ['keep.png'], 'something was written outside the screenshots folder');
+  assert.ok(existsSync(path.join(screenshots, 'sub', 'ok.png')));
+
+  // The folder itself may be a link: nothing is written through it either.
+  const linked = makeProject();
+  symlinkSync(outside, path.join(linked, '.copilot', 'bdd', 'screenshots'));
+  const { events: linkedEvents } = await runCli(linked, [shot('inside.png'), { op: 'quit' }]);
+  const linkedReply = results(linkedEvents)[1];
+  assert.equal(linkedReply.type, 'error', JSON.stringify(linkedReply));
+  assert.match(linkedReply.message, /link/);
+  assert.deepEqual(readdirSync(outside), ['keep.png'], 'something was written through the linked screenshots folder');
+});
+
 test('a fill value is redacted in its own error and quit works after a foreign redirect', async () => {
   const projectRoot = makeProject();
   const { status, stdout, events } = await runCli(projectRoot, [
@@ -724,6 +825,21 @@ test('a fill value is redacted in its own error and quit works after a foreign r
   assert.equal(replies[3].type, 'error');
   assert.equal(replies.at(-1).type, 'closed', JSON.stringify(replies));
   assert.equal(replies.filter(reply => reply.type === 'closed').length, 1);
+});
+
+test('a short fill value that fails corrupts no field of its own error', async () => {
+  const projectRoot = makeProject();
+  const { status, stdout, events } = await runCli(projectRoot, [
+    { op: 'fill', selector: 'main button >> nth=0', value: 'e' },
+    { op: 'quit' },
+  ]);
+  assert.equal(status, 0, stdout);
+  const [ready, failed, closed] = results(events);
+  assert.equal(ready.type, 'ready');
+  assert.equal(ready.backend, 'cli');
+  assert.equal(failed.type, 'error', JSON.stringify(failed));
+  assert.equal(closed.type, 'closed');
+  assert.equal(events.find(event => event.op === 'fill')?.type, 'command_started');
 });
 
 test('from an approved identity-provider page, goto with a path returns to the app', async () => {
@@ -848,6 +964,53 @@ test('a 307 redirect after the login form never re-sends the credentials to anot
   const fatal = events.find(event => event.type === 'fatal');
   assert.ok(fatal, stdout);
   assert.match(fatal.message, /not in app\.auth_allowed_origins/);
+});
+
+test('a form answered with a page after a 307 or 308 is reported, not shown at the address it was sent to', async () => {
+  const projectRoot = makeProject({ app: { login_path: '/login-308-page' } });
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 1, stdout);
+  assertNoCredentials(stdout);
+  assert.equal(events.some(event => event.type === 'ready'), false, stdout);
+  const fatal = events.find(event => event.type === 'fatal');
+  assert.ok(fatal, stdout);
+  assert.match(fatal.message, /\/post-308-page/);
+  assert.match(fatal.message, /\/answer-200/);
+  assert.match(fatal.message, /307 or 308/);
+  assert.match(fatal.message, /HTTP 200/);
+  assert.equal(fatal.code, undefined, 'the server answered: this is not a reason to switch backend');
+});
+
+test('a single-page app that moves to the app route after an error status is not taken for an error page', async () => {
+  const projectRoot = makeProject({ app: { login_path: '/shell-404' } });
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 0, stdout);
+  assert.equal(events[0].type, 'ready', stdout);
+  assert.equal(events[0].path, '/auth/dashboard');
+  assert.equal(events[0].auth_method, 'existing-session');
+});
+
+test('a host that serves the app with a 404 status is accepted when an auth marker shows the app', async () => {
+  const projectRoot = makeProject({ app: { auth_entry_path: '/shell-404-spa', auth_marker_test_ids: ['user-menu-button'] } });
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'quit' }]);
+  assert.equal(status, 0, stdout);
+  assert.equal(events[0].type, 'ready', stdout);
+  assert.equal(events[0].auth_method, 'form-login');
+  assert.deepEqual(events[0].auth_markers, ['user-menu-button']);
+});
+
+test('an HTTP error page at the login address is not taken for a session', async () => {
+  for (const [authEntryPath, httpStatus] of [['/broken-500', 500], ['/missing-page', 404]]) {
+    const projectRoot = makeProject({ app: { auth_entry_path: authEntryPath } });
+    const { status, stdout, events } = await runCli(projectRoot, [{ op: 'scan' }, { op: 'quit' }]);
+    assert.equal(status, 1, stdout);
+    assert.equal(events.some(event => event.type === 'ready'), false, `${httpStatus}: ${stdout}`);
+    const fatal = events.find(event => event.type === 'fatal');
+    assert.ok(fatal, stdout);
+    assert.match(fatal.message, new RegExp(`HTTP ${httpStatus}`));
+    assert.match(fatal.message, /app\.auth_marker_test_ids/, 'the message names the way out for a host that sends the status on purpose');
+    assert.equal(fatal.code, undefined, 'the app answered: this is not a reason to switch backend');
+  }
 });
 
 const needsDisplay = process.platform === 'linux' && !process.env.DISPLAY ? 'needs a display: run it under xvfb-run' : false;

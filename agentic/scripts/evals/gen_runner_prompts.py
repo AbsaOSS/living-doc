@@ -64,7 +64,10 @@ for tdir in sorted(IT.iterdir()):
 The project this request is about is {project}. Run every command there and use it as the project root; its web app runs at the base_url in its .copilot/bdd/seed.yaml. Its test dependencies are not installed (`npm ci` there installs them).
 """ if project else "")
             writable = f"the one output file above and anything inside {project}" if project else "the one output file above"
-            txt = f"""You are executing ONE eval run for an agentic-layer benchmark. Produce an answer; do not fix anything.
+            # The staged project is the run's own copy, and a scan eval may edit it and re-run a scenario there.
+            fixing = f"Produce an answer; change nothing outside {project}." if project else "Produce an answer; do not fix anything."
+            only_file = f"and write no other file outside {project}" if project else "and write no other file"
+            txt = f"""You are executing ONE eval run for an agentic-layer benchmark. {fixing}
 
 STEP 1. Read this {kind} file in full and follow it as your operating instructions for this task:
   {sf}
@@ -75,7 +78,7 @@ STEP 2. Answer this user request, acting as that {kind}:{workplace}
 {prompt}
 ---
 
-STEP 3. Write your complete answer to exactly this path, and write no other file:
+STEP 3. Write your complete answer to exactly this path, {only_file}:
   {out}
 
 HARD RULES

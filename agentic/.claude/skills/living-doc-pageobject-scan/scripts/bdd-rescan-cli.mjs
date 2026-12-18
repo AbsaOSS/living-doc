@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { createInterface } from 'node:readline';
-import { existsSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, realpathSync, statSync } from 'node:fs';
 import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -129,6 +129,22 @@ function resolveProjectPath(projectRoot, candidate) {
 export function isInsideDirectory(directory, target) {
   const relative = path.relative(path.resolve(directory), path.resolve(target));
   return relative !== '' && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+// A link at the screenshots folder, in a subfolder or as the file itself, would send the write out of it. The
+// folders above it are the project's own. What does not exist yet cannot be a link, and mkdir creates it.
+function assertNoLinkBelow(directory, target) {
+  let current = directory;
+  for (const part of ['', ...path.relative(directory, target).split(path.sep)]) {
+    current = path.join(current, part);
+    let stats;
+    try {
+      stats = lstatSync(current);
+    } catch {
+      return;
+    }
+    if (stats.isSymbolicLink()) throw new Error('screenshot path must not go through a link at or inside <bdd_artifacts>/screenshots.');
+  }
 }
 
 function toPosix(relativePath) {
@@ -283,7 +299,22 @@ function slugOf(text) {
   return text.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-export function redact(value, secrets, key = null) {
+// The runner's own words in an event: no page or command input reaches them, and a credential that happens to be a
+// part of one ("e" in "error", "login" in "form-login") must not rewrite it. Only an event's own fields count, a
+// type inside the scan comes from the page. The op is the command's word: a supported one is the runner's, any
+// other is input.
+const protocolKeys = ['type', 'code', 'backend', 'auth_method', 'at', 'target_type', 'event', 'state'];
+const supportedOps = ['status', 'snapshot', 'scan', 'goto', 'click', 'fill', 'wait', 'upload', 'screenshot', 'quit'];
+
+export function redact(event, secrets) {
+  const redacted = redactValue(event, secrets);
+  if (!event || typeof event !== 'object' || Array.isArray(event)) return redacted;
+  for (const key of protocolKeys) if (key in event) redacted[key] = event[key];
+  if (supportedOps.includes(event.op)) redacted.op = event.op;
+  return redacted;
+}
+
+function redactValue(value, secrets, key = null) {
   if (structuralKeys.has(key)) return value;
   // A suggested test id is made from page text, so a secret's slug is taken out of it. The placeholder is a word, not
   // "[redacted]": the id must stay a usable selector value.
@@ -296,9 +327,9 @@ export function redact(value, secrets, key = null) {
   if (typeof value === 'string') {
     return secrets.reduce((text, secret) => text.split(secret).join('[redacted]'), value);
   }
-  if (Array.isArray(value)) return value.map(item => redact(item, secrets, key));
+  if (Array.isArray(value)) return value.map(item => redactValue(item, secrets, key));
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, redact(item, secrets, name)]));
+    return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, redactValue(item, secrets, name)]));
   }
   return value;
 }
@@ -434,6 +465,8 @@ function createNavigationGuard(config, options) {
   const blocked = [];
   const redirected = [];
   const formFailures = [];
+  const formAnswers = [];
+  let lastDocument = null;
   let signingIn = true;
   const isAllowed = rawUrl => {
     try {
@@ -528,9 +561,16 @@ function createNavigationGuard(config, options) {
         // The fetched body is already decoded, and its cookies are already in the context, which shares one store.
         const headers = Object.fromEntries(Object.entries(response.headers())
           .filter(([name]) => !['content-encoding', 'content-length', 'transfer-encoding', 'set-cookie'].includes(name)));
-        // The browser gets the last hop's answer for the first URL: a relative Location must not resolve against it.
+        // A page answered after a 307 or 308 cannot be shown at the first URL: its relative links and its address
+        // would be wrong. The navigation is cancelled and the next command or the login reports it.
+        if (!target && url !== request.url()) {
+          formAnswers.push({ sent: safeLocation(request.url()).path, answered: safeLocation(url).path, status: response.status() });
+          traceAuth(options, 'form_answer_elsewhere', safeLocation(url));
+          await route.fulfill({ status: 204, body: '' });
+          return;
+        }
+        // The browser gets the last hop's redirect for the first URL: a relative Location must not resolve against it.
         if (target) headers.location = target;
-        else if (url !== request.url()) traceAuth(options, 'form_answer_at_first_url', safeLocation(url));
         await route.fulfill({ response, headers });
       });
       // A route handler sees only the first URL of a redirect chain: watch the later hops here.
@@ -552,8 +592,42 @@ function createNavigationGuard(config, options) {
         'If Node does not trust a company certificate, set NODE_EXTRA_CA_CERTS to that certificate file (or, on Node 22.15 or newer, NODE_OPTIONS=--use-system-ca) and start the runner again. If the sign-in needs the browser\'s own proxy or integrated sign-on, the CLI cannot send it: use backend=mcp.',
       );
     },
+    // A form the server answered at another address than the one it was sent to, as an error; null when none.
+    formAnswerElsewhere() {
+      const [answer] = drain(formAnswers);
+      if (!answer) return null;
+      return new Error(
+        `The form sent to ${answer.sent} was answered at ${answer.answered} (HTTP ${answer.status}) after a 307 or 308 `
+        + 'redirect, and the runner cannot show that answer at its own address. The server may have accepted the form: check before '
+        + 'sending it again. An answer that redirects (302 or 303) to that page works; otherwise the user can choose backend=mcp.',
+      );
+    },
+    // What went wrong with a submitted form, as an error to throw; null when every form went out and was answered in place.
+    formProblem() {
+      return this.formFailure() ?? this.formAnswerElsewhere();
+    },
     signedIn() {
       signingIn = false;
+    },
+    // Watches the page's own documents: the status of the last one tells an error page from the app.
+    watch(page) {
+      page.on('response', response => {
+        const request = response.request();
+        if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+          lastDocument = { status: response.status(), url: response.url() };
+        }
+      });
+    },
+    // The status of the document the page shows now. A single-page app that moved to another route on its own
+    // shows a document that no response told the status of.
+    documentStatus(page) {
+      if (!lastDocument) return null;
+      const withoutHash = rawUrl => {
+        const url = new URL(rawUrl);
+        url.hash = '';
+        return url.href;
+      };
+      return withoutHash(lastDocument.url) === withoutHash(page.url()) ? lastDocument.status : null;
     },
     // Origins the page reached although they are not allowed: after a server redirect, or because the page is there.
     drainEscapes(page) {
@@ -564,7 +638,7 @@ function createNavigationGuard(config, options) {
       return reached;
     },
     async enforce(page) {
-      const failure = this.formFailure();
+      const failure = this.formProblem();
       if (failure) throw failure;
       const reached = this.drainEscapes(page);
       if (!reached.length) return;
@@ -616,11 +690,11 @@ function passwordControl(config, page) {
     : page.locator('input[type="password"]:visible').first();
 }
 
-async function readAuthState(config, page) {
+async function readAuthState(config, page, guard) {
   const url = new URL(page.url());
   if (url.origin === config.baseUrl.origin) {
     if (await isVisible(passwordControl(config, page))) return { kind: 'form' };
-    if (routeOf(url) === routeOf(config.authEntryUrl)) return { kind: 'authenticated' };
+    if (routeOf(url) === routeOf(config.authEntryUrl)) return { kind: 'authenticated', status: guard.documentStatus(page) };
     return { kind: 'pending' };
   }
   if (config.authAllowedOrigins.includes(url.origin)) return { kind: 'identity-provider', origin: url.origin };
@@ -631,21 +705,31 @@ async function waitForAuthState(config, page, guard, timeout, accepted) {
   const deadline = Date.now() + timeout;
   let authenticatedSince = null;
   for (;;) {
-    const failure = guard.formFailure();
+    const failure = guard.formProblem();
     if (failure) throw failure;
     const escaped = [...guard.drainEscapes(page), ...guard.drainBlocked()];
     if (escaped.length) throw authOriginError([...new Set(escaped)]);
-    const state = await readAuthState(config, page);
+    const state = await readAuthState(config, page, guard);
     if (state.kind === 'authenticated') {
       // A single-page app may render its login form after the route loads: accept only a settled state.
       authenticatedSince ??= Date.now();
       if (accepted.includes('authenticated') && Date.now() - authenticatedSince >= authenticatedSettleTime) {
         // A route guard may still be asking the server for the session: let the network settle, then look again.
         await page.waitForLoadState('networkidle', { timeout: readyTimeout }).catch(() => undefined);
-        if ((await readAuthState(config, page)).kind === 'authenticated') {
+        const settled = await readAuthState(config, page, guard);
+        if (settled.kind === 'authenticated') {
           // A form that failed while the network settled is reported here, not as the first command's error.
-          const late = guard.formFailure();
+          const late = guard.formProblem();
           if (late) throw late;
+          // An error page has no login form either. A visible auth marker shows the app behind a status the host
+          // sends on purpose, for example a single-page shell served with a 404.
+          if (settled.status >= 400 && !(await anyMarkerVisible(config, page))) {
+            throw new Error(
+              `The app answered HTTP ${settled.status} at ${safeLocation(page.url()).path}, so no session was confirmed. `
+              + 'Check that the app is running and that app.auth_entry_path and app.login_path in seed.yaml are right; '
+              + 'if the host sends that status for the app on purpose, set app.auth_marker_test_ids.',
+            );
+          }
           return state;
         }
         authenticatedSince = null;
@@ -741,6 +825,13 @@ function assertOnAppOrigin(config, page) {
 // A marker id may repeat on the page, for example in a hidden mobile menu: the first visible one counts.
 function visibleMarker(page, testId) {
   return firstVisible(page.getByTestId(testId));
+}
+
+async function anyMarkerVisible(config, page) {
+  for (const testId of config.authMarkerIds) {
+    if (await isVisible(visibleMarker(page, testId))) return true;
+  }
+  return false;
 }
 
 async function authenticate(config, page, guard) {
@@ -1073,12 +1164,13 @@ async function runCommand(command, page, config) {
       if (!isInsideDirectory(directory, destination)) {
         throw new Error('screenshot path must stay inside <bdd_artifacts>/screenshots.');
       }
+      assertNoLinkBelow(directory, destination);
       await mkdir(path.dirname(destination), { recursive: true });
       await page.screenshot({ path: destination, fullPage: true });
       return { type: 'screenshot', path: toPosix(path.relative(projectRoot, destination)) };
     }
     default:
-      throw new Error('Supported ops: status, snapshot, scan, goto, click, fill, wait, upload, screenshot, quit.');
+      throw new Error(`Supported ops: ${supportedOps.join(', ')}.`);
   }
 }
 
@@ -1137,6 +1229,7 @@ async function main() {
     guard = createNavigationGuard(config, options);
     await guard.install(context);
     page = await context.newPage();
+    guard.watch(page);
   } catch (error) {
     // An open browser keeps the process alive: close it before reporting.
     await browser.close().catch(() => undefined);
