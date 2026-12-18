@@ -152,10 +152,19 @@ function toPosix(relativePath) {
 }
 
 async function loadYamlFile(loadYaml, filePath, label) {
+  let text;
   try {
-    return loadYaml(await readFile(filePath, 'utf8')) ?? {};
+    text = await readFile(filePath, 'utf8');
   } catch (error) {
     throw new Error(`Unable to read ${label} at ${filePath}: ${error.message}`);
+  }
+  try {
+    return loadYaml(text) ?? {};
+  } catch (error) {
+    // The parser's message quotes the lines around the error, and a pasted password may be one of them.
+    const { line, column } = error?.mark ?? {};
+    const place = Number.isInteger(line) && Number.isInteger(column) ? ` at line ${line + 1}, column ${column + 1}` : '';
+    throw new Error(`Unable to parse ${label} at ${filePath}: invalid YAML${place}. The parser's message was not printed.`);
   }
 }
 
@@ -230,10 +239,17 @@ async function loadConfig(options) {
   // A first scan has no manifest yet; the runner needs it only to check that it agrees with the seed.
   let manifest = null;
   if (existsSync(manifestPath)) {
+    let manifestText;
     try {
-      manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+      manifestText = await readFile(manifestPath, 'utf8');
     } catch (error) {
       throw new Error(`Unable to read manifest at ${manifestPath}: ${error.message}`);
+    }
+    try {
+      manifest = JSON.parse(manifestText);
+    } catch {
+      // The parser's message quotes the text around the error.
+      throw new Error(`Unable to parse manifest at ${manifestPath}: invalid JSON. The parser's message was not printed.`);
     }
     if (!Array.isArray(manifest.routes)) throw new Error('manifest.json routes must be an array.');
   } else if (options.manifestPath) {
@@ -438,11 +454,18 @@ async function assertLoginIdsAreNotCredentials(config) {
   }
 }
 
+// Whatever the credential sources hold is kept for redaction, also when this sign-in needs none of it: the user may
+// complete it at an identity provider, and the app then shows the configured username all the same.
+async function registerCredentials(config) {
+  const credentials = await readCredentials(config);
+  if (credentials.username) credentialSecrets.add(credentials.username);
+  if (credentials.password) credentialSecrets.add(credentials.password);
+  return credentials;
+}
+
 async function loadCredentials(config) {
   const { usernameVar, passwordVar } = config.options;
-  const { username, password, fileRead } = await readCredentials(config);
-  if (username) credentialSecrets.add(username);
-  if (password) credentialSecrets.add(password);
+  const { username, password, fileRead } = await registerCredentials(config);
   traceAuth(config.options, 'credentials_resolved', {
     credentials_source_type: config.credentialsSourceType,
     credentials_source_variable: config.credentialsSourceVariable,
@@ -485,12 +508,40 @@ function createNavigationGuard(config, options) {
     }
   };
   const drain = list => [...new Set(list.splice(0))];
+  // The page a request belongs to; unknown when its frame does not exist yet, as for a popup's first hops.
+  const pageOf = request => {
+    try {
+      return request.frame().page();
+    } catch {
+      return null;
+    }
+  };
+  let browserContext = null;
+  // The origins that pages of the context reached although they are not allowed, and the pages that reached them:
+  // after a server redirect, or because the page is there. Takes the redirects seen so far. A popup's own hops
+  // name no page (it has no frame yet, and Playwright creates its page only when its response starts to load), so
+  // such a popup is found by where it is, at this call or a later one.
+  const collectEscapes = candidates => {
+    const hops = redirected.splice(0);
+    const origins = hops.map(hop => hop.origin);
+    const pages = new Set(hops.map(hop => hop.page).filter(Boolean));
+    for (const candidate of candidates) {
+      const current = candidate.url();
+      // about:blank and the browser's own error page have no origin to escape to.
+      if (/^https?:/i.test(current) && !isAllowed(current)) {
+        origins.push(originOf(current));
+        pages.add(candidate);
+      }
+    }
+    return { origins: [...new Set(origins)], pages: [...pages] };
+  };
 
   return {
     isAllowed,
     // Context-level, so popups and new tabs are covered too. A 204 answer cancels the navigation and leaves the
     // page where it was; aborting would replace it with the browser's error page.
     async install(context) {
+      browserContext = context;
       const block = async (route, url) => {
         blocked.push(originOf(url));
         traceAuth(options, 'navigation_blocked', safeLocation(url));
@@ -576,7 +627,7 @@ function createNavigationGuard(config, options) {
       // A route handler sees only the first URL of a redirect chain: watch the later hops here.
       context.on('request', request => {
         if (request.redirectedFrom() && request.isNavigationRequest() && isTopLevel(request) && !isAllowed(request.url())) {
-          redirected.push(originOf(request.url()));
+          redirected.push({ origin: originOf(request.url()), page: pageOf(request) });
         }
       });
     },
@@ -629,23 +680,24 @@ function createNavigationGuard(config, options) {
       };
       return withoutHash(lastDocument.url) === withoutHash(page.url()) ? lastDocument.status : null;
     },
-    // Origins the page reached although they are not allowed: after a server redirect, or because the page is there.
+    // Origins the page reached although they are not allowed.
     drainEscapes(page) {
-      const reached = drain(redirected);
-      const current = page.url();
-      // about:blank and the browser's own error page have no origin to escape to.
-      if (/^https?:/i.test(current) && !isAllowed(current) && !reached.includes(originOf(current))) reached.push(originOf(current));
-      return reached;
+      return collectEscapes([page]).origins;
     },
+    // Every page of the context is checked, popups included: the page that reached an unapproved origin is
+    // cleared, a popup is closed, and the page the command works on is left alone when it is not the one that went off.
     async enforce(page) {
       const failure = this.formProblem();
       if (failure) throw failure;
-      const reached = this.drainEscapes(page);
-      if (!reached.length) return;
-      await page.goto('about:blank').catch(() => undefined);
+      const { origins, pages } = collectEscapes(browserContext.pages());
+      if (!origins.length) return;
+      for (const offender of pages) {
+        if (offender === page) await page.goto('about:blank').catch(() => undefined);
+        else await offender.close().catch(() => undefined);
+      }
       throw new Error(
-        `Navigation reached ${reached.join(', ')}, which is neither app.base_url nor in app.auth_allowed_origins; `
-        + 'the page was cleared. Use goto to return to the app.',
+        `Navigation reached ${origins.join(', ')}, which is neither app.base_url nor in app.auth_allowed_origins; `
+        + 'the page that went there is cleared, or closed if it is a popup. Use goto to return to the app.',
       );
     },
   };
@@ -934,9 +986,11 @@ function scanPage(page, attribute, secretSlugs) {
       const hashRoute = /^#!?\/[^?]*/.exec(url.hash)?.[0] ?? '';
       return url.pathname + (/[=&;]/.test(hashRoute) ? '' : hashRoute);
     };
-    // A wrapper with display: contents has no box of its own; it shows through its children.
+    // A wrapper with display: contents has no box of its own; it shows through its children, those in its open
+    // shadow root included (element.children leaves them out).
     const shown = element => visible(element)
-      || (window.getComputedStyle(element).display === 'contents' && [...element.children].some(shown));
+      || (window.getComputedStyle(element).display === 'contents'
+        && [...(element.shadowRoot?.children ?? []), ...element.children].some(shown));
     const labelOf = element => {
       const associatedLabel = element.labels?.[0]?.innerText?.trim();
       const text = element.innerText?.trim().replace(/\s+/g, ' ');
@@ -1207,6 +1261,9 @@ async function main() {
     console.log(JSON.stringify(configOutput(config), null, 2));
     return;
   }
+  // Redaction takes what the sources hold. A source that cannot be read stops no sign-in that needs no credentials;
+  // a form login reads them again and reports why it cannot.
+  await registerCredentials(config).catch(() => undefined);
 
   const { chromium, selectors } = dependency('playwright');
   selectors.setTestIdAttribute(config.testIdAttribute);

@@ -94,7 +94,10 @@ function dashboardPage() {
   <a data-testid="foreign-link" href="${foreign.origin}/direct">Foreign</a>
   <a data-testid="foreign-popup" href="${foreign.origin}/popup" target="_blank">Popup</a>
   <a data-testid="redirect-link" href="/go-away">Redirect</a>
+  <button data-testid="redirect-popup" onclick="window.redirectPopup = window.open('/go-away')">Redirect popup</button>
+  <button data-testid="redirect-slow-popup" onclick="window.redirectPopup = window.open('/go-away-slow')">Redirect slow popup</button>
   <cps-select tabindex="0" aria-label="Currency">EUR</cps-select>
+  <x-lens data-testid="lens-panel" style="display:contents"></x-lens>
   <x-shadow-actions></x-shadow-actions>
   <div role="tablist">
     <button role="tab" id="tab-details" aria-controls="panel-details" data-testid="tab-details">Details</button>
@@ -131,6 +134,14 @@ customElements.define('x-card', class extends HTMLElement {
   connectedCallback() {
     if (this.shadowRoot) return;
     this.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot><button>Close</button>';
+  }
+});
+// The page that opened a popup can ask whether it is still open: the popup's own origin does not matter for that.
+setInterval(() => { document.body.dataset.popupClosed = String(Boolean(window.redirectPopup?.closed)); }, 50);
+customElements.define('x-lens', class extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    this.attachShadow({ mode: 'open' }).innerHTML = '<button>Lens</button>';
   }
 });
 customElements.define('x-shadow-actions', class extends HTMLElement {
@@ -249,6 +260,7 @@ fetch('/api/session').then(answer => {
   }
   if (url.pathname === '/auth/dashboard') return signedIn ? html(response, dashboardPage()) : redirect(response, '/login');
   if (url.pathname === '/go-away') return redirect(response, `${foreign.origin}/redirected`);
+  if (url.pathname === '/go-away-slow') return redirect(response, `${foreign.origin}/slow-popup`);
   if (url.pathname === '/sso') return redirect(response, `${foreign.origin}/idp`);
   response.writeHead(404);
   response.end();
@@ -257,6 +269,8 @@ fetch('/api/session').then(answer => {
 before(async () => {
   foreign = await listen((request, response) => {
     foreignHits.push(request.url);
+    // A page that answers late: the popup that asked for it still shows about:blank in the meantime.
+    if (request.url === '/slow-popup') return void setTimeout(() => html(response, '<title>Slow</title>'), 3000);
     // An identity provider whose user signs in after a moment and is sent back to the app.
     if (request.url === '/idp-auto') {
       return html(response, `<title>IdP</title><script>setTimeout(() => { location.href = '${app.origin}/sso-return'; }, 1500);</script>`);
@@ -494,6 +508,31 @@ test('the config check refuses login_test_ids that hold a credential, without pr
   assertNoCredentials(result.stdout);
 });
 
+test('a malformed seed is reported by line and column, never by the parser\'s message or source lines', () => {
+  const pasted = 'pasted-secret-7731';
+  const projectRoot = makeProject();
+  const seedPath = path.join(projectRoot, '.copilot', 'bdd', 'seed.yaml');
+  writeFileSync(seedPath, `app:\n  base_url: ${app.origin}\n  password: ${pasted}\n  broken: [unclosed\ncredentials_source: .env.playwright\n`);
+  const result = checkConfig(projectRoot);
+  assert.equal(result.status, 1, result.stdout);
+  assert.equal(result.stdout.includes(pasted), false, `the parser's snippet leaked a pasted value: ${result.stdout}`);
+  const { message } = JSON.parse(result.stdout);
+  assert.match(message, /seed/);
+  assert.ok(message.includes(seedPath), 'the message names the file');
+  assert.match(message, /line \d+, column \d+/, 'and the place of the error');
+});
+
+test('a malformed manifest is reported without the parser\'s quote of its text', () => {
+  const pasted = 'pasted-secret-4417';
+  const projectRoot = makeProject();
+  // An unexpected token is the case where Node quotes the text around it.
+  writeFileSync(path.join(projectRoot, '.copilot', 'bdd', 'manifest.json'), `${pasted}`);
+  const result = checkConfig(projectRoot);
+  assert.equal(result.status, 1, result.stdout);
+  assert.equal(result.stdout.includes(pasted), false, `the parser's quote leaked a pasted value: ${result.stdout}`);
+  assert.match(JSON.parse(result.stdout).message, /Unable to parse manifest at .*manifest\.json/);
+});
+
 test('the config check rejects a login path on another origin', () => {
   const projectRoot = makeProject({ app: { login_path: 'https://elsewhere.example.test/login' } });
   const result = checkConfig(projectRoot);
@@ -605,6 +644,9 @@ test('a detected login form signs in and the session commands behave', async () 
   assert.ok(!gaps.some(gap => gap.placeholder === 'Name' || gap.text === 'Clear' || gap.text === 'Close'),
     'the shadow internals of a component with a test id belong to it');
   assert.ok(!gaps.some(gap => gap.text === 'Publish'), 'the control inside a display:contents wrapper is covered');
+  assert.ok(scan.elements.some(element => element.test_id === 'lens-panel'),
+    'a display:contents component whose only controls sit in its shadow root is listed');
+  assert.ok(!gaps.some(gap => gap.text === 'Lens'), 'and those controls belong to it');
   assert.ok(gaps.some(gap => gap.text === 'Delete'), 'a plain element with a test id does not cover the control inside it');
   assert.ok(!gaps.some(gap => gap.tag === 'input' && gap.type === 'number'), 'a control with its own test id is covered');
   for (const gap of gaps) {
@@ -678,6 +720,35 @@ test('navigation off the allowed origins is blocked or, after a redirect, cleare
   assert.equal(replies[7].type, 'error');
   assert.ok(!newHits.includes('/goto'));
 });
+
+// The popup's redirect is seen before it has a frame, so the page it belongs to cannot be named, and a slow popup has
+// no page at all until the foreign response starts to load: the app page must not be cleared in its place, and the
+// popup is closed by the first command that finds it there.
+for (const [testId, shows] of [['redirect-popup', 'shows the foreign page at once'], ['redirect-slow-popup', 'shows it late']]) {
+  test(`a same-origin popup that redirects off the allowed origins and ${shows} is closed, the app page is left alone`, async () => {
+    const projectRoot = makeProject();
+    const { status, stdout, stderr, events } = await runCli(projectRoot, [
+      { op: 'click', test_id: testId },
+      // These two waits give the popup time to be redirected and to show the page (3 s for the slow one); they are
+      // meant to time out. The commands between them are checked for an escape.
+      { op: 'wait', selector: '#never-there', timeout: 2500 },
+      { op: 'status' },
+      { op: 'wait', selector: '#never-there', timeout: 2500 },
+      { op: 'status' },
+      { op: 'status' },
+      { op: 'wait', selector: 'body[data-popup-closed="true"]', state: 'attached', timeout: 5000 },
+      { op: 'quit' },
+    ]);
+    assert.equal(status, 0, `${stdout}${stderr}`);
+    const replies = results(events).slice(1, -1);
+    const escape = replies.find(reply => reply.type === 'error' && reply.message.includes(foreign.origin));
+    assert.ok(escape, `the escape is reported: ${JSON.stringify(replies)}`);
+    const last = replies.at(-1);
+    assert.equal(last.type, 'waited', `the popup is closed: ${JSON.stringify(replies)}`);
+    assert.equal(last.origin, app.origin, 'the app page was not cleared in its place');
+    assert.equal(last.path, '/auth/dashboard');
+  });
+}
 
 test('a wrong password fails without printing credentials', async () => {
   const projectRoot = makeProject();
@@ -1025,6 +1096,16 @@ test('headed, a sign-in at an approved identity provider waits for the user and 
   assert.ok(ready, stdout);
   assert.equal(ready.auth_method, 'identity-provider');
   assert.equal(ready.path, '/auth/dashboard');
+});
+
+test('headed, credentials configured locally are redacted after a sign-in the user completed at the identity provider', { skip: needsDisplay }, async () => {
+  const projectRoot = makeProject({ app: { login_path: '/sso-auto', auth_allowed_origins: [foreign.origin] } });
+  const { status, stdout, events } = await runCli(projectRoot, [{ op: 'snapshot' }, { op: 'quit' }], { args: ['--headed'] });
+  assert.equal(status, 0, stdout);
+  const [ready, snapshot] = results(events).filter(event => event.type !== 'auth_interaction_required');
+  assert.equal(ready.auth_method, 'identity-provider', stdout);
+  assert.match(snapshot.text, /Signed in as \[redacted\]/, 'the username the app shows is redacted');
+  assertNoCredentials(stdout);
 });
 
 // ---------------------------------------------------------------- the Shop eval fixture
