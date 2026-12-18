@@ -17,7 +17,7 @@ it adds (see [Checking a change against the frame](#checking-a-change-against-th
 ## The frame
 
 | Id | Part | Does | Does not |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **F1** | Entities | User Story, Feature, Functionality and Acceptance Criterion, each with a defined header format — see [Glossary](../reference/glossary.md) and [Authoring formats](../reference/authoring-formats.md). | Carry meaning outside a typed header field — `## Notes` drives nothing. |
 | **F2** | Collectors | Mine entity headers from issues / work items or from source code, and collect auditable data from the source system (tracker state, audit events, project state) as provenance for later use. | Interpret, merge or compute — a collector records what the source says. |
 | **F3** | Toolkit | Carries every technical transformation between collector output and generator input: normalisation, validation, filtering and cross-referencing — including the coverage matrix. | Render output or talk to a source system. |
@@ -36,7 +36,7 @@ it adds (see [Checking a change against the frame](#checking-a-change-against-th
 ## Deliberate exceptions
 
 | Id | Exception | Bends | Why |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **E1** | A Feature's state is derived from its Functionalities, never authored. | F2, F3 — a value the author did not write appears in the dataset. | A Feature is the structural node of a surface; its behaviour lives in its Functionalities, so an authored Feature state would contradict them. Rule: [Glossary — Feature](../reference/glossary.md#feature). |
 | **E2** | A collector mode checks authored files before a merge, with the parsers it collects with, and fails on the policy file's codes. | F2 — a collector judges what the source says. | The check must read exactly the folders and the parsers the collector reads; a second reader would drift. Mode: [`collector-gh` — Documentation Check Mode](https://github.com/AbsaOSS/living-doc-collector-gh/blob/master/doc_check/README.md). |
 

@@ -9,7 +9,7 @@ The `gherkin-living-doc-sync` skill keeps Gherkin scenarios and Acceptance Crite
 The skill audits traceability and produces sync reports:
 
 | Output | Description |
-|--------|-------------|
+| -------- | ------------- |
 | **AC link audit** | Finds missing `@AC:` tags, stale links, orphaned scenarios |
 | **Step text drift** | Flags scenarios where step text diverged from AC descriptions |
 | **Deprecation / descope tagging** | Tags scenarios `@deprecated` + `@review-needed` when their AC is deprecated, or `@wip` + `@review-needed` when their AC is descoped back to `planned` |
@@ -50,11 +50,13 @@ AC was descoped
 - [Living Doc Scenario Creator](./living-doc-scenario-creator.md) — create scenarios from ACs
 - [Living Doc Update](./living-doc-update.md) — edit AC descriptions
 - [Living Doc Gap Finder](./living-doc-gap-finder.md) — find untested ACs
+
 ---
 
 ## Helper scripts
 
 One Python utility available in `skills/gherkin-living-doc-sync/scripts/`:
+
 - **scan_ac_links.py** — audit `@AC:` tag health and detect missing/stale links
 
 ---
@@ -62,6 +64,7 @@ One Python utility available in `skills/gherkin-living-doc-sync/scripts/`:
 ## Testing Evals
 
 This skill has been validated with **14 test cases** covering:
+
 - AC link detection and validation
 - Step text drift scenarios
 - Deprecation tagging workflows

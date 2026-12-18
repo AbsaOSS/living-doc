@@ -79,7 +79,7 @@ A named system surface — the structural layer between User Stories and atomic 
 - Surface types:
 
 | Type | Description | Test abstraction |
-|---|---|---|
+| --- | --- | --- |
 | `UI` | A web page, modal, or named screen | **PageObject** design pattern — class encapsulating selectors and user interactions for one screen. Selector preference: `getByTestId()` (resolves to the Project Profile `test_id_attribute`, default `data-cy`) > `aria-label`/role > CSS class. |
 | `API` | A request/response or event-driven service contract: a REST/GraphQL endpoint (or endpoint group), or a message-broker topic (e.g. Kafka) documented via an AsyncAPI (or equivalent) specification. A backend service or event producer/consumer is documented as an API Feature representing its public contract. | **Annotated endpoint method or annotated event handler** — for request/response, the endpoint method with its API documentation header (OpenAPI annotation, JSDoc, etc.); for event-driven, the producer/consumer handler with its AsyncAPI (or equivalent schema-registry) annotation. Either serves as the living contract anchor. **That anchor carries no living-doc header yet**, so a project documented in source code cannot document an `API` Feature; a project documented in GitHub Issues or in Azure DevOps work items can. |
 
@@ -152,7 +152,7 @@ A single User Story may trigger multiple Functionalities.
 #### User Story vs Functionality — decision boundary
 
 | Dimension | User Story | Functionality |
-|---|---|---|
+| --- | --- | --- |
 | Perspective | End user observing a business outcome | Developer / component behavior |
 | Scope | Full E2E flow across one or more surfaces | Single function, method, or UI behavior |
 | AC example | "Order is confirmed and confirmation email is sent" | "Returns discounted total when a valid membership tier is applied" |
@@ -162,6 +162,7 @@ A single User Story may trigger multiple Functionalities.
 **When in doubt:** if the behavior is observable only by looking at the code or component output (not by a user clicking through the UI), it is a Functionality. If it describes what a user can do or see across one or more screens, it is a User Story.
 
 If an AC belongs to the wrong entity type, redirect:
+
 - AC too atomic / technical inside a US → move to a **Functionality**
 - AC describes a full user journey inside a FUNC → move to a **User Story**
 
@@ -172,6 +173,7 @@ If an AC belongs to the wrong entity type, redirect:
 A binary pass/fail statement that defines a verifiable condition.
 
 Each AC is:
+
 - **Atomic** — one input condition, one observable outcome
 - **Binary** — clear pass/fail; no "usually" or "typically"
 - **Single placeholder** — at most ONE `{placeholder-name}` per AC statement. If two aspects vary independently, write a separate AC for each.
@@ -192,7 +194,7 @@ AC id; neither is any foreign key such as `AC:JIRA-12-01`.
 **States** — exactly four, lowercase with underscores (the Project Profile `ac_states`):
 
 | State | Meaning |
-|---|---|
+| --- | --- |
 | `planned` | Agreed, not built yet |
 | `in_review` | Built on a branch, not yet accepted into `master` |
 | `active` | Accepted, part of the shipped solution |
@@ -201,7 +203,7 @@ AC id; neither is any foreign key such as `AC:JIRA-12-01`.
 **Version rule** — a version is required in every state except `planned`:
 
 | Form | Meaning |
-|---|---|
+| --- | --- |
 | `AC:<id> (v<x.y.z> - active)` | shipped in `v<x.y.z>` (same shape for `in_review`) |
 | `AC:<id> (v<x.y.z> - planned)` | planned for the target version `v<x.y.z>` |
 | `AC:<id> (planned)` | **backlog**: agreed, no target version yet |
@@ -276,7 +278,7 @@ Scenario: User is locked out after repeated failed logins
 **Tag format:** `@AC:<id>[/param:value]`
 
 | Param | Purpose | Example |
-|---|---|---|
+| --- | --- | --- |
 | `/aspect:<kebab-value>` | Names the declared `Aspect:` value this scenario covers | `@AC:FUNC-001-01/aspect:minimum-length` |
 | `/<placeholder-name>:<kebab-value>` | Names the declared value of the AC's keyword this scenario covers; the param is the keyword's name | `@AC:US-1-01/required-field:username-input` |
 

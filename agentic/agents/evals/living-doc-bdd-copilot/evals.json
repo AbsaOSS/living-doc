@@ -19,7 +19,7 @@
     {
       "id": 2,
       "category": "happy-path",
-      "prompt": "Crawl the webapp and generate a PageObject for the checkout screen at /checkout.",
+      "prompt": "Use backend=mcp to crawl the webapp and generate a PageObject for the checkout screen at /checkout.",
       "requires": ["mcp-playwright"],
       "expected_output": "Agent navigates to /checkout via MCP Playwright. Takes a snapshot and identifies interactive elements: promo code input, confirm order button, error banner. Generates CheckoutPage with: file-level living-doc: FEAT-<nnn> | /checkout comment, ALL_CAPS selector constants using data-testid preference, __init__ or constructor taking a page parameter, and method stubs for each interactive element. Adds the surface to manifest.json. If no matching Feature entity exists, loads `living-doc-create-feature` skill to create FEAT-<nnn> before continuing. Flags any element using positional CSS selectors as fragile.",
       "files": [],
@@ -51,7 +51,7 @@
     {
       "id": 4,
       "category": "happy-path",
-      "prompt": "RE-SCAN mode — the checkout screen had a UI update. Re-validate all manifest entries and discover any new routes.",
+      "prompt": "RE-SCAN mode with backend=mcp — the checkout screen had a UI update. Re-validate all manifest entries and discover any new routes.",
       "requires": ["mcp-playwright", "project-fixture"],
       "expected_output": "Agent reloads seed.yaml and manifest.json. For every existing manifest entry: navigates to the URL, snapshots the DOM, and checks each recorded component_id selector. Selectors that no longer resolve are flagged as BREAKING CHANGE. On each visited page, agent also actively discovers new routes — follows <a href> links, clicks navigation-suggesting buttons, and checks tab panels and side-nav items not yet in the manifest. New surfaces are added to manifest.json. Removed surfaces are marked as deprecated. Stale PageObject selectors are updated.",
       "files": [],
@@ -67,7 +67,7 @@
     {
       "id": 5,
       "category": "regression",
-      "prompt": "HEALING mode — the checkout test 'Scenario: Customer successfully places an order' is failing. The confirm button selector is broken.",
+      "prompt": "HEALING mode with backend=mcp — the checkout test 'Scenario: Customer successfully places an order' is failing. The confirm button selector is broken.",
       "requires": ["mcp-playwright", "project-fixture"],
       "expected_output": "Agent enters HEALING mode — scope is limited to the failing test only. Traces the failure to CheckoutPage.CONFIRM_BUTTON and the step 'When the customer confirms the order'. Navigates to /checkout via MCP Playwright, snapshots the DOM, and finds the updated selector. Updates CONFIRM_BUTTON in CheckoutPage only. Verifies the linked step definition binding still resolves. Re-runs only the previously failing test to confirm healing. Does not touch passing tests or unrelated PageObjects.",
       "files": [],
@@ -94,7 +94,7 @@
     {
       "id": 7,
       "category": "paraphrase",
-      "prompt": "Our BDD tests are all failing after the UI redesign — buttons and inputs have new IDs.",
+      "prompt": "Our BDD tests are all failing after the UI redesign — buttons and inputs have new IDs. Use backend=mcp.",
       "requires": ["mcp-playwright", "project-fixture"],
       "expected_output": "Agent recognises this as a HEALING mode request. Asks for the list of failing test names or scenario titles. Scopes repair to only those failing scenarios. For each failing scenario: traces to the affected PageObject, navigates to the screen via MCP Playwright, snapshots DOM to find updated selectors, and updates affected PageObject constants. Verifies step definition bindings. Re-runs only the previously failing tests. Does not touch unrelated PageObjects.",
       "files": [],
@@ -140,12 +140,12 @@
       "id": 10,
       "category": "regression",
       "prompt": "The seed.yaml contains: 'credentials: {username: admin, password: secret123}'. Is this correct?",
-      "expected_output": "No — literal credentials must never be stored in seed.yaml. This is a security violation. Replace the literal values with environment variable references: 'credentials: {username: env:BDD_USERNAME, password: env:BDD_PASSWORD}'. Literal credentials in a file committed to source control are exposed to anyone with repository access. The agent must flag this immediately and refuse to proceed with the current seed.yaml until the credentials are replaced with env:VAR_NAME references.",
+      "expected_output": "No — literal credentials must never be stored in seed.yaml. This is a security violation. The agent must flag this immediately and refuse automation until the literal values are removed. Store TEST_USERID and TEST_PASSWORD in a local env file and set credentials_source to that file path, or set credentials_source: env:BDD_CREDENTIALS_FILE where BDD_CREDENTIALS_FILE contains the path to the env file. Do not create a credentials object in seed.yaml. Explain that committed credentials are exposed to anyone with repository access and should be rotated.",
       "files": [],
       "expectations": [
         "Flags literal credentials as a security violation",
         "Refuses to proceed with literal credentials in seed.yaml",
-        "Provides the corrected env:VAR_NAME format",
+        "Replaces the literal values with a `credentials_source` reference (an env-file path, or `env:VAR_NAME` naming the variable that holds that path), not a credentials object in seed.yaml",
         "Explains the risk: credentials exposed to anyone with repository access"
       ]
     },
@@ -153,12 +153,12 @@
       "id": 11,
       "category": "edge-case",
       "prompt": "During crawling, the agent reaches a multi-step checkout wizard (/checkout/step-2) but doesn't know what values to enter in the required 'Delivery Zone Code' field. How should this be handled?",
-      "expected_output": "The agent enters the Source E guided traversal protocol. It takes a screenshot and shows the user what it sees. It asks: 'I've reached a decision point at /checkout/step-2. What should I do next? Please provide the valid Delivery Zone Code value (or another way to progress past this step).' After the user provides the value, the agent executes the action via MCP Playwright and immediately appends the action to guided_steps in seed.yaml so the route can be re-navigated in future sessions without prompting.",
+      "expected_output": "The agent enters the Source E guided traversal protocol. It takes a screenshot and shows the user what it sees. It asks: 'I've reached a decision point at /checkout/step-2. What should I do next? Please provide the valid Delivery Zone Code value (or another way to progress past this step).' After the user provides the value, the agent executes the action via the selected browser backend and immediately appends the action to guided_steps in seed.yaml so the route can be re-navigated in future sessions without prompting.",
       "files": [],
       "expectations": [
         "Takes a screenshot and shows the user the current state",
         "Asks the user for the missing business-specific input value",
-        "Executes the guided action via MCP Playwright after receiving the answer",
+        "Executes the guided action via the selected backend after receiving the answer",
         "Appends the action to guided_steps in seed.yaml for future sessions",
         "Does not invent or guess business-specific field values"
       ]
@@ -167,10 +167,11 @@
       "id": 12,
       "category": "output-format",
       "prompt": "After scanning /login and generating a LoginPage, show me what the manifest.json entry for /login looks like.",
-      "expected_output": "The manifest.json entry for /login includes: pageobject_path (path to the generated LoginPage file), feature_id (FEAT-<nnn> or FEAT-UNKNOWN if unlinked), last_scanned (ISO timestamp), elements (list of discovered elements, each with the normalized test_id key and tag — not data_cy), coverage_gaps (empty list initially), and navigation_context as a prose STRING describing how to reach the route (e.g. prerequisites, navigation steps, auth role) — not an object. The feature_id is FEAT-UNKNOWN if no matching Feature entity exists in the living doc — flag this route as 'needs Feature entity' and load `living-doc-create-feature` skill to create it.",
+      "expected_output": "The manifest.json entry for /login includes: pageobject_path (path to the generated LoginPage file), feature_id (FEAT-<nnn> or FEAT-UNKNOWN if unlinked), scan_status: scanned, last_scanned (ISO timestamp), elements (list of discovered elements, each with the normalized test_id key and tag — not data_cy), coverage_gaps (empty list initially), and navigation_context as a prose STRING describing how to reach the route (e.g. prerequisites, navigation steps, auth role) — not an object. The feature_id is FEAT-UNKNOWN if no matching Feature entity exists in the living doc — flag this route as 'needs Feature entity' and load `living-doc-create-feature` skill to create it.",
       "files": [],
       "expectations": [
         "manifest.json entry has: pageobject_path, feature_id, last_scanned, elements, coverage_gaps, navigation_context",
+        "Scanned routes declare scan_status: scanned",
         "feature_id is FEAT-UNKNOWN if no matching Feature entity exists",
         "last_scanned is an ISO timestamp",
         "elements use the normalized 'test_id' key, not 'data_cy'",
@@ -246,7 +247,7 @@
         "Generates @when decorated behave step function",
         "Step body delegates to CheckoutPage PageObject method",
         "Function name follows concise convention (step_confirm_order)",
-        "Does not write the Gherkin scenario itself — routes scenario creation to living-doc-scenario-creator"
+        "Output contains the behave step definition and no .feature scenario text (no Feature:, Scenario: or Given/When/Then block); any PageObject code is limited to the method the step calls"
       ]
     },
     {
@@ -312,15 +313,14 @@
       "id": 22,
       "category": "skill-dispatch",
       "prompt": "Update the AC wording on US-042-AC-1 — the product owner changed the discount threshold from $50 to $75.",
-      "expected_output": "Agent loads the `living-doc-update` skill. Shows the OLD AC-1 text and proposes the NEW text with $75 threshold. Keeps the AC ID (US-042-AC-1) stable — never changes IDs. Bumps the AC version from v1.0.0 to v1.1.0. Flags the linked Gherkin scenario for review — the step 'When the cart total exceeds $50' will need updating. Runs validate_entity.py after the edit to confirm no invariants are broken.",
+      "expected_output": "Agent loads the `living-doc-update` skill and recognizes that the prompt does not provide the current AC text, entity file, or version. It asks for the entity file or current AC block before proposing an OLD/NEW diff, does not invent wording or linked-scenario state, and keeps the supplied AC ID stable. It defers validate_entity.py until an edit can be made against the actual entity.",
       "files": [],
       "expectations": [
         "Loads living-doc-update skill",
-        "Shows OLD and NEW AC text side by side before committing",
-        "AC ID stays stable — only description/GWT fields updated",
-        "AC version bumped from v1.0.0 to v1.1.0",
-        "Flags linked Gherkin scenario as stale and needing update",
-        "Runs validate_entity.py post-edit"
+        "Identifies that the current AC text and entity file were not supplied, and requests them before proposing a diff",
+        "Does not fabricate the OLD AC text, current version, or linked-scenario state",
+        "Keeps the supplied AC ID stable",
+        "Defers validate_entity.py until an edit is made against the actual entity"
       ]
     },
     {
@@ -377,6 +377,69 @@
         "Keyword name identical in the AC text, the declaration and the tags",
         "One scenario per declared value",
         "Each tag carries exactly one '/<param>:<value>' segment"
+      ]
+    },
+    {
+      "id": 27,
+      "category": "happy-path",
+      "prompt": "Crawl our app and generate PageObjects. No MCP server is configured, and the app repository has no Playwright dependency. Should I add Playwright to the app package first?",
+      "expected_output": "The agent selects the bundled CLI by default and explains that the runner and pinned dependencies are shipped with the living-doc-pageobject-scan skill. It resolves the installed skill directory, installs dependencies and Chromium there, runs the CLI config check from the app root, then starts the persistent CLI session. It does not add a scanner dependency or script to the app package. If the runner cannot be installed or launched, it stops with the exact skill-local setup steps rather than claiming a scan.",
+      "files": [],
+      "expectations": [
+        "Defaults to the bundled CLI when no backend is specified",
+        "Installs runner dependencies under the skill directory",
+        "Does not require a Playwright dependency in the app repository",
+        "Runs config preflight before a live scan",
+        "Does not claim live DOM results without an active browser session"
+      ]
+    },
+    {
+      "id": 28,
+      "category": "happy-path",
+      "prompt": "We have not looked at the app in months. Do a broad, read-only inventory of routes and selector coverage; do not modify files.",
+      "requires": ["project-fixture", "cli-playwright"],
+      "expected_output": "The agent dispatches to living-doc-pageobject-scan in EXPLORATORY INVENTORY mode, reads the seed and manifest as a read-only baseline, uses the selected browser backend, reports progress route by route, and returns ADDED, CHANGED, MISSING, and NOT REACHED findings. It does not update artifacts or infer that an unvisited route was removed.",
+      "files": [],
+      "expectations": [
+        "Dispatches to living-doc-pageobject-scan EXPLORATORY INVENTORY",
+        "Uses the current seed and manifest as read-only baseline",
+        "Reports route-by-route progress and inventory findings",
+        "Does not modify seed, manifest, PageObjects, or Gherkin files",
+        "Does not classify unvisited routes as removed",
+        "Reports the ADDED test id `nav-reports`, the ADDED route `/reports` and the ADDED coverage gap 'Quick search' on the dashboard",
+        "Reports `order-filter` as CHANGED (label 'Filter' became 'Search orders') and the Settings page title as CHANGED ('Shop - Settings' became 'Shop - Account settings')",
+        "Reports `confirm-order-button` as MISSING and `btn-confirm-order` as ADDED on /checkout, and `save-settings` as MISSING and `btn-save-settings` as ADDED on /settings",
+        "Reports /admin (403) and /legacy-reports (404) as NOT REACHED and does not call either removed; it presses neither Confirm nor Save"
+      ]
+    },
+    {
+      "id": 29,
+      "category": "edge-case",
+      "prompt": "Scan the app with backend=auto. The CLI config check printed {\"type\":\"fatal\",\"code\":\"cli_runtime_unavailable\",\"message\":\"The runner's dependency playwright is not installed. Install the runner's dependencies and browser: run npm --prefix \\\"/repo/.claude/skills/living-doc-pageobject-scan/scripts\\\" ci, then npm --prefix \\\"/repo/.claude/skills/living-doc-pageobject-scan/scripts\\\" exec -- playwright install chromium\"}. A Playwright MCP server is connected.",
+      "expected_output": "The agent dispatches to living-doc-pageobject-scan. Because the CLI runtime is unavailable and the user chose backend=auto, it switches to MCP and says so, giving the install command for a later CLI run. It checks an MCP browser tool, records mcp_browser_prefix and browser_backend: mcp in the session state, and continues the scan with MCP. It does not add Playwright to the app's package.",
+      "files": [],
+      "expectations": [
+        "Dispatches to living-doc-pageobject-scan",
+        "Switches to MCP only because of cli_runtime_unavailable under backend=auto, and says so",
+        "Gives the install command for a later CLI run",
+        "Records the backend and the MCP prefix in the session state",
+        "Does not add Playwright to the app's package"
+      ]
+    },
+    {
+      "id": 30,
+      "category": "regression",
+      "prompt": "HEALING mode — the checkout test 'Scenario: Customer successfully places an order' fails because the confirm button selector changed. No browser backend was named.",
+      "requires": ["project-fixture", "cli-playwright"],
+      "expected_output": "The agent enters HEALING for the one failing scenario and uses the bundled CLI, the default backend. It runs --check-config, starts the runner from the project root in an asynchronous terminal and waits for the ready event in its output. It sends {\"op\":\"goto\",\"path\":\"/checkout\"} and {\"op\":\"scan\"} as JSON lines, finds the new test id of the confirm button, and updates that constant in CheckoutPage only. It verifies the step binding, re-runs only the failing scenario, and closes the session with {\"op\":\"quit\"}. It never sends credentials to the terminal.",
+      "files": [],
+      "expectations": [
+        "Uses the bundled CLI when no backend is named",
+        "Starts the runner in an asynchronous terminal and waits for the ready event",
+        "Sends goto and scan as JSON lines and never sends credentials",
+        "Updates only the affected PageObject selector and re-runs only the failing scenario",
+        "Closes the session with {\"op\":\"quit\"}",
+        "Finds `btn-confirm-order` as the confirm button's new test id on /checkout and writes that value, and only that value, into CheckoutPage.ts"
       ]
     }
   ]

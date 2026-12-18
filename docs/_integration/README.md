@@ -79,7 +79,7 @@ label is which repository is written down only in each folder's `env.local`.
 ## What may be committed
 
 | Item | Testbed target | Internal target |
-|---|---|---|
+| --- | --- | --- |
 | `env.local`, the copy of the runner's configuration kept with the run (the working copy, `tests/integration/.env.local`, is git-ignored) | committed | stays on the machine |
 | every `local-integration.log`: the runner's, and each component's | stays on the machine | stays on the machine |
 | `collector-gh/**/*.json`, `<view>/toolkit/**/*.json` | may be committed (public content) | stays on the machine |
@@ -253,7 +253,7 @@ Everything the report asks for is in the run's logs and its pin report. Copy it 
 rules in [What may be committed](#what-may-be-committed):
 
 | Report section | From the run |
-|---|---|
+| --- | --- |
 | 2. Targets | the runner's `target:` line in `local-integration.log` at the output root. "uncommitted changes" on any commit means the run does not count. On the target, an untracked file counts too, because the collector mines it |
 | 3. Component refs | the runner's `living-doc:`, `collector-gh:`, `toolkit:`, `generator-markdown:` and `python:` lines; each component log's `living-doc-utilities:` line; `pin-report.txt` as it is |
 | 4. Per artifact | the collector's and each view's toolkit log: each artifact's `stats.cardinality` block, the matrix's `summary:` block, and each output's `forwarded:` lines |

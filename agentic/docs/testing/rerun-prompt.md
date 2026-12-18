@@ -20,7 +20,7 @@ three marked sections, and send it.
 In a `claude --agent eval-runner` session:
 
 | You type | What happens |
-|---|---|
+| --- | --- |
 | A request to run the suite, naming no target | Full suite, every target. The agent reads this page and follows the prompt below. |
 | `<skill> [<skill> …]` | **Partial run** over the named targets only. Same protocol, same arms, same models. |
 | The filled-in prompt below | Full suite, with this run's ground facts supplied. Preferred for a baseline run. |

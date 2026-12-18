@@ -1,0 +1,12 @@
+{
+  "name": "shop-e2e",
+  "private": true,
+  "scripts": {
+    "test": "bddgen && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "dotenv": "17.4.2",
+    "playwright-bdd": "9.2.1"
+  }
+}

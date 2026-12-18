@@ -11,13 +11,14 @@ Not here: the collectors, toolkit, generators and utilities. Each lives in its o
 - Markdown: most changes are prose under `docs/`.
 - Python: standalone scripts under `tests/` and `agentic/`. No package, no `pyproject.toml`, no `Makefile`, no lint, type-check or coverage gate.
 - Bash: the runners `tests/**/*.sh` and `agentic/scripts/*.sh`.
+- Node: only the PageObject scan CLI, a Playwright runner with a lockfile in `agentic/.claude/skills/living-doc-pageobject-scan/scripts/`; its test runs in CI on Node 22. Nothing else here needs Node ([agentic/CONTEXT.md](agentic/CONTEXT.md)).
 - GitHub Actions, Python 3.14; the agentic script tests also run on 3.10.
 - Pinned externals: `living-doc-collector-gh`, `living-doc-toolkit` and `living-doc-generator-markdown` (`tests/collector/collector-pins.env`), `living-doc-utilities` (`tests/examples/requirements-examples-check.txt`). Read unpinned: `AbsaOSS/living-doc-testbed` at `master`.
 
 ## Structure
 
 | Path | Holds | Context |
-|---|---|---|
+| --- | --- | --- |
 | `docs/` | people docs, the format canon, the example corpus and its snapshots, the release go/no-go report | [docs/CONTEXT.md](docs/CONTEXT.md) |
 | `tests/` | the corpus checker (with the authoring guide's pairs and the error codes), the two collector stages, the retired-names check, the page check, the local integration runner `tests/integration/local-integration.sh` | [tests/CONTEXT.md](tests/CONTEXT.md) |
 | `agentic/` | the shipped AI authoring layer: skills, one agent, evals, eval scripts | [agentic/CONTEXT.md](agentic/CONTEXT.md) |
@@ -55,7 +56,7 @@ The canon pages in `docs/reference/` define the format; the corpus shows it; the
 ## Contracts
 
 | Contract | Canon | Enforced by |
-|---|---|---|
+| --- | --- | --- |
 | Entity headers, AC grammar `AC:<id> (v<version> - <state>)`, scenario tag `@AC:<id>[/<param>:<value>]` | `docs/reference/authoring-formats.md`, `docs/reference/glossary.md` | `tests/examples/examples_check.py`, the corpus sync obligation, the generated copies in `agentic/` |
 | Document types and views | `docs/guides/living-doc-document-types.md`; `docs/reference/rendering-rules.md` explains the views, normative in `living-doc-utilities`, and defines *What was not loaded*, which `living-doc-utilities` only maps onto warning fields | review |
 | Ecosystem frame F1–F7 and its exceptions | `docs/introduction/principles.md` | the PR template's `## Framework` box, review |
@@ -73,6 +74,7 @@ The local integration runner, `bash tests/integration/local-integration.sh [--ch
 - Every PR stays inside the frame in `docs/introduction/principles.md`, or names the row it bends and adds the exception there in the same PR.
 - Same-PR obligations: a format change in a canon page updates `docs/examples/`, and a Project Profile or `seed.yaml` change in `agentic/.claude/skills/living-doc-shared/references/agentic-formats.md` updates `docs/examples/project-profile/`; a canon change regenerates the agentic copies; a collector or toolkit pin bump regenerates `docs/examples/_expected/` and keeps the testbed stage green; a move of the checker's `living-doc-utilities` version brings the before/after pairs in `docs/guides/authoring-documentation.md` and the codes in `docs/reference/errors.md` in line with it, which `tests/examples/examples_check.py` checks ([CONTRIBUTING.md § Regenerating the collector snapshots](CONTRIBUTING.md#regenerating-the-collector-snapshots)).
 - Docs link, they don't copy. Lychee checks every link and fragment in every tracked `*.md`, hidden folders included. Every page follows [CONTRIBUTING.md § Writing documentation](CONTRIBUTING.md#writing-documentation), which `tests/docs/test_page_structure.py` checks.
+- Markdown follows markdownlint's defaults as `.markdownlint-cli2.jsonc` sets them: compact tables (`| --- |`), blank lines around lists, fences and headings. It leaves agd kit files, `docs/examples/**`, generator output and the synced canon copies alone; the copies take the canon pages' format through `sync-canon-copies.sh`.
 - Nothing from `specs/` is committed or cited: it is local planning.
 - Before changing code in any of the seven repositories, search [docs/_backlog/debt-overview.md](docs/_backlog/debt-overview.md) for the paths, symbols and codes the change touches. On a hit, read the issue and say in the PR whether the change fixes it, makes it worse or leaves it. Why the design is as it is: [docs/_archive/decisions.md](docs/_archive/decisions.md).
 - PR, branch, title and review rules: `AGENTS.md` § This project.

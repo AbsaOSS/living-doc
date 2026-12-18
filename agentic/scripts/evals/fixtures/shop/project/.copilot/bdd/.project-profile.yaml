@@ -1,0 +1,21 @@
+# Project Profile of the Shop eval fixture.
+test_id_attribute: data-testid
+
+feature_dirs:
+  user_story:    e2e/features/liv_doc_us
+  functionality: e2e/features/liv_doc_func
+
+paths:
+  bdd_artifacts:  .copilot/bdd
+  pageobjects:    e2e/pages
+  steps:          e2e/steps
+
+ac_states: [planned, in_review, active, deprecated]
+
+scenario_conventions:
+  feature_tag:        true
+  domain_tag:         true
+  suite_tags:         ["@Regression"]
+  section_banners:    false
+
+manifest_shape: object

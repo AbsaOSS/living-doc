@@ -9,7 +9,7 @@ The `living-doc-scenario-creator` skill generates Gherkin scenarios and `.featur
 The skill produces complete feature files:
 
 | Output | Description |
-|--------|-------------|
+| --- | --- |
 | **Scenarios** | One scenario per AC (or Scenario Outline for variations) |
 | **Feature file** | Header with entity ID, status, description |
 | **Traceability tags** | `@AC:` tags linking each scenario to its AC |
@@ -33,7 +33,7 @@ standalone feature file
 ## Two modes
 
 | Mode | Input | Output |
-|------|-------|--------|
+| --- | --- | --- |
 | **Entity mode** | US or Functionality with ACs | Complete feature file; all ACs → scenarios |
 | **Standalone** | Business description (no entity) | Feature file with `@AC:STANDALONE` tags |
 
@@ -53,6 +53,7 @@ standalone feature file
 ## Helper scripts
 
 One Python utility available in `skills/living-doc-scenario-creator/scripts/`:
+
 - **coverage_report.py** — generate AC coverage report showing scenario-to-AC mapping
 
 ---
@@ -60,6 +61,7 @@ One Python utility available in `skills/living-doc-scenario-creator/scripts/`:
 ## Testing Evals
 
 This skill has been validated with **22 test cases** covering:
+
 - Entity mode: US and Functionality inputs
 - Standalone mode: free-form scenarios
 - Scenario Outline generation for variations

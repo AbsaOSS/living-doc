@@ -72,7 +72,7 @@ The verdict in § 1 is the run's exit; the sign-off and the verdicts in § 9 are
 ## 2. Targets
 
 | Label | Kind | Decides the release | Target SHA (`target:` line) | Configuration |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `testbed-core` | public, `AbsaOSS/living-doc-testbed` `projects/core/` | yes | `6b9b3ec9262032518023a3cd6e9f86acf97d1f89` | [`testbed-core/env.local`](testbed-core/env.local): `TARGET=testbed`, the testbed and every component at a full commit SHA, `RELEASE_VERSION=0.1.0` |
 
 The runner's `target:` line: `testbed-core: AbsaOSS/living-doc-testbed <SHA> (<SHA>)`, the SHA above both times, the
@@ -88,7 +88,7 @@ From the runner's header in `testbed-core/local-integration.log` and each compon
 must show its configured ref, `(COLLECTOR_GH_REF=<full SHA>)` and so on, never `(pin)`, and no uncommitted change.
 
 | Runner line | `testbed-core` |
-|---|---|
+| --- | --- |
 | `living-doc:` | `a8a4cd01b55876e3abdcb0524cd450b24f26acba` |
 | `collector-gh:` | `3219c9350e96d463a456e4384b4a58a117926233` `(COLLECTOR_GH_REF=3219c9350e96d463a456e4384b4a58a117926233)` |
 | `toolkit:` | `85e94232ba3294a1c8f86644ebe56d65b9d94a20` `(TOOLKIT_REF=85e94232ba3294a1c8f86644ebe56d65b9d94a20)` |
@@ -104,7 +104,7 @@ pull request that pins the released tags. `a8a4cd0`'s own change is under `go-no
 `living-doc` line leaves out; the runner is its parent `1324e93`'s.
 
 | Label | `living-doc-utilities:` installed (collector / toolkit / generator) |
-|---|---|
+| --- | --- |
 | `testbed-core` | `0.9.0` / `0.9.0` / `0.9.0` (the toolkit's and the generator's in each view) |
 
 The pin report over the clones that ran, `testbed-core/pin-report.txt` (exit 0):
@@ -128,7 +128,7 @@ The three components pin `0.9.0`, and so does `examples-check`, this repository'
 0 on a toolkit artifact, as it reads files, not sources; that is no failure.
 
 | Label · view · artifact | `sources_configured` | `sources_failed` | `entities_skipped` | `entities` | `acceptance_criteria` | `scenarios` | `unresolved_refs` |
-|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | `testbed-core` · `doc-source` | 1 | 0 | 0 | 20 | 33 | 0 | 0 |
 | `testbed-core` · `ui-tests` | 1 | 0 | 0 | 0 | 0 | 37 | 0 |
 | `testbed-core` · inner · `generator-ready` | 0 | 0 | 0 | 20 | 33 | 0 | 0 |
@@ -156,14 +156,14 @@ release view does (AbsaOSS/living-doc-generator-markdown#53).
 **The matrix's `summary`**, from each view's `summary:` block:
 
 | Label · view | `counted_acs` | `covered_acs` | `partially_covered_acs` | `not_covered_acs` | `coverage_pct` |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | `testbed-core` · inner | 25 | 21 | 2 | 2 | 88.7 |
 | `testbed-core` · release | 25 | 21 | 2 | 2 | 88.7 |
 
 **Input warnings forwarded**, each `forwarded:` line of each view's toolkit log:
 
 | Label · view | `generator-ready` from `doc-source` | `ui-test-catalog` from `doc-source` | `ui-test-catalog` from `ui-tests` | `coverage-matrix` from `doc-source` | `coverage-matrix` from `ui-tests` |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | `testbed-core` · inner | `0 of 0 from doc-source-v1.0.0` | `0 of 0 from doc-source-v1.0.0` | `0 of 0 from ui-tests-v1.0.0` | `0 of 0 from doc-source-v1.0.0` | `0 of 0 from ui-tests-v1.0.0` |
 | `testbed-core` · release | `0 of 0 from doc-source-v1.0.0` | `0 of 0 from doc-source-v1.0.0` | `0 of 0 from ui-tests-v1.0.0` | `0 of 0 from doc-source-v1.0.0` | `0 of 0 from ui-tests-v1.0.0` |
 
@@ -173,7 +173,7 @@ release view does (AbsaOSS/living-doc-generator-markdown#53).
 `counts:` block, and `not_loaded` from its `render_manifest:` block.
 
 | Label · view · document | `input:` | `view:` | `entities` | `entities_by_type` | `acceptance_criteria` | `scenarios` | `warnings_by_code` | `not_loaded` |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `testbed-core` · inner · `technical-project-inner` | `generator-ready-v1.0.0, valid (read_artifact)` | `inner` | 20 | `DocumentedFeature=5, DocumentedFunctionality=12, DocumentedUserStory=3` | 33 | 0 | `-` | 0 |
 | `testbed-core` · inner · `ui-test-catalog-inner` | `ui-test-catalog-v1.0.0, valid (read_artifact)` | `inner` | 0 | `-` | 0 | 37 | `-` | 0 |
 | `testbed-core` · inner · `coverage-matrix-inner` | `coverage-matrix-v1.0.0, valid (read_artifact)` | `inner` | 15 | `DocumentedFunctionality=12, DocumentedUserStory=3` | 25 | 0 | `PLANNED_AC_HAS_TESTS=1, SKIPPED_SCENARIO=2` | 0 |
@@ -215,7 +215,7 @@ entity, criterion and scenario id. MS3 read the testbed at `36a0ee6`; this run r
 the merged issue it comes from and the canon statement it agrees with:
 
 | Difference from MS3 | Where | From | Canon |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `living-doc-collector-gh` `0.2.0` → `0.3.0`, `living-doc-toolkit` `0.1.0` → `0.2.0`, `utilities_version` `0.8.1` → `0.9.0` | every artifact's producer and `source_inputs` | the release pull requests (§ 1) | their canon criteria: no canon statement changes beyond their features' |
 | A `narrative` on 3 User Stories and 11 Functionalities; `FUNC-009`'s stays `null`, as its file has no description under `Feature:` | `doc-source`, `generator-ready` (11 in the release view, whose 9 Functionalities hold 8) | AbsaOSS/living-doc-utilities#238 | `living-doc-utilities` `docs/authoring/parsers.md` at `v0.9.0`: the description under `Feature:` is the entity's `narrative`, and a file with none keeps `None` |
 | The criterion `FUNC-009-03` (`active`), and 9 scenarios (28 → 37): `FUNC-009`'s 4 and `FUNC-010`'s 2, 2 of them tagged `@skip`; `FUNC-012-01`'s scenario; and `US-001`'s 2 under a `Rule:` with a `Background:` | `doc-source`, `ui-tests`, every toolkit output | AbsaOSS/living-doc-testbed#8, AbsaOSS/living-doc-testbed#10 | `living-doc` [authoring formats](../../reference/authoring-formats.md) § 1, § 3 and the scenario tag; testbed#10's canon criterion |
@@ -253,7 +253,7 @@ expects. Each code with its count and its occurrences (`path:line_no entity_id/a
 `path` and `line_no` unset, as a collector fills them), from the eight artifacts and the six documents:
 
 | Code | Count | Occurrences |
-|---|---|---|
+| --- | --- | --- |
 | `SKIPPED_SCENARIO` | 2 in each `coverage-matrix` and each coverage matrix document | `-:- FUNC-009/FUNC-009-03` "Member whose loans fail to load sees the error state" is tagged `@skip`; `-:- FUNC-010/FUNC-010-01` "Small fines add up to the cent" is tagged `@skip` |
 | `PLANNED_AC_HAS_TESTS` | 1 in each `coverage-matrix` and each coverage matrix document | `-:- FUNC-012/FUNC-012-01` the scenario "a renewed loan lists the date of each renewal" links a `planned` criterion |
 
@@ -269,7 +269,7 @@ artifact's and document's block reads `warnings: 0`, with `warnings_by_code: -`.
 ## 7. Timings and sizes
 
 | Label · view · artifact or document | `time:` | `size:` |
-|---|---|---|
+| --- | --- | --- |
 | `testbed-core` · `doc-source` | 0.93 s | 59014 bytes |
 | `testbed-core` · `ui-tests` | 0.99 s | 47060 bytes |
 | `testbed-core` · inner · `generator-ready` | 0.93 s | 75983 bytes |
@@ -299,7 +299,7 @@ No candidate has a defect. Two earlier runs over the same candidates stopped on 
 under #177 on the go/no-go branch, and the next run replaced it, with no new candidate:
 
 | # | Found on | Description | Issue link | State |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | run `20261127T091315Z`, at `living-doc` `5f61315` | The strict pin report failed on a minor skew: the corpus checker pinned `living-doc-utilities` `0.8.1`, the components `0.9.0`. The chain had passed; the testbed checks did not run. | [#177](https://github.com/AbsaOSS/living-doc/issues/177) | fixed in `living-doc` `6c55cf6`: the checker pins `0.9.0`, with the guide's and the error codes' pages in line |
 | 2 | run `20261127T092236Z`, at `living-doc` `6c55cf6` | Everything passed, but the `living-doc` line read `(uncommitted changes)`: the runner cleared `v0.1.0`'s committed files in its output root before it took that line, so the run could not count. | [#177](https://github.com/AbsaOSS/living-doc/issues/177) | fixed in `living-doc` `1324e93`: the `living-doc` line leaves the output root out |
 
@@ -309,7 +309,7 @@ What is read is each of the six documents under `testbed-core/<view>/generator-m
 yes or no.
 
 | View | Document | Verdict | What was read (one sentence) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | inner | `technical-project-inner.md` | yes | The 20 entities and their 33 criteria in every state, from `active` to `planned`, opening with one overview table per entity type, each entity's criteria as a table, in ascending ID order. |
 | inner | `ui-test-catalog-inner.md` | yes | The 3 User Stories and 10 Functionalities the tests link, each criterion with its state and tests, then the 37 scenarios by feature file with their steps, and `site-is-up.feature`'s 2 tests counted as linking no criterion. |
 | inner | `coverage-matrix-inner.md` | yes | The totals, 88.7 % over 25 counted criteria (21 covered, 2 partly, 2 not), one table per entity type, the planned work (5 criteria: 2 in the backlog, 3 for `v1.2.0`), and each of the 15 entities' rows. |

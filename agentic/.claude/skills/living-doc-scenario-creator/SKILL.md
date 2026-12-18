@@ -31,7 +31,7 @@ license: Apache-2.0
 ## Two modes
 
 | Mode | When to use |
-|---|---|
+| --- | --- |
 | **Entity mode** | A User Story or Functionality entity exists - generate full feature file with header, `@AC:` tags, and step bodies. |
 | **Standalone mode** | No US/FUNC entity - write Gherkin directly from business descriptions. Use `@AC:STANDALONE` as tag; `gherkin-living-doc-sync` will note it but not flag a traceability gap. |
 
@@ -42,6 +42,7 @@ license: Apache-2.0
 ### Step 1 — Read the entity
 
 Load the User Story or Functionality. Confirm:
+
 - ID follows `US-<nnn>` or `FUNC-<nnn>` format.
 - Which ACs are `active` (eligible for generation).
 - ACs are atomic — one input condition, one observable outcome.
@@ -62,7 +63,7 @@ An AC is uncovered if no `.feature` file carries `@AC:<id>`. Use `living-doc-gap
 **If a scenario already exists for an AC**, apply this policy:
 
 | Existing scenario state | Action |
-|---|---|
+| --- | --- |
 | Matches AC intent; GWT correct | **Skip** — record `already covered` in the coverage report |
 | Step text stale or AC description changed | **Update** - rewrite GWT in-place; keep `@AC:` tag and title stable |
 | Tagged `@deprecated` or `@review-needed` | **Propose replacement** — draft new scenario; confirm with user before overwriting |
@@ -73,6 +74,7 @@ An AC is uncovered if no `.feature` file carries `@AC:<id>`. Use `living-doc-gap
 For each `active` AC, output `# AC:` comment, `@AC:` tag, `Scenario:` title, and full Given/When/Then step bodies. Emit scenarios in **ascending AC-id order**, grouped under section banners (happy day before negative), so re-generation is byte-stable.
 
 **Scenario title by AC type:**
+
 - `happy_path` → `Scenario: <positive outcome>`
 - `error` → `Scenario: <US title> — <error condition>`
 - `alternative` → `Scenario: <US title> — <alternative path>`
@@ -133,11 +135,12 @@ AC tag prefix matches the parent entity: `@AC:US-<n>-<nn>` for User Story, `@AC:
 **Feature file types:**
 
 | Type | Location (default) | Feature block |
-|---|---|---|
+| --- | --- | --- |
 | User Story (E2E) | `<feature_dirs.user_story>/us-<nnn>-<kebab>.feature` (e.g. `features/liv_doc_us/`) | `Feature: <US title>` with As-a/I-can/so-that + `@US_ID:US-<n>` |
 | Functionality | `<feature_dirs.functionality>/func-<nnn>-<kebab>.feature` (e.g. `features/liv_doc_func/`) | `Feature: <Feature name> - <Functionality name>` + `@FUNC_ID:FUNC-<nnn>` — the Functionality entity's `name` already has this canonical form (e.g. `Login Page - Validate Password Strength`), so use it as-is; never prefix the Feature name a second time |
 
 **Feature-level and scenario tags** (when `scenario_conventions` enables them in the profile):
+
 - Feature-level: the entity tag (`@US_ID:US-<n>` / `@FUNC_ID:FUNC-<nnn>`) plus an optional domain tag, e.g. `@domain_create`.
 - Scenario-level: the `@AC:<id>` tag(s), plus optional suite tags such as `@Regression`.
 - Section banners may group scenarios, e.g. `# *** Happy day scenarios ***` and `# *** Negative scenarios ***`.
@@ -236,6 +239,7 @@ its exit code, so report its figures, never present this template as its verbati
 tags after zero-padding the parent id: `@AC:US-10-02` counts for `AC:US-010-02`.
 
 Coverage-report closeout rules:
+
 - If any `active` AC is not covered, say **`Exits with code 1.`** and label each `❌ NOT COVERED` row as **scenario generation queue input** (for example `❌ NOT COVERED — add to scenario generation queue`). Also include a summary line such as `Summary: Active ACs: 2. Covered by scenarios: 0. Gaps: 2.`
 - If every `active` AC is covered, say **`Exits with code 0.`** and list the real `.feature` file name(s) inline under each covered AC entry (for example `✅ covered (us-007-place-an-online-order.feature)`). Include a summary line in the form `Active/Implemented ACs: 3. Covered by scenarios: 3 (100%). Gaps: 0.`
 - When the features directory is empty, report every `active` AC as `❌ NOT COVERED`; do not invent placeholder scenarios or coverage.
@@ -337,7 +341,7 @@ Then the response status is 201
 ### GWT keyword rules
 
 | Keyword | Purpose | Rule |
-|---|---|---|
+| --- | --- | --- |
 | **Given** | System state before the action | Preconditions only — no actions, no assertions |
 | **When** | The action the actor takes | Exactly one meaningful action per scenario |
 | **Then** | Observable outcome | Assertions only — no actions |
@@ -368,6 +372,7 @@ Use only when every scenario in the file shares the precondition. Keep to 3 step
 When the feature-level `preconditions:` block is present, use it as the `Background` — one `Given` step per bullet. If an individual AC has AC-level `preconditions:`, extend the Background with those additional `Given` steps **only for that scenario** — do not apply AC-level preconditions to other scenarios in the file. This keeps scenarios independent and makes AC-level constraints visible in the scenario itself rather than the file-wide Background.
 
 **Example:** Feature-level preconditions (Background for all scenarios):
+
 ```gherkin
 # preconditions:
 #   - User is logged in
@@ -388,7 +393,7 @@ Scenario: Admin can create a new user
 ### Anti-patterns
 
 | Anti-pattern | Fix |
-|---|---|
+| --- | --- |
 | UI selectors in steps (`I click the "Submit" button`) | Domain action (`the customer submits the order`) |
 | Imperative style (`I enter "alice@example.com" in Email field`) | Declarative (`the customer logs in as Alice`) |
 | Multiple `When` per scenario | Split into separate scenarios |
@@ -419,7 +424,7 @@ Output all generated Gherkin in a single fenced `gherkin` code block — startin
 ## Out-of-scope routing
 
 | Request | Correct skill |
-|---|---|
+| --- | --- |
 | Implementing step definition code | `gherkin-step` |
 | Writing unit tests | Use your project's test framework directly |
 | Syncing `@AC:` tags and traceability in existing feature files | `gherkin-living-doc-sync` |

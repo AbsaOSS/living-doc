@@ -7,7 +7,7 @@
 ## What it does
 
 | Task | When to use |
-|---|---|
+| --- | --- |
 | Explore a web app | Crawl and map UI surfaces; discover Features from the live application |
 | Generate PageObjects | Create or update PageObject classes from discovered UI surfaces |
 | Generate Gherkin scenarios | Cover User Story ACs with `.feature` files and linked step definitions |
@@ -41,7 +41,7 @@
 The agent uses two persistent files:
 
 | File | Purpose |
-|---|---|
+| --- | --- |
 | `seed.yaml` | Business Seed — base URL, credentials (env refs), known routes, guided traversal steps |
 | `manifest.json` | Exploration Manifest — all discovered surfaces with Feature name, URL, component IDs, and PageObject path |
 
@@ -60,13 +60,13 @@ These files can live anywhere in the repository. On each session start, the agen
 - **Exploration Manifest:** `<relative-path>/manifest.json`
 ```
 
-**Credential safety:** Credentials in `seed.yaml` must always use `env:VAR_NAME` — never literal values.
+**Credential safety:** `seed.yaml` never holds credential values. `credentials_source` names a local env file, or `env:VAR_NAME`, a variable holding that file's path; the scan CLI takes `TEST_USERID` and `TEST_PASSWORD` from the environment first and from that file for what is missing. Use a dedicated test account.
 
 ```yaml
 app:
   name: My Application
   base_url: https://your-app.example.com
-  auth_entry_path: /login
+  auth_entry_path: /dashboard  # landing route after login; the app redirects it to its login
 credentials_source: env:BDD_CREDENTIALS  # or .env.test file path
 test_id_attribute: data-cy
 business_domains:
@@ -93,7 +93,7 @@ guided_steps: []  # populated during guided traversal
 Collects sources A–E to build `seed.yaml`:
 
 | Source | What the agent collects |
-|---|---|
+| --- | --- |
 | A — Living doc catalog | Feature names, US titles, AC texts, route mappings |
 | B — Sitemap / route config | URL paths from Angular router, React Router, or `sitemap.xml` |
 | C — OpenAPI / Swagger spec | REST endpoint paths, mapped to UI screens where obvious |
@@ -102,7 +102,7 @@ Collects sources A–E to build `seed.yaml`:
 
 ### Iterative exploration
 
-The agent navigates the live application via MCP Playwright, snapshots pages, identifies UI surfaces, and builds `manifest.json`. Exploration continues until a coverage plateau — no new surfaces in the last full iteration.
+The agent navigates the live application through the bundled scan CLI (or MCP Playwright when `backend=mcp` is selected), snapshots pages, identifies UI surfaces, and builds `manifest.json`. Exploration continues until a coverage plateau — no new surfaces in the last full iteration.
 
 If the agent hits an auth wall, multi-step wizard, CAPTCHA, or a form it cannot progress due to missing business knowledge (unknown valid input values, required lookup codes, business-specific field formats):
 
@@ -123,7 +123,7 @@ After exploration:
 ### Maintenance
 
 | Mode | When | What the agent does |
-|---|---|---|
+| --- | --- | --- |
 | **RE-SCAN** | New feature shipped or UI refactored | Full re-crawl of every manifest path plus active discovery of new routes (links, buttons, tabs, wizard steps); updates manifest; generates new scenarios for new ACs |
 | **HEALING** | Tests failing due to selector drift | Scoped to failing tests only — navigates affected pages; identifies updated selectors; repairs PageObjects and step bindings; re-runs only the previously failing tests to confirm |
 | **REMOVE** | Feature deprecated or deleted | Identifies linked `.feature` files, steps, and PageObjects; confirms before deleting; loads `living-doc-update` to complete catalog deprecation |
@@ -135,7 +135,7 @@ After exploration:
 `living-doc-gap-finder` is used in two directions within the same agent:
 
 | Direction | What it finds |
-|---|---|
+| --- | --- |
 | **Top-down** (catalog operations) | Missing documentation entities (Features, User Stories, Functionalities not yet in the catalog) |
 | **Bottom-up** (automation operations) | ACs that exist in the catalog but have no linked Gherkin scenario |
 
@@ -144,7 +144,7 @@ After exploration:
 ## Skills used
 
 | Skill | Purpose |
-|---|---|
+| --- | --- |
 | `living-doc-pageobject-scan` | Discover, create, and maintain PageObject classes; Business Seed assembly and webapp crawl; RE-SCAN and HEALING for selector drift |
 | `living-doc-scenario-creator` | Generate full Gherkin feature files (header + scenarios + step bodies) from ACs |
 | `living-doc-gap-finder` | Find catalog gaps (top-down) and ACs with no linked scenario (bottom-up) |
@@ -162,7 +162,7 @@ No cross-agent handoffs needed. This agent owns both catalog and automation laye
 For concerns outside this agent's scope:
 
 | Concern | Owner |
-|---|---|
+| --- | --- |
 | Unit and integration tests | Your project's existing test tooling / test owners (not provided by this toolkit) |
 | CI quality gates and linting | Your project's CI pipeline (not provided by this toolkit) |
 

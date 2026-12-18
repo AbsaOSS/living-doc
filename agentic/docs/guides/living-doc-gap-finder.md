@@ -9,7 +9,7 @@ The `living-doc-gap-finder` skill audits your living documentation catalog for c
 The skill scans your catalog and reports gaps:
 
 | Output | Description |
-|--------|-------------|
+| --- | --- |
 | **Gap categories** | UNTESTED_AC, PARTIALLY_TESTED_AC, UNDOCUMENTED_SURFACE, ORPHAN_TEST, FEATURE_WITHOUT_USER_STORY, STALE_REFERENCE, etc. |
 | **Prioritization** | Ranks by business impact (critical flows first) |
 | **Remediation routing** | Points to the right skill to fix each gap |
@@ -35,7 +35,7 @@ audit living doc
 ## Two modes
 
 | Mode | When |
-|------|------|
+| --- | --- |
 | **AUDIT** | Full inventory of what's missing; periodic review |
 | **PLAN** | Bootstrap new coverage from UI surfaces (via PageObject scan) |
 
@@ -54,6 +54,7 @@ audit living doc
 ## Helper scripts
 
 One Python utility available in `skills/living-doc-gap-finder/scripts/`:
+
 - **compute_gaps.py** — analyze catalog and compute missing coverage with prioritization
 
 ---
@@ -61,6 +62,7 @@ One Python utility available in `skills/living-doc-gap-finder/scripts/`:
 ## Testing Evals
 
 This skill has been validated with **16 test cases** covering:
+
 - AUDIT mode: full gap inventory
 - PLAN mode: bootstrap from UI surfaces
 - Gap categorization and prioritization

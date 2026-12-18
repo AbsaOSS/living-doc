@@ -1,0 +1,16 @@
+{
+  "name": "living-doc-pageobject-scan-cli",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test bdd-rescan-cli.test.mjs"
+  },
+  "dependencies": {
+    "dotenv": "17.4.2",
+    "js-yaml": "4.3.3",
+    "playwright": "1.66.0"
+  }
+}

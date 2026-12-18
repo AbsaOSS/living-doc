@@ -32,7 +32,7 @@ A repository does not have to adopt all three entity types. Pick the depth that 
 structure the team wants to maintain — each scope is a superset of the one above it:
 
 | Scope | Headers you maintain | What it gives you |
-|---|---|---|
+| --- | --- | --- |
 | **User Stories only** | User Story feature file headers | Business requirements and their end-to-end acceptance criteria, tracked by version and status. No mapping to concrete system surfaces. |
 | **User Stories + Features** | + Feature (PageObject) file headers | Every User Story is traced to the UI/API surfaces that satisfy it. Surfaces with no User Story and uncovered User Stories show up in gap reports. |
 | **User Stories + Features + Functionalities** | + Functionality feature file headers | Full atomic-behavior coverage: each surface is broken into fast-testable Functionalities, each with its own ACs and system-test scenarios. |
@@ -95,7 +95,7 @@ entity; the release view never does (see
 **`.feature` header** — levels counted after `# `; the template levels are the canonical ones:
 
 | Line | Level |
-|---|---|
+| --- | --- |
 | Entity key (`status:`, `business_value:`, …) and `acceptance_criteria:` | 0 |
 | Item of an entity bullet field | deeper than its key (template: 2) |
 | Criterion header `AC:<id> (…)` — every one at the same level | 2 |
@@ -106,7 +106,7 @@ entity; the release view never does (see
 **PageObject header** — levels counted after ` * `:
 
 | Line | Level |
-|---|---|
+| --- | --- |
 | Key (`route:`, `purpose:`, `notes:`, …) | the banner's base level |
 | Item under a key (the `notes:` items) | deeper than the key |
 | Wrapped value (the cross-reference `purpose:`) | deeper than the key; the value column is the usual choice |
@@ -225,7 +225,7 @@ Feature: <US Title>
 **Header fields:**
 
 | Field | Required | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `# source:` | Optional | Link to the original issue tracker entry or the pre-BDD living doc location |
 | `# status:` | Yes | `planned` · `in_review` · `active` · `deprecated` (lowercase with underscores per profile `ac_states`). A User Story always carries an authored status. |
 | `# deprecated_at:` | Optional | Date the User Story was deprecated; authored with `status: deprecated` |
@@ -258,7 +258,7 @@ Every PageObject file opens with a living-doc header block. Use this format so e
 ### Required fields
 
 | Field | Canonical values |
-|---|---|
+| --- | --- |
 | `surface_type` | `UI` — a PageObject is the test abstraction for a UI surface only (see [Glossary — Feature](https://github.com/AbsaOSS/living-doc/blob/master/docs/reference/glossary.md#feature)); an API surface has no PageObject and [carries no header here](https://github.com/AbsaOSS/living-doc/blob/master/docs/reference/glossary.md#feature) |
 | `route` | URL path — use `{param}` for dynamic segments |
 | `owners` | Team name(s), comma-separated |
@@ -271,7 +271,7 @@ Every PageObject file opens with a living-doc header block. Use this format so e
 **Optional fields:**
 
 | Field | When |
-|---|---|
+| --- | --- |
 | `feature_dependencies` | The surface calls a documented `API` Feature — `FEAT-<nnn>` IDs, comma-separated. Any Feature may carry it, `UI` or `API`; each target must be an `API` Feature. Only the caller writes it; the reverse direction is not authored. Omit the key when the Feature calls nothing — there is no `none` value. See [Glossary — Feature](https://github.com/AbsaOSS/living-doc/blob/master/docs/reference/glossary.md#feature). |
 | `wizard-steps` | Multi-step wizard UI — list the named steps in order |
 | `stub-reason` | The surface is documented but not yet fully instrumented — one-to-two sentence statement of **why**; treated as tech-debt resolvable by instrumenting the template and re-scanning. Its presence *is* the marker; there is no status value for this. |
@@ -284,7 +284,7 @@ Every PageObject file opens with a living-doc header block. Use this format so e
 A PageObject file uses one of two formats depending on whether it is the **primary surface owner** or a **secondary file** that implements part of a surface already owned elsewhere.
 
 | Situation | Format |
-|---|---|
+| --- | --- |
 | One PageObject = one distinct navigable surface (URL or modal) | **Full header** |
 | Multiple PageObjects share one URL (e.g. wizard steps, sub-pages, dialogs) — one file is the primary owner, the others are implementation helpers | **Cross-reference header** — secondary files only |
 
@@ -320,7 +320,7 @@ A PageObject file uses one of two formats depending on whether it is the **prima
 **Cross-reference header required fields:**
 
 | Field | Canonical values |
-|---|---|
+| --- | --- |
 | `parent-feat` | `FEAT-<nnn>` — ID of the primary Feature that owns this surface. **Required.** |
 | `route` | URL path of this specific sub-surface — use `{param}` for dynamic segments |
 | `owners` | Team name(s), comma-separated |
@@ -380,7 +380,7 @@ defines `manifest.json`. (Without the scan workflow, none of these rows apply: t
 produced, and the header stays clean by default.)
 
 | Information type | Correct location | NOT in |
-|---|---|---|
+| --- | --- | --- |
 | Missing `data-cy` attributes discovered during a scan | `manifest.json` → `coverage_gaps[]` | Header or class JSDoc |
 | Reason a surface is not yet fully instrumented | Header field `stub-reason:` (one or two lines) | Free-text NOTE block |
 | Proposed `data-cy` names for missing elements | `manifest.json` → `coverage_gaps[].suggested_test_id` (normalized; maps to root `test_id_attribute`) | Header or class body |
@@ -398,6 +398,7 @@ A surface carrying `stub-reason:` is **not in a permanent state** — it is a li
 3. Remove `stub-reason:` — the surface is instrumented.
 
 `stub-reason:` records the factual state at time of discovery (≤ two lines). The value must be free of:
+
 - internal tool or file references (e.g. `issue-missing-data-cy.md`)
 - data-cy attribute names or implementation detail
 - action items ("raise with dev team", "will resolve once…")
@@ -408,7 +409,7 @@ A surface carrying `stub-reason:` is **not in a permanent state** — it is a li
 ### Common mistakes
 
 | Anti-pattern | Correct |
-|---|---|
+| --- | --- |
 | `type: screen` | `surface_type: UI` |
 | `owner: Team` | `owners: Team` (plural key) |
 | `status:` on a PageObject header (any value) | Remove it — a surface has no status; a Feature's state is derived from its Functionalities |
@@ -493,7 +494,7 @@ Feature: <Feature Name> - <Functionality Name>
 **Header fields:**
 
 | Field | Required | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `# source:` | Optional | Link to the original issue tracker entry or the pre-BDD living doc location |
 | `# status:` | Yes | `planned` · `in_review` · `active` · `deprecated` (lowercase with underscores per profile `ac_states`). A Functionality always carries an authored status. |
 | `# deprecated_at:` | Optional | Date the Functionality was deprecated; authored with `status: deprecated` |
@@ -512,7 +513,7 @@ Feature: <Feature Name> - <Functionality Name>
 **`func_type` values:**
 
 | Value | What it documents | PageObject anchor |
-|---|---|---|
+| --- | --- | --- |
 | `component_state` | Visible state of elements on load (presence, enabled/disabled, default text) AND what a data-bound component renders per data state (populated, empty, error) | `constructor` locators, data-bearing locators |
 | `component_action` | Observable response within a self-contained component to an internal interaction — no discrete button, no system-level side effect (e.g. live search, autocomplete, accordion, carousel, tab content) | Component input/state locators |
 | `button_action` | Observable outcome(s) after a specific discrete control is triggered — may span multiple resulting steps (e.g. redirect, entity created, dialog opened) | `btn-*` locators |
@@ -568,7 +569,7 @@ the example corpus show each entity in it.
 - Anything outside this heading set is treated as free prose and ignored by the miner.
 
 | Entity | Required headings | Optional headings |
-|---|---|---|
+| --- | --- | --- |
 | User Story | `## Description`, `## Status`, `## Business Value`, `## Acceptance Criteria` | `## Preconditions`, `## Not In Scope`, `## Deprecated At`, `## Deprecation Reason`, `## Superseded By`, `## Notes` |
 | Feature | `## Description`, `## Surface Type`, `## Owners`, `## User Stories`, `## Functionalities` | `## External Dependencies`, `## Feature Dependencies`, `## Deprecation Reason`, `## Superseded By`, `## Notes` |
 | Functionality | `## Description`, `## Status`, `## Parent Feature`, `## Func Type`, `## Acceptance Criteria` | `## Rationale`, `## Preconditions`, `## Not In Scope`, `## Deprecated At`, `## Deprecation Reason`, `## Superseded By`, `## Notes` |

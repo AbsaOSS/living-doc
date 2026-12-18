@@ -24,6 +24,23 @@ find agentic/.claude/skills -type f -name "test_*.py" | sort | xargs -n1 python
 > `__test__ = False`, so `pytest` collects none of them and reports success. Use the command
 > above, which is what CI runs.
 
+The bundled PageObject scan CLI has its own Node test, which drives a real Chromium against two
+local HTTP servers, so it needs no network. Install the skill-local package from its lockfile and
+the browser, then run it from the repository root:
+
+```bash
+npm --prefix agentic/.claude/skills/living-doc-pageobject-scan/scripts ci
+npm --prefix agentic/.claude/skills/living-doc-pageobject-scan/scripts exec -- playwright install chromium
+npm --prefix agentic/.claude/skills/living-doc-pageobject-scan/scripts test
+```
+
+This installs dependencies inside the skill directory, whose `.gitignore` keeps `node_modules/`
+out of git; consuming projects do not add them to their application package. After changing a
+dependency in its `package.json`, commit the regenerated `package-lock.json` with it.
+
+One test opens a headed browser: on Linux without a display, run the test under `xvfb-run -a`, as CI
+does, or it is skipped.
+
 They must pass on **Python 3.10** as well as 3.14: 3.10 is the floor `living-doc-utilities`
 declares, and a skill's scripts run under whatever interpreter the user's project has.
 
@@ -49,12 +66,13 @@ agd check
 ```
 
 It fails on an error in `packs.txt` and warns about every file in no pack. Under `.claude/` and
-`.github/` only `evals/` and `test_*.py` stay out, and the gap finder's worked example
+`.github/` only `evals/` and the tests (`test_*.py`, `*.test.mjs`) stay out, and the gap finder's worked example
 `evals/files/catalog-snapshot.json` is in its pack because its `SKILL.md` names it.
 
-CI (`.github/workflows/agentic-tests.yml`) runs all four: the script tests on 3.10 and 3.14, the
-skill-format validation, a canon-copy check that fails when a committed copy differs from what
-the script generates for that commit, and the pack check, which fails on any other file in no pack.
+CI (`.github/workflows/agentic-tests.yml`) runs all five: the Python script tests on 3.10 and
+3.14, the bundled CLI test on Node 22, the skill-format validation, a canon-copy check that fails
+when a committed copy differs from what the script generates for that commit, and the pack check,
+which fails on any other file in no pack.
 
 ## Testing a skill or the agent
 
@@ -94,10 +112,10 @@ The aim is not a passing score. It is a version of these skills and this agent t
 relied on by an author who will never read an eval result.
 
 | What you changed | What to re-run |
-|---|---|
+| --- | --- |
 | A skill's `SKILL.md` body | that skill's body evals |
 | A skill's `description:` | that skill's trigger evals |
-| A script under a skill's `scripts/` | that script's `test_*.py`, then the owning skill's body evals |
+| A script under a skill's `scripts/` | its focused script tests (`test_*.py` or skill-local package test), then the owning skill's body evals |
 | `living-doc-shared/lib/ac_tag.py` | `gherkin-living-doc-sync`, `living-doc-scenario-creator`, `living-doc-update` |
 | `living-doc-shared/lib/living_doc_id.py` | `gherkin-living-doc-sync`, `living-doc-update` and the three `living-doc-create-*` skills |
 | `living-doc-shared/references/agentic-formats.md` | `living-doc-pageobject-scan` (it owns the Project Profile, `seed.yaml` and `manifest.json` flows) |
@@ -147,7 +165,7 @@ For a change to the agent:
 For any change here:
 
 - [ ] The script tests pass on 3.10 and 3.14
-- [ ] `agd check` shows no file in no pack under `.claude/` or `.github/` except `evals/` and `test_*.py`
+- [ ] `agd check` shows no file in no pack under `.claude/` or `.github/` except `evals/`, `test_*.py` and `*.test.mjs`
 - [ ] The PR's release notes name each manual step for a project that installed the layer with agd:
       a removed or renamed pack or file, or a change to the agent's `tools:` line
 - [ ] If a canon page changed, the copies are regenerated in the same commit

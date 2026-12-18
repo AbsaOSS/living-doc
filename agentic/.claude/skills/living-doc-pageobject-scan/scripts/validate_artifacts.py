@@ -52,6 +52,10 @@ CREDENTIAL_LEAK_RE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 
+LOGIN_TEST_IDS_RE = re.compile(r"^\s*login_test_ids\s*:\s*(?:#.*)?$")
+# A direct child of login_test_ids that names a test id: one of its three keys and a plain token as the value.
+LOGIN_TEST_ID_RE = re.compile(r"^\s*(?:username|password|submit)\s*:\s*([\"']?)[A-Za-z0-9_.:-]+\1\s*(?:#.*)?$")
+
 
 def _default_schema_dir() -> Path:
     return (Path(__file__).resolve().parent / ".." / ".." / "living-doc-shared" / "references" / "schemas").resolve()
@@ -77,7 +81,21 @@ def _schema_errors(document: dict, schema: dict) -> list[str]:
 
 def _seed_credential_errors(path: Path) -> list[str]:
     errors = []
+    # app.login_test_ids.username/password/submit name test ids, not credentials. Only those direct children with
+    # a plain token value are skipped; a value such as "S3cret!", another key or a deeper line is still checked.
+    login_ids_indent = None
+    child_indent = None
     for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        indent = len(line) - len(line.lstrip())
+        if login_ids_indent is not None and line.strip() and indent <= login_ids_indent:
+            login_ids_indent = None
+        if login_ids_indent is None and LOGIN_TEST_IDS_RE.match(line):
+            login_ids_indent, child_indent = indent, None
+            continue
+        if login_ids_indent is not None and line.strip():
+            child_indent = child_indent if child_indent is not None else indent
+            if indent == child_indent and LOGIN_TEST_ID_RE.match(line):
+                continue
         if CREDENTIAL_LEAK_RE.match(line):
             errors.append(
                 f"line {lineno}: inline credential literal detected — reference via "

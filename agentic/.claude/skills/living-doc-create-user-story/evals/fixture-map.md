@@ -3,13 +3,13 @@
 ## Fixture files
 
 | File | Description |
-|---|---|
+| --- | --- |
 | `evals/files/incomplete-user-story.json` | User Story US-042 (password reset) with only a happy-path AC — missing error and alternative paths |
 
 ## Eval to fixture mapping
 
 | Eval ID | Category | Fixture file(s) | Coverage |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | happy-path | _(none — conversational elicitation)_ | Full elicitation workflow: actor → narrative → Feature → ACs → completeness check → output |
 | 2 | happy-path | `incomplete-user-story.json` | Completeness check: detects missing error + alternative ACs |
 | 3 | happy-path | _(none)_ | Anti-pattern: invalid actor ("the system") |
@@ -28,7 +28,7 @@
 18 entries: 13 `should_trigger=true`, 5 `should_trigger=false`
 
 | Routes to | Query count |
-|---|---|
+| --- | --- |
 | living-doc-create-feature | 1 |
 | living-doc-create-functionality | 1 |
 | living-doc-scenario-creator | 2 |

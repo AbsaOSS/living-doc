@@ -1,0 +1,40 @@
+# Business Seed — last verified 2026-06-01 (Shop 1.4.0)
+
+app:
+  name: Shop
+  base_url: http://127.0.0.1:7317
+  auth_entry_path: /auth/dashboard
+  login_path: /login
+  auth_marker_test_ids: [user-menu-button]
+
+credentials_source: .env.playwright       # holds TEST_USERID / TEST_PASSWORD of the shop test user
+
+test_id_attribute: data-testid
+
+business_domains:
+  - name: Authentication
+    route_prefix: /login
+    feature_id: FEAT-001
+  - name: Dashboard
+    route_prefix: /auth/dashboard
+    feature_id: FEAT-002
+  - name: Orders
+    route_prefix: /orders
+    feature_id: FEAT-003
+  - name: Checkout
+    route_prefix: /checkout
+    feature_id: FEAT-004
+  - name: Settings
+    route_prefix: /settings
+    feature_id: FEAT-005
+  - name: Reports
+    route_prefix: /legacy-reports
+    feature_id: FEAT-006
+  - name: Administration
+    route_prefix: /admin
+    feature_id: FEAT-UNKNOWN
+    note: "Not scanned: the shopper role has no access."
+
+user_roles:
+  - role: shopper
+    description: Default E2E test user — places orders, no administration rights

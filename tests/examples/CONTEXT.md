@@ -20,7 +20,7 @@ The corpus checker `examples_check.py` (its rules: the module docstring), which 
 ## Mutation patterns
 
 | Need | Pattern | Example |
-|---|---|---|
+| --- | --- | --- |
 | a rule must fire | strip, replace or insert one line, assert the finding names the file and the offending field, tag or id | `test_missing_required_header_field_fails`, `test_undeclared_ac_tag_fails`, `test_pageobject_status_field_fails` |
 | an allowed variant must pass | apply the variant, assert no finding names the file | `test_pageobject_stub_reason_is_optional`, `test_backlog_ac_without_version_is_accepted` |
 | a required file | delete it, assert the finding names its path | `test_missing_project_profile_fails` |

@@ -60,7 +60,7 @@ flowchart LR
 ## Stage responsibilities
 
 | Stage | Project(s) | Responsibility |
-|---|---|---|
+| --- | --- | --- |
 | Collect | `collector-gh`; `collector-ad` (planned) | Read one source system — source code today; issues, labels and work items are planned — and emit JSON. |
 | Shared model | `utilities` | Define the contracts and the authoring-format parsers every other project imports, so collector output and generator input agree on shape. |
 | Normalize | `toolkit` | Take the collector output of the project's one documentation source, and its tests, and produce the canonical file a generator reads. A pipeline never merges two documentation sources ([one documentation source per pipeline](https://github.com/AbsaOSS/living-doc-utilities/blob/master/docs/contracts/pipeline-rules.md#one-project-one-pipeline-one-documentation-source)). |

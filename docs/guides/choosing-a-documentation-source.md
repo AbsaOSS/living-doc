@@ -27,7 +27,7 @@ ID must mean one entity everywhere it appears.
 - Why colliding IDs cannot be reconciled after mining: [Glossary — ID uniqueness](../reference/glossary.md#id-uniqueness).
 
 | Source | Mined by | Status |
-|---|---|---|
+| --- | --- | --- |
 | Headers in source code: User Stories and Functionalities in `.feature` files, Features in PageObjects | `living-doc-collector-gh`, `doc-source` mode | Available |
 | GitHub issues labelled as User Story, Feature or Functionality | `living-doc-collector-gh`, `doc-issues` mode | Planned |
 | Azure DevOps work items | `living-doc-collector-ad` | Planned |

@@ -58,6 +58,11 @@ def test_a_page_matching_the_open_issues_has_no_finding():
     assert check(LISTS + EPIC + DEBT) == []
 
 
+def test_a_compact_separator_row_is_no_table_row():
+    """markdownlint writes the separator as `| --- |`; it is the table's separator, not a malformed row."""
+    assert check(LISTS.replace("|---|---|---|---|", "| --- | --- | --- | --- |") + EPIC + DEBT) == []
+
+
 def test_an_open_issue_without_a_row_is_a_finding():
     assert check(LISTS + EPIC) == ["living-doc-toolkit#118: open tech-debt or epic issue without a row"]
 

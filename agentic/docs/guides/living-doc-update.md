@@ -9,7 +9,7 @@ The `living-doc-update` skill helps you amend living documentation entities: add
 The skill updates and validates entity changes:
 
 | Operation | Effect |
-|-----------|--------|
+| ----------- | -------- |
 | **Add/modify/remove AC** | Version tracked; may trigger scenario sync |
 | **Change status** | planned → in_review → active → deprecated (User Story / Functionality only — a Feature has no status field) |
 | **Change ownership** | Update team responsible for entity |
@@ -37,7 +37,7 @@ change entity status
 ## Update types & propagation
 
 | Type | Downstream skill |
-|------|------------------|
+| ------ | ------------------ |
 | **Add AC** | None — create scenarios via [Living Doc Scenario Creator](./living-doc-scenario-creator.md) |
 | **Modify AC** | [Gherkin ↔ Living Doc Sync](./gherkin-living-doc-sync.md) to sync scenarios |
 | **Descope AC** | AC drops back to `planned` (no `descoped` state); Gherkin sync tags scenarios `@wip` + `@review-needed` |
@@ -58,6 +58,7 @@ change entity status
 ## Helper scripts
 
 One Python utility available in `skills/living-doc-update/scripts/`:
+
 - **validate_entity.py** — validate entity structure and state transitions during updates
 
 ---
@@ -65,6 +66,7 @@ One Python utility available in `skills/living-doc-update/scripts/`:
 ## Testing Evals
 
 This skill has been validated with **16 test cases** covering:
+
 - Adding/modifying/removing ACs
 - Status transitions (planned → in_review → active → deprecated)
 - Ownership changes and the in-flight User Story handoff list

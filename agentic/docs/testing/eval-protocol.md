@@ -138,7 +138,7 @@ State it per assertion, never as an aggregate, because three unrelated things lo
 scoreboard and only the first may block:
 
 | Looks like a drop | Blocks? | What it actually is |
-|---|---|---|
+| --- | --- | --- |
 | The aligned arm does the task worse | **yes** | a regression — fix it |
 | The aligned arm refuses where the baseline guessed | no | a **corrected behaviour**; the assertion rewards fabrication |
 | The assertion is factually wrong | no | an **eval defect** |

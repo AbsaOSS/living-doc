@@ -178,5 +178,11 @@
     "query": "Delete all BDD artifacts linked to the deprecated checkout feature",
     "should_trigger": false,
     "reason": "BDD artifact cleanup — routes to bdd-maintain"
+  },
+  {
+    "id": 31,
+    "query": "Do a read-only route inventory of the webapp to see what changed",
+    "should_trigger": true,
+    "reason": "EXPLORATORY INVENTORY wording added to the skill description"
   }
 ]

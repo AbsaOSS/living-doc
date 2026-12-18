@@ -1,7 +1,7 @@
 # The agentic layer as an agd kit: agentic/ mirrors a project's root. Each pack lists the files its
-# skills need at run time. Evals and test_*.py stay out, except the gap finder's worked example,
-# which its SKILL.md names. The kit-packs-check job in agentic-tests.yml fails on any other file
-# under agentic/.claude/ or agentic/.github/ that no pack lists.
+# skills need at run time. Evals and tests (test_*.py, *.test.mjs) stay out, except the gap finder's
+# worked example, which its SKILL.md names. The kit-packs-check job in agentic-tests.yml fails on any
+# other file under agentic/.claude/ or agentic/.github/ that no pack lists.
 
 min-agd 0.5.1
 root agentic/
@@ -47,8 +47,12 @@ pack bdd requires shared
 
 pack pageobject requires shared
   .claude/skills/living-doc-pageobject-scan/SKILL.md
+  .claude/skills/living-doc-pageobject-scan/scripts/.gitignore
+  .claude/skills/living-doc-pageobject-scan/scripts/bdd-rescan-cli.mjs
   .claude/skills/living-doc-pageobject-scan/scripts/manifest_diff.py
   .claude/skills/living-doc-pageobject-scan/scripts/migrate_pageobject_headers.py
+  .claude/skills/living-doc-pageobject-scan/scripts/package-lock.json
+  .claude/skills/living-doc-pageobject-scan/scripts/package.json
   .claude/skills/living-doc-pageobject-scan/scripts/validate_artifacts.py
   .claude/skills/data-cy-instrument/SKILL.md
 

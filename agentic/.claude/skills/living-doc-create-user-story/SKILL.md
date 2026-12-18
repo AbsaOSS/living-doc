@@ -27,6 +27,7 @@ Before asking, **scan the conversation context** for an actor, capability, or bu
 When the user asks to **create**, **document**, or **draft** a User Story, do not stop at elicitation questions alone. Ask the missing questions first as three distinct numbered questions (**Who? What? Why?**), then explicitly ask **Which Feature(s) does this story touch?**, then emit a starter User Story JSON draft in the same reply. For bare prompts like *"Create a new User Story for password reset"* or *"I want to create a new User Story for the password reset capability"*, do **not** wait for confirmation before drafting — assume a sensible starter narrative and output the JSON immediately after the questions.
 
 If the user names a common capability but leaves some details implicit, infer a sensible starter draft instead of blocking. Common patterns:
+
 - password reset → actor usually `registered customer`; likely touches the login Feature — use its catalog ID only if the catalog already has one, otherwise note it as `[NEW: Login]` per Step 2; ask the three narrative questions plus the Feature question, then still output starter JSON immediately with at least one happy-path AC and 2 error-path ACs
 - password reset via SMS → add `[NEW: SMS Authentication]` or the known SMS/login Feature if not yet created
 - customer service agent views customer order history → actor `customer service agent`; likely touches an order-management Feature — use its catalog ID only if the catalog already has one, otherwise note it as `[NEW: Order Management]` per Step 2; include customer-not-found and permission error ACs
@@ -51,6 +52,7 @@ so that <business outcome>.
 ```
 
 **Validation:**
+
 - Actor must be a named role — not "system", "admin", or "the app"
 - If the actor given is "the system" or similar, warn: *"Using a system actor is not prohibited,
   but it is strongly discouraged. Prefer naming the human role that triggers or benefits from
@@ -74,6 +76,7 @@ Also ask: *Are there existing Functionalities this User Story relies on?* If yes
 ## Step 3 — Elicit Acceptance Criteria
 
 Each AC must be:
+
 - **End-to-end** — written from the user's perspective, not the database's
 - **Outcome-focused** — "order is confirmed" not "DB record is inserted"
 - **Binary** — clear pass/fail; no "should usually" or "typically"
@@ -91,6 +94,7 @@ After the narrative and Feature question are covered, explicitly ask the user fo
 When reviewing an existing User Story, classify **only happy-path ACs present** as an **Important** gap. Name the missing cases in domain language and propose 2-3 extra **Given / When / Then** ACs. For password-reset stories, explicitly check for: unregistered email or phone, expired token or code, already-used token or code, wrong code, and retry limits. Do **not** nitpick narrative wording, status, or Feature links unless the user explicitly asks for full schema validation or those fields are the direct problem under review.
 
 Example review additions:
+
 - **Given** a registered customer enters an email address that is not in the system, **When** they request a password reset, **Then** they are told the reset request cannot be completed.
 - **Given** a registered customer has a reset token that is expired or already used, **When** they submit it, **Then** they are told to request a new reset link or code.
 
@@ -98,6 +102,7 @@ If the request is really for a single atomic rule or technical behavior rather t
 When redirecting, name the target skill explicitly: **use `living-doc-create-functionality`**.
 
 **Completeness check — always ask:**
+
 1. What happens on the happy path? (at least one AC required)
 2. What happens when the input is invalid or missing?
 3. What happens when a downstream dependency fails?
@@ -114,6 +119,7 @@ Warn if only happy-path ACs are present:
 
 **System-level constraints** (optional, but ask if relevant):
 When the User Story has preconditions or explicit exclusions that apply across all ACs, document them at the US level in the feature file header:
+
 - **`preconditions:`** — System state required before ANY AC in this US can be tested (e.g. "User is logged in", "Payment method on file"). All ACs inherit these; individual ACs can extend them if needed.
 - **`not_in_scope:`** — Explicit exclusions or boundaries at the US level (e.g. "Does not cover multi-factor authentication", "International transactions out of scope"). All ACs inherit these; individual ACs can extend them if needed.
 
@@ -161,6 +167,7 @@ writing one:
 > Say explicitly where that ID came from — `Ran: …next_id.py --type US --catalog catalog.json -> US-014` if the command was executed, otherwise `Next ID in the stated range: US-014 (derived from the prompt, not allocated by next_id.py)`.
 
 Invariants that must hold before outputting:
+
 - At least one AC exists
 - At least one Feature is linked (or flagged as `[NEW]`)
 - Status defaults to `planned`
@@ -196,6 +203,7 @@ When creating a new User Story, output **one fenced `json` code block** using th
 ```
 
 Rules:
+
 - Use `type: "User Story"` (with the space) and `name` — matching `validate_entity.py`'s `REQUIRED_FIELDS`/entity-type vocabulary, the same as Feature and Functionality
 - Use `as_a`, `i_want`, and `so_that`
 - Every AC object must have `id` in `AC:US-<nnn>-<nn>` format and a plain-language `description`
@@ -204,6 +212,7 @@ Rules:
 - If details remain unknown, ask the missing questions briefly **before** the JSON, but still include a starter JSON draft immediately after
 
 Starter example for a create request:
+
 ```json
 {
   "type": "User Story",
@@ -257,7 +266,7 @@ Exits 0 if valid (warnings are non-blocking). Exits 1 if any required field is m
 ## Anti-patterns to flag
 
 | Anti-pattern | Warning |
-|---|---|
+| --- | --- |
 | AC says "the system saves to the database" | Technical implementation — restate as user outcome. Provide a rewritten AC: e.g. "When the customer confirms the order, then the order is acknowledged and the customer sees a confirmation message." |
 | AC says "unit test passes" | Test is not an AC — describe the behavior, not how it's verified |
 | Narrative says "As a system..." | Not prohibited, but strongly discouraged — system-initiated flows are better modelled as Functionality entities. If kept, the `so that` clause must name a human beneficiary. |
@@ -276,7 +285,7 @@ Exits 0 if valid (warnings are non-blocking). Exits 1 if any required field is m
 ## Out-of-scope routing
 
 | Request | Correct skill |
-|---|---|
+| --- | --- |
 | Document an atomic behavior or business rule | `living-doc-create-functionality` |
 | Document a system surface (screen, API) | `living-doc-create-feature` |
 | Generate BDD scenarios for User Story ACs | `living-doc-scenario-creator` |

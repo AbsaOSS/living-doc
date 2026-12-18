@@ -9,7 +9,7 @@ The `living-doc-impact-analysis` skill traces code changes to your living docume
 The skill produces an impact map:
 
 | Output | Description |
-|--------|-------------|
+| -------- | ------------- |
 | **Affected entities** | Features, Functionalities, User Stories touched by the change |
 | **Traceability chain** | Code path → Feature → Behaviors → Scenarios |
 | **Re-test plan** | Which scenarios must re-run; which need updates |
@@ -55,6 +55,7 @@ The skill maps:
 ## Helper scripts
 
 One Python utility available in `skills/living-doc-impact-analysis/scripts/`:
+
 - **trace_impact.py** — trace code changes to living doc entities and compute impact
 
 ---
@@ -62,6 +63,7 @@ One Python utility available in `skills/living-doc-impact-analysis/scripts/`:
 ## Testing Evals
 
 This skill has been validated with **15 test cases** covering:
+
 - PR diff impact tracing
 - Module refactoring impact mapping
 - Traceability chain validation

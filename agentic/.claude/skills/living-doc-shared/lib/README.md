@@ -89,6 +89,7 @@ it, a standalone single-skill install fails with a raw `ModuleNotFoundError` tra
 instead of a message that tells the user what to do about it.
 
 **Benefits (both patterns):**
+
 - Single source of truth — updates to shared logic happen in one place
 - Clear intent — the `sys.path.insert` + import makes it obvious the logic is shared
 - Testable — shared tests live in `skills/living-doc-shared/lib/` (see `test_living_doc_id.py`)

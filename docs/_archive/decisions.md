@@ -16,7 +16,7 @@ Numbers keep their original value and have gaps: the decisions on task order, dr
 out, and the merged pull requests record them.
 
 | No. | Date | Decision | Why | Rule lives in |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | DEC-1 | 2026-09-27 | A page that describes a step no tool ships yet says so on the page. | That disclosure is what keeps documenting a planned part ahead of its code honest. | [Writing documentation][wd] |
 | DEC-3 | 2026-09-27 | `living-doc-toolkit` keeps its `SPEC.md` process and `living-doc-collector-gh` its empty `SPEC.md`; no other repository gets one. | The first says when a prospective spec is needed, and the second anchors that rule in its repository. | [toolkit `SPEC.md`][t-spec] |
 | DEC-5 | 2026-09-27 | Every page opens with `## Purpose`, and a project card has no `## Contents`. | A card is too short for a contents list, so no check may ask it for one. | [Writing documentation][wd] |
@@ -73,7 +73,7 @@ out, and the merged pull requests record them.
 | DEC-66 | 2026-10-05 | Markdown is the first output format, and `living-doc-generator-pdf` moves onto the contracts later. | Markdown can be integrated into the owner's projects directly. | [living-doc#115][ld-115] |
 | DEC-68 | 2026-10-07 | The agentic layer keeps two canon copies, regenerated here by one script, and CI fails when a copy differs. | An installed skill cannot reach `docs/`, and a copy checked at the same commit cannot drift. | [agentic CONTRIBUTING][ag-contrib] |
 | DEC-71 | 2026-10-07 | An AC's named keyword is an alias of `Aspect`, and an AC declares its variants in one way only. | It reuses per-aspect coverage with no contract change, and authors keep a readable name. | [Authoring formats: AC variants][af-variants] |
-| DEC-72 | 2026-10-07 | Every milestone and the release go/no-go run on the testbed with no warning accepted. | A real project mixes pipeline defects with its authors' deviations, so its warnings decide nothing. | [Run a milestone target][int-ms] |
+| DEC-72 | 2026-10-07 | Every milestone and the release go/no-go run on the testbed with no warning accepted. | A real project mixes pipeline defects with its authors' deviations, so its warnings decide nothing. | [Run the chain][int-ms] |
 | DEC-74 | 2026-10-07 | An AC with variants is covered, partly covered or not covered, and the toolkit computes one weighted coverage figure. | One number serves the reader and the gate, computed where the frame puts computation. | [utilities coverage][u-cov] |
 | DEC-76 | 2026-10-07 | A bare `@AC:<id>` tag covers every declared value, and a tag carries at most one parameter. | A data-driven scenario must read as covered, and a second parameter cannot be told from a variant. | [Authoring formats: AC variants][af-variants] |
 | DEC-77 | 2026-10-07 | A warning names its entity, AC, line and file in fields, and the inner view shows what was not loaded. | The canon promises nothing authored is lost without a word, which held only in the JSON. | [Rendering rules: not loaded][rr-loaded] |
@@ -111,7 +111,7 @@ out, and the merged pull requests record them.
 | DEC-122 | 2026-10-30 | No test checks that a page's facts have code-map items, and review samples them instead. | A fact is prose that a test cannot match to an item reliably. | [toolkit#114][t-114] |
 | DEC-123 | 2026-11-04 | The data-flow, contract and error pages here summarise `living-doc-utilities` and link its rules. | A second definition of a rule would drift. | [docs/CONTEXT.md][d-contracts] |
 | DEC-124 | 2026-11-04 | The retired-names check runs with `--strict` on every PR and push, and each exception names its reason. | A check that only reports is ignored. | [`retired-names.yml`][wf-rn] |
-| DEC-125 | 2026-11-05 | The integration runner clones each component at its pin or a tag, and never writes a developer's checkout. | Each component reads its own checkout's configuration, which a run must not overwrite. | [Run a milestone target][int-ms] |
+| DEC-125 | 2026-11-05 | The integration runner clones each component at its pin or a tag, and never writes a developer's checkout. | Each component reads its own checkout's configuration, which a run must not overwrite. | [Run the chain][int-ms] |
 | DEC-126 | 2026-11-05 | A planned tutorial keeps its path and carries no workflow, and the page rules live only in `CONTRIBUTING.md`. | A workflow marked as not running still gets copied, and the path keeps outside links landing. | [Writing documentation][wd] |
 | DEC-128 | 2026-11-09 | `living-doc-utilities` keeps its pages' code maps in `CONTEXT.md` files under `docs/`. | Hundreds of anchors would triple the package `CONTEXT.md` files an agent reads on every change. | [utilities docs rules][u-wd] |
 | DEC-129 | 2026-11-09 | The release go/no-go is one runner run over the testbed, its exit code the verdict, before any tag. | A tag is never re-cut, so a no-go after tagging would cost a patch per component. | [Release go/no-go][int-gng] |
@@ -141,7 +141,7 @@ out, and the merged pull requests record them.
 [af-variants]: ../reference/authoring-formats.md#ac-variants
 [rr-loaded]: ../reference/rendering-rules.md#what-was-not-loaded
 [int-commit]: ../_integration/README.md#what-may-be-committed
-[int-ms]: ../_integration/README.md#run-a-milestone-target
+[int-ms]: ../_integration/README.md#run-the-chain
 [int-gng]: ../_integration/README.md#release-gono-go
 [debt]: ../_backlog/debt-overview.md
 [debt-rules]: ../_backlog/debt-overview.md#rules

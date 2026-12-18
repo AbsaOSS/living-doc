@@ -1,7 +1,7 @@
 # Living Doc Update — Evals Fixture Map
 
 | Test ID | Category | Fixture |
-|---|---|---|
+| --- | --- | --- |
 | 1 | happy-path | *(no file — add AC to existing User Story scenario)* |
 | 2 | regression | *(no file — US promotion invariant check scenario)* |
 | 3 | regression | *(no file — deprecate deleted Functionality scenario)* |
@@ -34,7 +34,7 @@ cascades. The promotion (17) is the one situation that does.
 ## Rules exercised
 
 | Rule | Eval ID |
-|---|---|
+| --- | --- |
 | Add AC to existing User Story | 1 |
 | US promotion invariants check | 2, 14 |
 | Deprecate entity — never delete | 3, 12 |

@@ -7,7 +7,7 @@ No fixture files for this skill. All evals use inline User Story/AC definitions 
 ## Eval to fixture mapping
 
 | Eval ID | Category | Fixture file(s) | Coverage |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | happy-path | _(none — inline US JSON in prompt)_ | Three active ACs → three scenarios; # AC: comments + @AC: tags; naming conventions |
 | 2 | happy-path | _(none — inline AC list in prompt)_ | AC state filtering: Active → generated, Deprecated → skipped, Planned → skipped |
 | 3 | happy-path | _(none)_ | Case A step stub: PageObject method exists — full stub, no NotImplementedError |
@@ -36,7 +36,7 @@ No fixture files for this skill. All evals use inline User Story/AC definitions 
 18 entries: 13 `should_trigger=true`, 5 `should_trigger=false`
 
 | Routes to | Query count |
-|---|---|
+| --- | --- |
 | gherkin-step | 1 |
 | living-doc-gap-finder | 1 |
 | gherkin-living-doc-sync | 1 |

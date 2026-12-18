@@ -99,7 +99,7 @@ python scripts/find_unused_po_components.py \
 ### When to run
 
 | Trigger | Script(s) to run |
-|---------|-----------------|
+| --------- | ----------------- |
 | Step definition added or removed | `find_unused_steps.py` |
 | PageObject method added, renamed, or deleted | `find_unused_po_methods.py` |
 | New PageObject class created | `find_unused_po_components.py` |
@@ -119,12 +119,14 @@ All three scripts exit `0` on clean, `1` on findings, `2` on bad arguments — s
 **Recommended script order for a full audit:** run in the sequence steps → PO methods → PO components. Deleting unused steps can expose unused PO methods; deleting unused PO methods can then expose unused PO classes. Running in this order ensures each pass builds on the previous one rather than missing transitively dead code.
 
 **Unused step def — distinguish before deleting:**
+
 - If the step belongs to a **deprecated entity** — a User Story with `status: deprecated`, a Functionality with `status: deprecated`, or a Feature whose Functionalities are all deprecated (a Feature carries no `status` field itself) — delete it, the coverage it provided is no longer needed.
 - If the step belongs to an **active entity** but has no exercising scenario, it is a stale draft or an orphan; flag it for team review before deleting. Someone may be about to add a scenario for it.
 - Never delete without first verifying the step is not imported or re-exported by another step file — grep for the step file name as an import target as well.
 
 **Script false positives — `find_unused_po_methods.py`:**
 The script uses static string matching. It can report a false positive when:
+
 - A method is invoked via a dynamic alias, or through a test helper that re-exports it under another name, so the call site never spells the method's own name
 
 A **base-class-typed receiver is not** a false-positive source: the script's `CALL_RE` matches
@@ -143,7 +145,7 @@ When answering a shared-step question, say this explicitly: remove only the depr
 ## Out-of-scope routing
 
 | Request | Correct skill |
-|---|---|
+| --- | --- |
 | Re-scan manifest after UI changes | `living-doc-pageobject-scan` RE-SCAN scope |
 | Fix failing tests due to selector drift | `living-doc-pageobject-scan` HEALING scope |
 | Sync `@AC:` traceability tags | `gherkin-living-doc-sync` |

@@ -63,7 +63,7 @@ runs AI-free. GitHub issues and Azure DevOps work items as sources, and PDF outp
 ## Projects
 
 | Repository | Role | Card |
-|---|---|---|
+| --- | --- | --- |
 | [`agentic/`](agentic/README.md), in this repository | Authoring acceleration, optional | [agentic](docs/projects/agentic.md) |
 | [living-doc-collector-gh](https://github.com/AbsaOSS/living-doc-collector-gh) | Collector: GitHub | [collector-gh](docs/projects/collector-gh.md) |
 | [living-doc-collector-ad](https://github.com/AbsaOSS/living-doc-collector-ad) | Collector: Azure DevOps, planned | [collector-ad](docs/projects/collector-ad.md) |

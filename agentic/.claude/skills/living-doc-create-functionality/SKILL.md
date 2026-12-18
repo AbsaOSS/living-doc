@@ -60,6 +60,7 @@ A system the behaviour calls that is **not** a documented Feature is not a targe
 ## Step 3 — Elicit Functionality-level Acceptance Criteria
 
 Functionality ACs describe atomic inputs to outputs. They are:
+
 - **Atomic**: one input condition, one output or side effect per AC
 - **Fast-testable**: designed for verification by unit or integration test
 - **Unambiguous**: exact error codes, exact output values, exact rule outcomes where relevant
@@ -71,7 +72,7 @@ An AC that must hold for several values (fields, rules, roles) declares them onc
 **Completeness checklist — adapt each prompt to the domain before finalizing:**
 
 | Category | Prompt |
-|---|---|
+| --- | --- |
 | Empty / null input | "What happens when the input is null, empty, or missing entirely?" |
 | Invalid members / states | "What happens when every item is invalid, only some items are valid, an item has an invalid state such as zero quantity or out-of-stock, or the actor is not eligible (for example a non-gold member)?" |
 | Boundary values | "What happens below the threshold, exactly on the threshold, and above it?" |
@@ -95,7 +96,7 @@ the table below only maps a cause to a value.
 To pick a value, ask **what causes the behaviour**:
 
 | The behaviour is caused by… | Value |
-|---|---|
+| --- | --- |
 | the page simply loading, or a data-bound component rendering a data state | `component_state` |
 | an interaction inside one self-contained component, with no discrete control and no system side effect | `component_action` |
 | a specific discrete control being triggered (including form submit) | `button_action` |
@@ -121,6 +122,7 @@ Two tie-breaks worth stating explicitly, because they are the usual mistakes:
 ### When reviewing an existing Functionality
 
 Classify findings as **Blocker**, **Important**, or **Nit**.
+
 - **Blocker**: not atomic, vague ACs, or non-testable wording such as "works correctly".
 - **Important**: missing error codes, missing boundary conditions, or missing interaction rules.
 - **Nit**: wording cleanup that does not change the contract.
@@ -129,6 +131,7 @@ For Blocker or Important findings, propose a split into smaller Functionalities 
 
 **System-level constraints** (optional, but ask if relevant):
 When the Functionality has preconditions or explicit exclusions that apply across all ACs, document them at the FUNC level in the feature file header:
+
 - **`preconditions:`** — System state required before ANY AC in this FUNC can be tested (e.g. "User is logged in", "Feature flag enabled"). All ACs inherit these; individual ACs can extend them if needed.
 - **`not_in_scope:`** — Explicit exclusions or boundaries at the FUNC level (e.g. "Does not cover multi-factor authentication", "Does not apply to bulk orders"). All ACs inherit these; individual ACs can extend them if needed.
 
@@ -185,6 +188,7 @@ Use this canonical shape:
 ```
 
 Rules:
+
 - If `catalog.json` is available, run `python scripts/next_id.py --type FUNC --catalog catalog.json` and use the returned ID.
 - **Only claim the allocator ran if it ran.** Write `Ran: python scripts/next_id.py --type FUNC --catalog catalog.json -> FUNC-008` when that command was actually executed and `FUNC-008` was its output — never otherwise. If the prompt merely *states* a catalog range (for example `FUNC-001` through `FUNC-007`), take the next ID in that range and say where it came from: `Next ID in the stated range: FUNC-008 (derived from the prompt, not allocated by next_id.py)`. A reviewer must be able to tell a computed ID from a derived one.
 - If the prompt explicitly says the catalog is missing / `next_id.py` cannot run for a real save operation, use the stable placeholder `FUNC-PENDING` until an allocator can assign the final ID.
@@ -216,6 +220,7 @@ Rules:
 > [Choosing `test_type`](#choosing-test_type)).
 
 Starter example for a normal draft:
+
 ```json
 {
   "type": "Functionality",
@@ -240,6 +245,7 @@ Starter example for a normal draft:
 ```
 
 Fallback example when the prompt explicitly says the catalog is missing:
+
 ```json
 {
   "type": "Functionality",
@@ -265,6 +271,7 @@ Fallback example when the prompt explicitly says the catalog is missing:
 
 Common create requests that should produce JSON immediately (each names the `func_type` that fits
 its behaviour — never carry one value across from the previous example):
+
 - cart validation rule ("Validate cart contains at least one in-stock item") → `func_type: "field_validation"` (a rule enforced on the cart's contents); explicitly ask: *What happens when the cart is empty? when all items are out of stock? when only some items are in stock? when an item has zero quantity?* Then emit JSON with those cases covered, including an explicit zero-quantity error such as `INVALID_QUANTITY`; keep all ACs as `unit` when validating an already-provided cart snapshot
 - discount rule ("Apply 20% discount to gold member orders over £50") → `func_type: "calculation"` (a value derived from the order); look up the pricing (or named) Feature's numeric ID in the catalog for `parent_feature`, ask about non-gold members, exactly £50, under £50, and promo-code stacking, then emit the full JSON **including a stacking/precedence AC in the `acceptance_criteria` array**
 - voucher calculation rule ("Deduct voucher discount before tax is calculated") → `func_type: "calculation"` (an ordering rule on a derived total); ask which Feature (checkout/pricing) owns this, or ask for the catalog to look up the Feature ID, then emit the full JSON
@@ -273,6 +280,7 @@ its behaviour — never carry one value across from the previous example):
 For the gold-member discount pattern, first write a short `Completeness checklist:` line that explicitly mentions non-gold members, exactly £50, under £50, and promo-code stacking, then end with the full JSON artifact, not a sentence saying to output JSON later.
 
 Gold-member discount starter draft example:
+
 ```json
 {
   "type": "Functionality",
@@ -320,7 +328,7 @@ Exits 0 if valid (warnings are non-blocking). Exits 1 if any required field is m
 ## Distinguishing Functionality ACs from User Story ACs
 
 | Dimension | User Story AC | Functionality AC |
-|---|---|---|
+| --- | --- | --- |
 | Perspective | End user observing outcomes | Developer / component behaviour |
 | Scope | Full E2E flow | Single function or method |
 | Example | "Order is confirmed and email is sent" | "Returns the discounted total when a valid membership tier is applied" |
@@ -331,7 +339,7 @@ redirect to `living-doc-create-user-story`.
 ## Anti-patterns to flag
 
 | Anti-pattern | Warning |
-|---|---|
+| --- | --- |
 | Functionality name is a noun (e.g. "Password Validation") | The behavior part of the name must be a verb phrase expressing the atomic behavior — e.g. "Login Page - Validate Password Strength". |
 | Functionality name has no Feature prefix (e.g. "Validate Password Strength") | Canon names a Functionality `<Feature name> - <verb phrase>` — prefix the parent Feature's name with a plain hyphen: "Login Page - Validate Password Strength". `validate_entity.py` warns on a name without the separator. |
 | Functionality name is broad (e.g. "Handle checkout") | That is not atomic. Split it into smaller behaviors such as validation, pricing, payment authorization, or order submission. |
@@ -370,8 +378,8 @@ writing one:
 ## Out-of-scope routing
 
 | Request type | Correct skill |
-|---|---|
+| --- | --- |
 | "Create a User Story" | `living-doc-create-user-story` — this skill documents atomic behaviors, not end-to-end User Stories. Note: a system-actor narrative ("As a system...") with no human beneficiary in `so that` is a strong signal to use this skill instead |
 | "Create a Feature entity" | `living-doc-create-feature` — a Feature is a system surface, not an atomic behavior |
-| "Write unit tests for this Functionality" | No skill in this toolkit covers unit test authoring — use your project's test framework directly. This skill defines the _what_ (ACs); writing the test code is outside scope. |
+| "Write unit tests for this Functionality" | No skill in this toolkit covers unit test authoring — use your project's test framework directly. This skill defines the *what* (ACs); writing the test code is outside scope. |
 | "Generate BDD scenarios for this Functionality" | `living-doc-scenario-creator` |
