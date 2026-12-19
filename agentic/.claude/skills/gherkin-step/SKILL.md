@@ -18,6 +18,8 @@ license: Apache-2.0
 
 # Gherkin Step Definition Standards
 
+> **Constitution:** rules every generated artifact must follow — see [living-doc-constitution](../living-doc-shared/references/living-doc-constitution.md).
+
 > **Glossary:** Feature, PageObject, Functionality — see [living-doc-glossary](../living-doc-shared/references/living-doc-glossary.md).
 
 > **Framework scope:** Covers **Python behave**, **Cucumber TypeScript**, **Cucumber Java**, and **Cucumber-Scala**. The toolkit's PageObject ecosystem is **Playwright + TypeScript**; Python or Java projects adapt the examples. The core rules — thin steps, no selectors in steps, shared state via context/World — apply everywhere.
@@ -205,7 +207,7 @@ def step_confirm_order(context):
 ## Encapsulate selectors in PageObjects
 
 Step definitions for domain-level scenarios must not contain CSS selectors, element IDs, or XPath.
-Encapsulate all selector logic in PageObjects (selector preference: `getByTestId()` — resolves to the Project Profile `test_id_attribute`, default `data-cy` — > `aria-label`/role > CSS class).
+Encapsulate all selector logic in PageObjects (locator ladder, constitution C-01: `getByRole` with name > `getByLabel`/`getByPlaceholder` > `getByText` > `getByTestId()` — resolves to the Project Profile `test_id_attribute`, default `data-cy` — > CSS).
 
 ```typescript
 // ✅ PageObject hides selectors

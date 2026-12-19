@@ -145,6 +145,48 @@ def test_entity_ids_never_change():
     print("✓ Entity IDs never change: a rename changes the name, a split or merge supersedes")
 
 
+CONSTITUTION = SKILLS_DIR / "living-doc-shared" / "references" / "living-doc-constitution.md"
+CONSTITUTION_USERS = ("gherkin-step", "living-doc-pageobject-scan", "data-cy-instrument", "living-doc-scenario-creator")
+# Patterns constitution C-10 / C-16 forbid in any code a skill shows. A line that carries a
+# red-cross marker is a counter-example and is skipped.
+FORBIDDEN_IN_EXAMPLES = re.compile(r"waitForTimeout|networkidle|force:\s*true|time\.sleep\(|\bsleep\(")
+
+
+def test_constitution_is_linked_by_every_artifact_generating_skill():
+    """A rule file no skill loads enforces nothing: each generating skill and the agent link it."""
+    assert CONSTITUTION.is_file(), "living-doc-constitution.md is missing from living-doc-shared/references/"
+    missing = [s for s in CONSTITUTION_USERS if "living-doc-constitution.md" not in _text(s)]
+    agent = (SKILLS_DIR.parent.parent / ".github" / "agents" / "living-doc-bdd-copilot.agent.md").read_text(encoding="utf-8")
+    if "living-doc-constitution.md" not in agent:
+        missing.append("living-doc-bdd-copilot agent")
+    assert not missing, "does not link living-doc-constitution.md: " + ", ".join(missing)
+    print("✓ Every artifact-generating skill and the agent link the constitution")
+
+
+def test_locator_ladder_puts_role_before_test_id():
+    """gherkin-step states the ladder of constitution C-01: getByRole is preferred over getByTestId."""
+    text = _text("gherkin-step")
+    m = re.search(r"locator ladder[^\n]*", text)
+    assert m, "gherkin-step names no locator ladder"
+    ladder = m.group(0)
+    assert "getByRole" in ladder and "getByTestId" in ladder and ladder.index("getByRole") < ladder.index("getByTestId"), (
+        "gherkin-step's locator ladder does not put getByRole before getByTestId (constitution C-01)"
+    )
+    print("✓ gherkin-step's locator ladder follows constitution C-01")
+
+
+def test_no_example_uses_a_hard_wait_or_force():
+    """No code block in a SKILL.md shows a hard wait, networkidle or force:true (constitution C-10, C-16)."""
+    offenders = []
+    for doc in sorted(SKILLS_DIR.glob("*/SKILL.md")):
+        for line, body in _blocks(doc.read_text(encoding="utf-8")):
+            for i, row in enumerate(body.splitlines()):
+                if FORBIDDEN_IN_EXAMPLES.search(row) and "❌" not in row:
+                    offenders.append(f"{doc.parent.name}/SKILL.md:{line + i + 1}: {row.strip()}")
+    assert not offenders, "example breaks the constitution:\n  " + "\n  ".join(offenders)
+    print("✓ No example shows a hard wait, networkidle or force: true")
+
+
 if __name__ == "__main__":
     try:
         test_gherkin_step_examples_match_framework_scope()
@@ -154,6 +196,9 @@ if __name__ == "__main__":
         test_gap_finder_taxonomy_names_every_script_code()
         test_bdd_maintain_confirms_before_it_deletes()
         test_entity_ids_never_change()
+        test_constitution_is_linked_by_every_artifact_generating_skill()
+        test_locator_ladder_puts_role_before_test_id()
+        test_no_example_uses_a_hard_wait_or_force()
         print("\n✓ All tests passed!")
     except AssertionError as e:
         print(f"✗ Test failed: {e}")
