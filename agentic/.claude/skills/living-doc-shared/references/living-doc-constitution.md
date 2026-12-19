@@ -1,102 +1,138 @@
 # Constitution
 
-Rules every skill and the `@living-doc-bdd-copilot` agent enforce on each artifact they
-generate or edit: PageObjects, step definitions, `.feature` files, test helpers. A skill that
-cannot follow a rule stops and reports the gap. It never works around it silently.
+Rules every skill and the `@living-doc-bdd-copilot` agent follow on each artifact they generate or
+edit: PageObjects, step definitions, `.feature` files, test helpers. The goal is tests that survive
+UI change and cost little to maintain. A skill that cannot follow a rule stops and reports the
+gap. It never works around it silently.
 
 Rules are numbered so a skill, an eval or a review comment can cite one (`C-03`).
-Each rule names the Playwright catalog entry it comes from, where one exists.
 
-Scope: web UI tests (Playwright, TypeScript). Python/behave and API steps follow C-20 to C-23 only.
+**Sources.** Where the Playwright documentation says it, the rule links the page. A rule marked
+*project convention* is this layer's own choice: the documentation does not state it, and the rule
+rests on the resilience and maintenance goal above.
+
+## Scope
+
+- **New artifacts** follow every rule.
+- **Edits to an existing artifact** apply the rules to the lines the skill changes or adds. A skill
+  does not rewrite lines that already work. A violation it notices elsewhere in the file is
+  reported once, in the skill's summary, and left in place.
+- **Existing artifacts nobody edits** are out of scope. Adopting this file changes nothing in them.
+
+Web UI tests (Playwright, TypeScript) follow all rules. Python/behave and API steps follow
+C-10 to C-12 and C-20 to C-23.
 
 ## 1. Locators
 
 **C-01 — Locator ladder.** Pick the first rung that identifies the element uniquely:
 
-1. `getByRole(role, { name })`
-2. `getByLabel` / `getByPlaceholder`
-3. `getByText` (non-interactive elements only)
-4. `getByTestId` — the explicit contract, resolves to Project Profile `test_id_attribute`
-   (default `data-cy`)
+1. `getByTestId` — the explicit contract. Resolves to the Project Profile `test_id_attribute`
+   (default `data-cy`). Used wherever the attribute exists in the application.
+2. `getByRole(role, { name })`
+3. `getByLabel` / `getByPlaceholder`
+4. `getByText` — non-interactive elements only
 5. CSS / XPath — last resort, only with `@pending` (C-04)
 
-Catalog: B01.
+*Why this order (project convention).* A test id does not change with copy, translation, markup or
+styling, and the Playwright docs call testing by test ids ["the most resilient way of
+testing"](https://playwright.dev/docs/locators#locate-by-test-id). Rungs 2–4 are the
+[user-facing locators the docs recommend](https://playwright.dev/docs/locators#quick-guide), in
+the order that keeps them least tied to wording. The docs themselves give no ranking and note that
+a test id "is not user facing", so the order is this layer's choice.
 
-A scan that records an element only by its test id (`manifest.json` `elements[].test_id`) emits
-rung 4 for it. When the scan also sees a role and accessible name, it emits rung 1 and keeps the
-test id as the documented fallback.
+**C-02 — Scope before `.first()`.** Locators are
+[strict](https://playwright.dev/docs/locators#strictness). On a violation, narrow to a container
+(`getByRole('dialog').getByTestId(...)`), then `filter({ hasText | has })`. `.first()`, `.last()`
+and `.nth()` last, with a comment saying why the order is stable; the docs
+[do not recommend them](https://playwright.dev/docs/locators#strictness).
 
-**C-02 — Scope before `.first()`.** On a strict-mode violation, narrow to a container
-(`getByRole('dialog').getByRole(...)`), then `filter({ hasText | has })`, then add a test id.
-`.first()` / `.nth()` last, with a comment saying why order is stable. Catalog: B02, B03.
+**C-03 — Keep locators, not handles.** Hold a `Locator`. Playwright
+[re-resolves it on every action](https://playwright.dev/docs/locators). Never store an
+`ElementHandle` across an action or a re-render.
 
-**C-03 — Keep locators, not handles.** Hold a `Locator`. Never store an `ElementHandle` across
-an action or a re-render. Catalog: O06.
+**C-04 — Interim locator and `@pending`.** If the test id does not exist yet, use the best
+remaining rung: the first of C-01 rungs 2, 3, 4, 5 that identifies the element, in that order.
+Mark it `// @pending data-cy: <candidate-name>` and add the gap to `manifest.json`
+`coverage_gaps[]` so `data-cy-instrument` can add the attribute. When the attribute lands, the
+locator moves up to rung 1. Never write `'.css-class, [data-cy="x"]'` combos: they pass or fail
+for the wrong reason (rule SS-01 in `gherkin-step`).
 
-**C-04 — Pending marker, no fallback combos.** If the right rung does not exist yet, use the
-most stable interim locator and mark it `// @pending data-cy: <name>`, then log the gap in
-`manifest.json` `coverage_gaps[]`. Never write `'.css-class, [data-cy="x"]'` combos: they pass
-or fail for the wrong reason. (Rule SS-01 in `gherkin-step`.)
+**C-05 — No generated selectors.** Never target dynamic ids, CSS-in-JS class names or positional
+paths. The docs: ["Your DOM can easily change"](https://playwright.dev/docs/best-practices).
 
-**C-05 — No generated selectors.** Never target dynamic ids, CSS-in-JS classes or positional
-paths. Catalog: O24.
-
-**C-06 — Fallbacks are declared and logged.** A fallback uses `locator.or()` or a `resolve`
-helper that logs which candidate matched. After a fallback, confirm identity with an
-independent assertion. No silent self-healing: a healed locator is proposed as a diff. Catalog:
-O21, O22, O23, O28.
+**C-06 — Fallbacks are declared and logged.** A fallback uses
+[`locator.or()`](https://playwright.dev/docs/api/class-locator#locator-or) or a helper that logs
+which candidate matched; `or()` can match several elements, so scope it (C-02). After a fallback,
+confirm identity with an independent assertion. No silent self-healing: a healed locator is
+proposed as a diff. *Project convention.*
 
 ## 2. Waiting and assertions
 
 **C-10 — No hard waits.** Forbidden: `waitForTimeout`, `time.sleep`, `setTimeout` used as a
-delay, any fixed pause. Catalog: A-category.
+delay, any fixed pause. Playwright
+[auto-waits before every action](https://playwright.dev/docs/actionability), and web assertions
+retry. *Project convention* (the docs do not name `waitForTimeout`).
 
 **C-11 — Web-first assertions.** Assert with `await expect(locator).toBeVisible() /
-toHaveText() / toHaveCount() / toBeEnabled()…`. Never `expect(await locator.isVisible())`
-or `expect(await locator.textContent())`: they read once and do not retry.
+toHaveText() / toHaveCount() / toBeEnabled()…`. Never `expect(await locator.isVisible())` or
+`expect(await locator.textContent())`: they read once and do not retry
+([best practices](https://playwright.dev/docs/best-practices)).
 
 **C-12 — Poll for non-DOM state.** For values outside the DOM (API result, file, counter) use
-`expect.poll(...)` or `expect(async () => {...}).toPass()` with an explicit timeout. Never a
-hand-written retry loop.
+[`expect.poll`](https://playwright.dev/docs/test-assertions#expectpoll) or
+[`expect(...).toPass()`](https://playwright.dev/docs/test-assertions#expecttopass), and pass an
+explicit timeout to `toPass`: its default is 0. Never a hand-written retry loop.
 
-**C-13 — Wait for the signal, not the loader.** Wait for the data state: an API response
-(`waitForResponse` registered *before* the trigger), an app-ready attribute, or the target
-element. A spinner disappearing is not proof the content is complete. Catalog: O04, O09, O10.
+**C-13 — Wait for the data state, not the loader.** Wait for an API response
+(`waitForResponse`, registered *before* the action that triggers it), an app-ready attribute or
+the target element. A spinner disappearing does not prove the content is complete. *Project
+convention.*
 
 **C-14 — Lists need a completion signal.** For partly loaded lists, assert the final content
-(`toHaveText([...])`, `toHaveCount(n)`). Stabilisation of the count alone ("stopped growing")
-is the fallback and carries a comment. Catalog: O03.
+(`toHaveText([...])`, `toHaveCount(n)`). A count that "stopped growing" is the fallback and
+carries a comment. *Project convention.*
 
-**C-15 — Optional UI is handled, not raced.** Cookie banners, "new version" toasts and
-optional dialogs use `addLocatorHandler` or `locator.or()`. Never `if (await x.isVisible())`
-as a branch decision. Catalog: O02, O07.
+**C-15 — Optional UI is handled, not raced.** Cookie banners, "new version" toasts and optional
+dialogs use [`addLocatorHandler`](https://playwright.dev/docs/api/class-page#page-add-locator-handler)
+for overlays that appear unpredictably, and an explicit wait for the ones that appear
+predictably, as the docs advise. Never `if (await x.isVisible())` as a branch decision.
 
-**C-16 — No `{ force: true }`, no `networkidle`.** Both hide real problems. If the element is
-not actionable, find out why (hydration, overlay). Catalog: O05.
+**C-16 — No `networkidle`, no `{ force: true }`.**
+- `networkidle` is marked
+  ["DISCOURAGED"](https://playwright.dev/docs/api/class-page#page-goto) in the API docs, which
+  say to rely on web assertions instead.
+- `force: true` skips
+  [actionability checks](https://playwright.dev/docs/actionability#forcing-actions), including
+  that the element receives the click. A test that forces the click passes while a user cannot
+  click. Find out why the element is not actionable (overlay, hydration, disabled state).
+  *Project convention* for the ban itself.
 
 ## 3. Structure
 
-**C-20 — Selectors live in PageObjects.** Steps contain no selector, id or XPath. A step calls
-a PageObject method. (Existing rule in `gherkin-step`.)
+**C-20 — Selectors live in PageObjects.** Steps contain no selector, id or XPath. A step calls a
+PageObject method. (Existing rule in `gherkin-step`.)
 
-**C-21 — Isolated scenarios.** No state in module-level variables. Use `World` / `context`.
-A scenario creates and cleans up its own data and does not depend on scenario order.
+**C-21 — Isolated scenarios.** No state in module-level variables. Use `World` / `context`. A
+scenario creates and cleans up its own data and does not depend on scenario order.
 
-**C-22 — Business language in `.feature` files.** No `data-cy` names, locators or
-implementation detail in AC text or scenarios.
+**C-22 — Business language in `.feature` files.** No `data-cy` names, locators or implementation
+detail in AC text or scenarios.
 
-**C-23 — Names say what, not how.** PageObject members: `submitOrderButton`, not `btn1`.
-Methods: verbs that name the user intent (`submitOrder()`), not the mechanics (`clickBtn()`).
-Step phrases follow the Project Profile conventions. No ids or numbers in names.
+**C-23 — Names say what, not how.** PageObject members: `submitOrderButton`, not `btn1`. Methods:
+verbs that name the user intent (`submitOrder()`), not the mechanics (`clickBtn()`). No ids or
+numbers in names.
 
 ## 4. Self-check
 
-Before a skill reports done on a generated artifact, it greps its own output for:
-`waitForTimeout`, `sleep(`, `force: true`, `networkidle`, `.first()`, `.nth(`,
-`ElementHandle`, `isVisible()` inside `if` / `expect(`, and a selector inside a step file.
-Each hit needs a justifying comment or a fix. `test_skill_doc_consistency.py` checks the
-hard-wait and `force` patterns in every example a SKILL.md shows.
+Before a skill reports done on a generated or edited artifact, it searches the lines it wrote for:
+`waitForTimeout`, `sleep(`, `force: true`, `networkidle`, `.first()`, `.nth(`, `ElementHandle`,
+`isVisible()` inside `if` / `expect(`, and a selector inside a step file. Each hit needs a
+justifying comment or a fix.
+
+Checks in `test_skill_doc_consistency.py` cover the examples inside every `SKILL.md`. The
+`evals.json` of `gherkin-step` and `living-doc-pageobject-scan` cover what the skills generate.
 
 ## Changing this file
 
-A new rule needs a catalog entry or a real incident behind it, and a check in `test_skill_doc_consistency.py` where it can be tested.
+A new rule needs a documentation link or a stated reason (*project convention*), and a check in
+`test_skill_doc_consistency.py` or an eval where it can be tested.

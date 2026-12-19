@@ -222,7 +222,7 @@ class CheckoutPage:
     def assert_error_visible(self, msg): expect(self.error_banner).to_contain_text(msg)
 ```
 
-Choose each locator by the constitution's ladder (C-01): `getByRole` with name when the scan recorded a role and accessible name, otherwise `getByTestId`. The constants below show the test-id rung. Flag fragile selectors with `# FRAGILE`, recommend adding the profile `test_id_attribute` (for example `data-cy='<descriptive-name>'`), and keep the current selector so authoring is not blocked.
+Choose each locator by the constitution's ladder (C-01): `getByTestId` where the attribute exists, otherwise the best remaining rung (`getByRole` with name, then label/placeholder, then text) marked `@pending` (C-04). Flag fragile selectors with `# FRAGILE`, recommend adding the profile `test_id_attribute` (for example `data-cy='<descriptive-name>'`), and keep the current selector so authoring is not blocked.
 
 ### Step 5 — Map PageObjects to Feature entities
 

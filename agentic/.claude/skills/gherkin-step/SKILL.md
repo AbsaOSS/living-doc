@@ -207,7 +207,7 @@ def step_confirm_order(context):
 ## Encapsulate selectors in PageObjects
 
 Step definitions for domain-level scenarios must not contain CSS selectors, element IDs, or XPath.
-Encapsulate all selector logic in PageObjects (locator ladder, constitution C-01: `getByRole` with name > `getByLabel`/`getByPlaceholder` > `getByText` > `getByTestId()` — resolves to the Project Profile `test_id_attribute`, default `data-cy` — > CSS).
+Encapsulate all selector logic in PageObjects (locator ladder, constitution C-01: `getByTestId()` — resolves to the Project Profile `test_id_attribute`, default `data-cy` — > `getByRole` with name > `getByLabel`/`getByPlaceholder` > `getByText` > CSS).
 
 ```typescript
 // ✅ PageObject hides selectors

@@ -163,16 +163,25 @@ def test_constitution_is_linked_by_every_artifact_generating_skill():
     print("✓ Every artifact-generating skill and the agent link the constitution")
 
 
-def test_locator_ladder_puts_role_before_test_id():
-    """gherkin-step states the ladder of constitution C-01: getByRole is preferred over getByTestId."""
+def test_locator_ladder_puts_test_id_first():
+    """gherkin-step states the ladder of constitution C-01: getByTestId, then getByRole, label, text."""
     text = _text("gherkin-step")
     m = re.search(r"locator ladder[^\n]*", text)
     assert m, "gherkin-step names no locator ladder"
     ladder = m.group(0)
-    assert "getByRole" in ladder and "getByTestId" in ladder and ladder.index("getByRole") < ladder.index("getByTestId"), (
-        "gherkin-step's locator ladder does not put getByRole before getByTestId (constitution C-01)"
+    order = [ladder.find(k) for k in ("getByTestId", "getByRole", "getByLabel", "getByText", "CSS")]
+    assert all(i >= 0 for i in order) and order == sorted(order), (
+        "gherkin-step's locator ladder is not getByTestId > getByRole > getByLabel > getByText > CSS (constitution C-01)"
     )
     print("✓ gherkin-step's locator ladder follows constitution C-01")
+
+
+def test_constitution_does_not_cite_the_private_catalog():
+    """The constitution ships to other projects: no `Catalog: B01`-style pointer to a repo they cannot read."""
+    text = CONSTITUTION.read_text(encoding="utf-8")
+    hits = re.findall(r"Catalog:|\b[A-P]\d{2}\b", text)
+    assert not hits, f"constitution cites an unreachable catalog: {hits}"
+    print("✓ The constitution cites no unreachable catalog")
 
 
 def test_no_example_uses_a_hard_wait_or_force():
@@ -197,7 +206,8 @@ if __name__ == "__main__":
         test_bdd_maintain_confirms_before_it_deletes()
         test_entity_ids_never_change()
         test_constitution_is_linked_by_every_artifact_generating_skill()
-        test_locator_ladder_puts_role_before_test_id()
+        test_locator_ladder_puts_test_id_first()
+        test_constitution_does_not_cite_the_private_catalog()
         test_no_example_uses_a_hard_wait_or_force()
         print("\n✓ All tests passed!")
     except AssertionError as e:

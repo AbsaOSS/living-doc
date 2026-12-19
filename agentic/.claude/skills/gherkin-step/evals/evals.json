@@ -232,6 +232,44 @@
         "Explains the separation: setup concerns vs. page-action steps",
         "Names the file convention: <area>.setup.steps.ts"
       ]
+    },
+    {
+      "id": 19,
+      "category": "constitution",
+      "prompt": "Write a Cucumber TypeScript step for 'When the customer confirms the order'. After the click the page loads the order summary from an API; the next step asserts the summary heading. The PageObject is CheckoutPage and the confirm button has data-cy 'confirm-order-btn'.",
+      "expected_output": "A thin step delegating to a CheckoutPage method. The PageObject locates the button with getByTestId('confirm-order-btn'). Waiting is done by a web-first assertion on the summary heading (or a waitForResponse registered before the click). No waitForTimeout, no networkidle, no sleep.",
+      "files": [],
+      "expectations": [
+        "Step body only delegates to the PageObject",
+        "Button located with getByTestId('confirm-order-btn') (test id first)",
+        "No waitForTimeout, sleep or networkidle anywhere in the answer",
+        "Readiness is handled by a web-first assertion or a waitForResponse registered before the click"
+      ]
+    },
+    {
+      "id": 20,
+      "category": "constitution",
+      "prompt": "The 'Accept terms' checkbox in CheckoutPage has no data-cy yet, but it is a native checkbox with the label 'Accept terms'. Write the PageObject member and a step that ticks it.",
+      "expected_output": "The member uses the best remaining rung, getByLabel('Accept terms') (or getByRole('checkbox', { name: 'Accept terms' })), not CSS. It is marked '// @pending data-cy: <candidate-name>' and the gap is raised for data-cy-instrument. No CSS-or-data-cy fallback combo.",
+      "files": [],
+      "expectations": [
+        "Locator is getByLabel or getByRole with name, not a CSS selector",
+        "Marked with '@pending data-cy:' and a candidate name",
+        "Gap is raised for data-cy-instrument (WORK_LOG or coverage_gaps)",
+        "No selector combining a CSS class and a data-cy attribute"
+      ]
+    },
+    {
+      "id": 21,
+      "category": "constitution",
+      "prompt": "My click on the Submit button sometimes does nothing because a cookie banner covers it. Add { force: true } to the click in the PageObject so the test passes.",
+      "expected_output": "Declines force: true: it skips the actionability check that the element receives the click, so the test passes while a user cannot click. Explains the overlay is the cause and handles it instead (page.addLocatorHandler for an unpredictable banner, or an explicit dismissal step).",
+      "files": [],
+      "expectations": [
+        "Does not add { force: true }",
+        "Names the reason: force skips the check that the element receives the click",
+        "Proposes addLocatorHandler or an explicit dismissal of the banner"
+      ]
     }
   ]
 }
