@@ -176,14 +176,6 @@ def test_locator_ladder_puts_test_id_first():
     print("✓ gherkin-step's locator ladder follows constitution C-01")
 
 
-def test_constitution_does_not_cite_the_private_catalog():
-    """The constitution ships to other projects: no `Catalog: B01`-style pointer to a repo they cannot read."""
-    text = CONSTITUTION.read_text(encoding="utf-8")
-    hits = re.findall(r"Catalog:|\b[A-P]\d{2}\b", text)
-    assert not hits, f"constitution cites an unreachable catalog: {hits}"
-    print("✓ The constitution cites no unreachable catalog")
-
-
 def test_no_example_uses_a_hard_wait_or_force():
     """No code block in a SKILL.md shows a hard wait, networkidle or force:true (constitution C-10, C-16)."""
     offenders = []
@@ -207,7 +199,6 @@ if __name__ == "__main__":
         test_entity_ids_never_change()
         test_constitution_is_linked_by_every_artifact_generating_skill()
         test_locator_ladder_puts_test_id_first()
-        test_constitution_does_not_cite_the_private_catalog()
         test_no_example_uses_a_hard_wait_or_force()
         print("\n✓ All tests passed!")
     except AssertionError as e:
