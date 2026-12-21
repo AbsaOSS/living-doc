@@ -227,8 +227,8 @@ When("the customer submits the order", async function (this: OrderWorld) {
 2. Raise it as a gap in WORK_LOG.md §4 so it is tracked for instrumentation via `data-cy-instrument`.
 
 ```typescript
-// ✅ interim selector clearly flagged
-await expect(page.locator('[role="dialog"]')).toBeVisible(); // @pending data-cy: dialog-access-request
+// ✅ interim selector clearly flagged — role locator is still above CSS on the ladder
+await expect(page.getByRole('dialog')).toBeVisible(); // @pending data-cy: dialog-access-request
 
 // ❌ fallback combo masks the real selector
 await expect(page.locator('[role="dialog"], .access-request-form')).toBeVisible();

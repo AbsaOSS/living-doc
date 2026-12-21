@@ -29,7 +29,9 @@ import sys
 from pathlib import Path
 
 SKILLS_DIR = Path(__file__).resolve().parent.parent
-FENCE = re.compile(r"^```(\w*)\n(.*?)^```", re.M | re.S)
+# Leading whitespace before the fence marker matches a code block nested in a list item
+# (e.g. "   ```python"), so those fences are scanned too, not only ones at column zero.
+FENCE = re.compile(r"^[ \t]*```(\w*)\n(.*?)^[ \t]*```", re.M | re.S)
 
 
 def _text(skill: str) -> str:
@@ -187,6 +189,19 @@ def test_forbidden_patterns_include_set_timeout_delay():
     assert FORBIDDEN_IN_EXAMPLES.search("setTimeout(() => {}, 1000)")
 
 
+def test_blocks_scans_fences_indented_inside_a_list_item():
+    """A code fence nested under a numbered list step (e.g. living-doc-scenario-creator's Step 5) is still scanned."""
+    text = (
+        "1. Do something\n\n"
+        "   ```python\n"
+        "   context.page.wait_for_timeout(1000)\n"
+        "   ```\n"
+    )
+    bodies = [body for _, body in _blocks(text, "python")]
+    assert bodies and "wait_for_timeout" in bodies[0], "indented fence was not scanned"
+    print("✓ _blocks() scans fences indented inside a list item")
+
+
 def test_no_example_uses_a_hard_wait_or_force():
     """No code block in a SKILL.md shows a hard wait, networkidle or force:true (constitution C-10, C-16).
 
@@ -216,6 +231,7 @@ if __name__ == "__main__":
         test_entity_ids_never_change()
         test_constitution_is_linked_by_every_artifact_generating_skill()
         test_forbidden_patterns_include_set_timeout_delay()
+        test_blocks_scans_fences_indented_inside_a_list_item()
         test_locator_ladder_puts_test_id_first()
         test_no_example_uses_a_hard_wait_or_force()
         print("\n✓ All tests passed!")

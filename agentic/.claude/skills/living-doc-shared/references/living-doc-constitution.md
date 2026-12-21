@@ -7,6 +7,32 @@ gap. It never works around it silently.
 
 Rules are numbered so a skill, an eval or a review comment can cite one (`C-03`).
 
+## Rule table
+
+Read this table before generating or editing an artifact; it is normally all you need. Open the
+matching numbered section below only to cite a source, settle an edge case, or when a review
+comment disputes a rule.
+
+| Rule | Statement |
+| --- | --- |
+| C-01 | Locator ladder: `getByTestId` > `getByRole` > `getByLabel`/`getByPlaceholder` > `getByText` > CSS/XPath (last resort, `@pending`) |
+| C-02 | Locators are strict: scope into a container, then `filter()`, before `.first()`/`.last()`/`.nth()` |
+| C-03 | Hold a `Locator`, never an `ElementHandle`, across an action or re-render |
+| C-04 | No test id yet: use the best remaining rung, mark `@pending data-cy: <name>`, log the gap to `coverage_gaps[]` |
+| C-05 | No selectors on dynamic ids, CSS-in-JS class names or positional paths |
+| C-06 | A fallback uses scoped `locator.or()` plus an identity assertion; no silent self-healing |
+| C-10 | No hard waits: no `waitForTimeout` / `time.sleep` / `setTimeout` used as a delay |
+| C-11 | Web-first assertions only; never a read-once `isVisible()`/`textContent()` inside `expect()` |
+| C-12 | Poll non-DOM state: TypeScript uses `expect.poll`/`toPass()`; Python mirrors the value in the DOM, uses `wait_for_function()`, or the project's shared polling helper — never an ad hoc loop |
+| C-13 | Wait for the data state (API response, app-ready attribute), not a spinner disappearing |
+| C-14 | A partly loaded list needs a completion signal (`toHaveText`/`toHaveCount`), not "stopped growing" |
+| C-15 | Unpredictable overlays use `addLocatorHandler`; never `if (await x.isVisible())` as a branch |
+| C-16 | No `networkidle`, no `{ force: true }` |
+| C-20 | Selectors live in PageObjects, never in steps |
+| C-21 | Isolated scenarios: state in `World`/`context`, nothing module-level, no scenario-order dependency |
+| C-22 | `.feature` files use business language only: no `data-cy`, locators or implementation detail |
+| C-23 | Names say what, not how: no `btn1`, no `clickBtn()` |
+
 **Sources.** Where the Playwright documentation says it, the rule links the page. A rule marked
 *project convention* is this layer's own choice: the documentation does not state it, and the rule
 rests on the resilience and maintenance goal above.
@@ -22,7 +48,7 @@ rests on the resilience and maintenance goal above.
 Web UI tests (Playwright, TypeScript) follow all rules. Python/behave and API steps follow
 C-10 to C-12 and C-20 to C-23.
 
-## 1. Locators
+## 1. Locators — full rules
 
 **C-01 — Locator ladder.** Pick the first rung that identifies the element uniquely:
 
@@ -66,7 +92,7 @@ which candidate matched; `or()` can match several elements, so scope it (C-02). 
 confirm identity with an independent assertion. No silent self-healing: a healed locator is
 proposed as a diff. *Project convention.*
 
-## 2. Waiting and assertions
+## 2. Waiting and assertions — full rules
 
 **C-10 — No hard waits.** Forbidden: `waitForTimeout`, `time.sleep`, `setTimeout` used as a
 delay, any fixed pause. Playwright
@@ -117,10 +143,11 @@ predictably, as the docs advise. Never `if (await x.isVisible())` as a branch de
   click. Find out why the element is not actionable (overlay, hydration, disabled state).
   *Project convention* for the ban itself.
 
-## 3. Structure
+## 3. Structure — full rules
 
-**C-20 — Selectors live in PageObjects.** Steps contain no selector, id or XPath. A step calls a
-PageObject method. (Existing rule in `gherkin-step`.)
+**C-20 — Selectors live in PageObjects.** Steps contain no selector, id or XPath. A UI step calls
+a PageObject method; an API or non-UI step instead calls a domain-object method or a service
+client. (Existing rule in `gherkin-step`.)
 
 **C-21 — Isolated scenarios.** No state in module-level variables. Use `World` / `context`. A
 scenario creates and cleans up its own data and does not depend on scenario order.
@@ -136,8 +163,10 @@ numbers in names.
 
 Before a skill reports done on a generated or edited artifact, it searches the lines it wrote for:
 `waitForTimeout`, `sleep(`, `force: true`, `networkidle`, `.first()`, `.nth(`, `ElementHandle`,
-`isVisible()` inside `if` / `expect(`, and a selector inside a step file. Each hit needs a
-justifying comment or a fix.
+`isVisible()` inside `if` / `expect(`, and a selector inside a step file. A hit on an absolute ban
+(C-10, C-16) always needs a fix; no comment excuses it. Elsewhere, a hit needs a fix, or the
+justifying comment the relevant rule itself allows (for example C-02's comment on a stable
+`.first()`/`.nth()`).
 
 Checks in `test_skill_doc_consistency.py` cover the examples inside every `SKILL.md`. The
 `evals.json` of `gherkin-step` and `living-doc-pageobject-scan` cover what the skills generate.
