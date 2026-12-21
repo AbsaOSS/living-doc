@@ -18,6 +18,8 @@ license: Apache-2.0
 
 # data-cy-instrument
 
+> **Constitution:** rules every generated artifact must follow — see [living-doc-constitution](../living-doc-shared/references/living-doc-constitution.md).
+
 > **Glossary:** Feature, Functionality, status vocabulary — see [living-doc-glossary](../living-doc-shared/references/living-doc-glossary.md).
 > **Agentic formats:** manifest.json coverage_gaps schema, seed.yaml form_fixtures — see [agentic-formats](../living-doc-shared/references/agentic-formats.md).
 
