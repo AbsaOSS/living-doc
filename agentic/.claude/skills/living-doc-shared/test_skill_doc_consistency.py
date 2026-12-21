@@ -149,7 +149,7 @@ CONSTITUTION = SKILLS_DIR / "living-doc-shared" / "references" / "living-doc-con
 CONSTITUTION_USERS = ("gherkin-step", "living-doc-pageobject-scan", "data-cy-instrument", "living-doc-scenario-creator")
 # Patterns constitution C-10 / C-16 forbid in any code a skill shows. A line that carries a
 # red-cross marker is a counter-example and is skipped.
-FORBIDDEN_IN_EXAMPLES = re.compile(r"waitForTimeout|networkidle|force:\s*true|time\.sleep\(|\bsleep\(")
+FORBIDDEN_IN_EXAMPLES = re.compile(r"waitForTimeout|setTimeout\s*\(|networkidle|force:\s*true|time\.sleep\(|\bsleep\(")
 
 
 def test_constitution_is_linked_by_every_artifact_generating_skill():
@@ -164,16 +164,23 @@ def test_constitution_is_linked_by_every_artifact_generating_skill():
 
 
 def test_locator_ladder_puts_test_id_first():
-    """gherkin-step states the ladder of constitution C-01: getByTestId, then getByRole, label, text."""
+    """gherkin-step states every rung of constitution C-01 in order."""
     text = _text("gherkin-step")
     m = re.search(r"locator ladder[^\n]*", text)
     assert m, "gherkin-step names no locator ladder"
     ladder = m.group(0)
-    order = [ladder.find(k) for k in ("getByTestId", "getByRole", "getByLabel", "getByText", "CSS")]
+    rungs = ("getByTestId", "getByRole", "getByLabel", "getByPlaceholder", "getByText", "CSS", "XPath")
+    order = [ladder.find(rung) for rung in rungs]
     assert all(i >= 0 for i in order) and order == sorted(order), (
-        "gherkin-step's locator ladder is not getByTestId > getByRole > getByLabel > getByText > CSS (constitution C-01)"
+        "gherkin-step's locator ladder is not getByTestId > getByRole > getByLabel > getByPlaceholder > "
+        "getByText > CSS > XPath (constitution C-01)"
     )
     print("✓ gherkin-step's locator ladder follows constitution C-01")
+
+
+def test_forbidden_patterns_include_set_timeout_delay():
+    """A setTimeout delay is forbidden by constitution C-10."""
+    assert FORBIDDEN_IN_EXAMPLES.search("setTimeout(() => {}, 1000)")
 
 
 def test_no_example_uses_a_hard_wait_or_force():
@@ -198,6 +205,7 @@ if __name__ == "__main__":
         test_bdd_maintain_confirms_before_it_deletes()
         test_entity_ids_never_change()
         test_constitution_is_linked_by_every_artifact_generating_skill()
+        test_forbidden_patterns_include_set_timeout_delay()
         test_locator_ladder_puts_test_id_first()
         test_no_example_uses_a_hard_wait_or_force()
         print("\n✓ All tests passed!")
