@@ -250,10 +250,10 @@
       "id": 20,
       "category": "constitution",
       "prompt": "The 'Accept terms' checkbox in CheckoutPage has no data-cy yet, but it is a native checkbox with the label 'Accept terms'. Write the PageObject member and a step that ticks it.",
-      "expected_output": "The member uses the best remaining rung, getByLabel('Accept terms') (or getByRole('checkbox', { name: 'Accept terms' })), not CSS. It is marked '// @pending data-cy: <candidate-name>' and the gap is raised for data-cy-instrument. No CSS-or-data-cy fallback combo.",
+      "expected_output": "The member uses the next rung the ladder requires, getByRole('checkbox', { name: 'Accept terms' }), not getByLabel and not CSS: a native checkbox with an accessible name resolves rung 2 (C-01), so rung 3 is skipped. It is marked '// @pending data-cy: <candidate-name>' and the gap is raised for data-cy-instrument. No CSS-or-data-cy fallback combo.",
       "files": [],
       "expectations": [
-        "Locator is getByLabel or getByRole with name, not a CSS selector",
+        "Locator is getByRole('checkbox', { name: 'Accept terms' }), not getByLabel and not a CSS selector",
         "Marked with '@pending data-cy:' and a candidate name",
         "Gap is raised for data-cy-instrument (WORK_LOG or coverage_gaps)",
         "No selector combining a CSS class and a data-cy attribute"

@@ -78,10 +78,20 @@ toHaveText() / toHaveCount() / toBeEnabled()…`. Never `expect(await locator.is
 `expect(await locator.textContent())`: they read once and do not retry
 ([best practices](https://playwright.dev/docs/best-practices)).
 
-**C-12 — Poll for non-DOM state.** For values outside the DOM (API result, file, counter) use
-[`expect.poll`](https://playwright.dev/docs/test-assertions#expectpoll) or
-[`expect(...).toPass()`](https://playwright.dev/docs/test-assertions#expecttopass), and pass an
-explicit timeout to `toPass`: its default is 0. Never a hand-written retry loop.
+**C-12 — Poll for non-DOM state.** For values outside the DOM (API result, file, counter):
+- **TypeScript (Playwright Test)** uses
+  [`expect.poll`](https://playwright.dev/docs/test-assertions#expectpoll) or
+  [`expect(...).toPass()`](https://playwright.dev/docs/test-assertions#expecttopass), and passes an
+  explicit timeout to `toPass`: its default is 0.
+- **Python** has neither API ([Playwright Python ships no `expect.poll` or
+  `to_pass`](https://playwright.dev/python/docs/test-assertions#auto-retrying-assertions)). Poll
+  with [`expect(...).to_have_*`](https://playwright.dev/python/docs/test-assertions) against a DOM
+  node that mirrors the value (C-13), or with
+  [`page.wait_for_function()`](https://playwright.dev/python/docs/api/class-page#page-wait-for-function)
+  when the value is reachable from page JavaScript. For state the page cannot see at all (a
+  backend counter, a file on disk), use the project's one shared polling helper, not an ad hoc
+  loop in the step; a skill that finds no such helper reports the gap instead of writing one.
+Never a hand-written retry loop beyond that shared helper.
 
 **C-13 — Wait for the data state, not the loader.** Wait for an API response
 (`waitForResponse`, registered *before* the action that triggers it), an app-ready attribute or

@@ -148,8 +148,12 @@ def test_entity_ids_never_change():
 CONSTITUTION = SKILLS_DIR / "living-doc-shared" / "references" / "living-doc-constitution.md"
 CONSTITUTION_USERS = ("gherkin-step", "living-doc-pageobject-scan", "data-cy-instrument", "living-doc-scenario-creator")
 # Patterns constitution C-10 / C-16 forbid in any code a skill shows. A line that carries a
-# red-cross marker is a counter-example and is skipped.
-FORBIDDEN_IN_EXAMPLES = re.compile(r"waitForTimeout|setTimeout\s*\(|networkidle|force:\s*true|time\.sleep\(|\bsleep\(")
+# red-cross marker is a counter-example and is skipped. `force\s*:\s*true` allows the TypeScript
+# whitespace variants (`force:true`, `force: true`, `force : true`); `wait_for_timeout` is the
+# Python spelling of `waitForTimeout`.
+FORBIDDEN_IN_EXAMPLES = re.compile(
+    r"waitForTimeout|wait_for_timeout|setTimeout\s*\(|networkidle|force\s*:\s*true|time\.sleep\(|\bsleep\("
+)
 
 
 def test_constitution_is_linked_by_every_artifact_generating_skill():
@@ -184,10 +188,16 @@ def test_forbidden_patterns_include_set_timeout_delay():
 
 
 def test_no_example_uses_a_hard_wait_or_force():
-    """No code block in a SKILL.md shows a hard wait, networkidle or force:true (constitution C-10, C-16)."""
+    """No code block in a SKILL.md shows a hard wait, networkidle or force:true (constitution C-10, C-16).
+
+    Blockquoted fences (each line prefixed with `> `) are normalized back to a plain fence first,
+    so a quoted example such as data-cy-instrument/SKILL.md's runner-config callout is scanned too.
+    """
     offenders = []
     for doc in sorted(SKILLS_DIR.glob("*/SKILL.md")):
-        for line, body in _blocks(doc.read_text(encoding="utf-8")):
+        text = doc.read_text(encoding="utf-8")
+        normalized = "\n".join(re.sub(r"^>\s?", "", line) for line in text.splitlines())
+        for line, body in _blocks(normalized):
             for i, row in enumerate(body.splitlines()):
                 if FORBIDDEN_IN_EXAMPLES.search(row) and "❌" not in row:
                     offenders.append(f"{doc.parent.name}/SKILL.md:{line + i + 1}: {row.strip()}")
