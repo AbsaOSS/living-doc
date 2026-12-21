@@ -74,7 +74,9 @@
       "id": 6,
       "category": "paraphrase",
       "prompt": "Our login page was redesigned and the Playwright tests are all failing because the selectors are wrong. Use backend=mcp to help.",
-      "requires": ["mcp-playwright"],
+      "requires": [
+        "mcp-playwright"
+      ],
       "expected_output": "This is a Maintain mode request. Agent rescans the login page, diffs LoginPage selectors against the current DOM, and identifies which selector constants are broken. Outputs BREAKING CHANGE entries for each missing selector and proposes the updated data-testid values. Updates the selector constants in LoginPage while preserving existing method logic. Flags any remaining positional selectors for the dev team to add proper data-testid attributes.",
       "files": [],
       "expectations": [
@@ -245,7 +247,10 @@
       "id": 18,
       "category": "happy-path",
       "prompt": "We have not looked at the app in months. Do a broad, read-only inventory of routes, navigation, and test-id coverage; do not modify any artifacts.",
-      "requires": ["project-fixture", "cli-playwright"],
+      "requires": [
+        "project-fixture",
+        "cli-playwright"
+      ],
       "expected_output": "The agent selects EXPLORATORY INVENTORY (read-only), loads the existing seed and manifest as its baseline, authenticates with the selected backend, and inspects known and safely discoverable same-origin routes. It reports route-by-route progress and ADDED, CHANGED, MISSING, and NOT REACHED findings. It does not submit forms or trigger data-changing actions, edit seed/manifest/PageObjects/Gherkin, or treat an unvisited route as removed.",
       "files": [],
       "expectations": [
@@ -342,6 +347,19 @@
         "Puts no credential values in seed.yaml",
         "Re-runs the config check and confirms login_controls is seed",
         "Does not switch to MCP because of the login form"
+      ]
+    },
+    {
+      "id": 25,
+      "category": "constitution",
+      "prompt": "Create mode for /checkout. The scan found: a button with role button and name 'Confirm order' and no data-cy; an input with data-cy 'promo-code-input'. Write the PageObject members.",
+      "expected_output": "promo input uses getByTestId('promo-code-input'). The confirm button, which has no test id, uses getByRole('button', { name: 'Confirm order' }) marked '@pending data-cy: <candidate>' and is listed in coverage_gaps. No CSS selector for the button.",
+      "files": [],
+      "expectations": [
+        "Promo input located with getByTestId('promo-code-input')",
+        "Confirm button located with getByRole and name 'Confirm order'",
+        "Confirm button marked @pending data-cy and reported as a coverage gap",
+        "No CSS selector used for either element"
       ]
     }
   ]

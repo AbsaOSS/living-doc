@@ -29,7 +29,9 @@ import sys
 from pathlib import Path
 
 SKILLS_DIR = Path(__file__).resolve().parent.parent
-FENCE = re.compile(r"^```(\w*)\n(.*?)^```", re.M | re.S)
+# Leading whitespace before the fence marker matches a code block nested in a list item
+# (e.g. "   ```python"), so those fences are scanned too, not only ones at column zero.
+FENCE = re.compile(r"^[ \t]*```(\w*)\n(.*?)^[ \t]*```", re.M | re.S)
 
 
 def _text(skill: str) -> str:
@@ -145,6 +147,79 @@ def test_entity_ids_never_change():
     print("✓ Entity IDs never change: a rename changes the name, a split or merge supersedes")
 
 
+CONSTITUTION = SKILLS_DIR / "living-doc-shared" / "references" / "living-doc-constitution.md"
+CONSTITUTION_USERS = ("gherkin-step", "living-doc-pageobject-scan", "data-cy-instrument", "living-doc-scenario-creator")
+# Patterns constitution C-10 / C-16 forbid in any code a skill shows. A line that carries a
+# red-cross marker is a counter-example and is skipped. `force\s*:\s*true` allows the TypeScript
+# whitespace variants (`force:true`, `force: true`, `force : true`); `wait_for_timeout` is the
+# Python spelling of `waitForTimeout`.
+FORBIDDEN_IN_EXAMPLES = re.compile(
+    r"waitForTimeout|wait_for_timeout|setTimeout\s*\(|networkidle|force\s*:\s*true|time\.sleep\(|\bsleep\("
+)
+
+
+def test_constitution_is_linked_by_every_artifact_generating_skill():
+    """A rule file no skill loads enforces nothing: each generating skill and the agent link it."""
+    assert CONSTITUTION.is_file(), "living-doc-constitution.md is missing from living-doc-shared/references/"
+    missing = [s for s in CONSTITUTION_USERS if "living-doc-constitution.md" not in _text(s)]
+    agent = (SKILLS_DIR.parent.parent / ".github" / "agents" / "living-doc-bdd-copilot.agent.md").read_text(encoding="utf-8")
+    if "living-doc-constitution.md" not in agent:
+        missing.append("living-doc-bdd-copilot agent")
+    assert not missing, "does not link living-doc-constitution.md: " + ", ".join(missing)
+    print("✓ Every artifact-generating skill and the agent link the constitution")
+
+
+def test_locator_ladder_puts_test_id_first():
+    """gherkin-step states every rung of constitution C-01 in order."""
+    text = _text("gherkin-step")
+    m = re.search(r"locator ladder[^\n]*", text)
+    assert m, "gherkin-step names no locator ladder"
+    ladder = m.group(0)
+    rungs = ("getByTestId", "getByRole", "getByLabel", "getByPlaceholder", "getByText", "CSS", "XPath")
+    order = [ladder.find(rung) for rung in rungs]
+    assert all(i >= 0 for i in order) and order == sorted(order), (
+        "gherkin-step's locator ladder is not getByTestId > getByRole > getByLabel > getByPlaceholder > "
+        "getByText > CSS > XPath (constitution C-01)"
+    )
+    print("✓ gherkin-step's locator ladder follows constitution C-01")
+
+
+def test_forbidden_patterns_include_set_timeout_delay():
+    """A setTimeout delay is forbidden by constitution C-10."""
+    assert FORBIDDEN_IN_EXAMPLES.search("setTimeout(() => {}, 1000)")
+
+
+def test_blocks_scans_fences_indented_inside_a_list_item():
+    """A code fence nested under a numbered list step (e.g. living-doc-scenario-creator's Step 5) is still scanned."""
+    text = (
+        "1. Do something\n\n"
+        "   ```python\n"
+        "   context.page.wait_for_timeout(1000)\n"
+        "   ```\n"
+    )
+    bodies = [body for _, body in _blocks(text, "python")]
+    assert bodies and "wait_for_timeout" in bodies[0], "indented fence was not scanned"
+    print("✓ _blocks() scans fences indented inside a list item")
+
+
+def test_no_example_uses_a_hard_wait_or_force():
+    """No code block in a SKILL.md shows a hard wait, networkidle or force:true (constitution C-10, C-16).
+
+    Blockquoted fences (each line prefixed with `> `) are normalized back to a plain fence first,
+    so a quoted example such as data-cy-instrument/SKILL.md's runner-config callout is scanned too.
+    """
+    offenders = []
+    for doc in sorted(SKILLS_DIR.glob("*/SKILL.md")):
+        text = doc.read_text(encoding="utf-8")
+        normalized = "\n".join(re.sub(r"^>\s?", "", line) for line in text.splitlines())
+        for line, body in _blocks(normalized):
+            for i, row in enumerate(body.splitlines()):
+                if FORBIDDEN_IN_EXAMPLES.search(row) and "❌" not in row:
+                    offenders.append(f"{doc.parent.name}/SKILL.md:{line + i + 1}: {row.strip()}")
+    assert not offenders, "example breaks the constitution:\n  " + "\n  ".join(offenders)
+    print("✓ No example shows a hard wait, networkidle or force: true")
+
+
 if __name__ == "__main__":
     try:
         test_gherkin_step_examples_match_framework_scope()
@@ -154,6 +229,11 @@ if __name__ == "__main__":
         test_gap_finder_taxonomy_names_every_script_code()
         test_bdd_maintain_confirms_before_it_deletes()
         test_entity_ids_never_change()
+        test_constitution_is_linked_by_every_artifact_generating_skill()
+        test_forbidden_patterns_include_set_timeout_delay()
+        test_blocks_scans_fences_indented_inside_a_list_item()
+        test_locator_ladder_puts_test_id_first()
+        test_no_example_uses_a_hard_wait_or_force()
         print("\n✓ All tests passed!")
     except AssertionError as e:
         print(f"✗ Test failed: {e}")

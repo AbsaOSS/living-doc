@@ -18,6 +18,8 @@ license: Apache-2.0
 
 # Gherkin Step Definition Standards
 
+> **Constitution:** rules every generated artifact must follow — see [living-doc-constitution](../living-doc-shared/references/living-doc-constitution.md).
+
 > **Glossary:** Feature, PageObject, Functionality — see [living-doc-glossary](../living-doc-shared/references/living-doc-glossary.md).
 
 > **Framework scope:** Covers **Python behave**, **Cucumber TypeScript**, **Cucumber Java**, and **Cucumber-Scala**. The toolkit's PageObject ecosystem is **Playwright + TypeScript**; Python or Java projects adapt the examples. The core rules — thin steps, no selectors in steps, shared state via context/World — apply everywhere.
@@ -205,7 +207,7 @@ def step_confirm_order(context):
 ## Encapsulate selectors in PageObjects
 
 Step definitions for domain-level scenarios must not contain CSS selectors, element IDs, or XPath.
-Encapsulate all selector logic in PageObjects (selector preference: `getByTestId()` — resolves to the Project Profile `test_id_attribute`, default `data-cy` — > `aria-label`/role > CSS class).
+Encapsulate all selector logic in PageObjects (locator ladder, constitution C-01: `getByTestId()` — resolves to the Project Profile `test_id_attribute`, default `data-cy` — > `getByRole` with name > `getByLabel`/`getByPlaceholder` > `getByText` > CSS/XPath).
 
 ```typescript
 // ✅ PageObject hides selectors
@@ -225,8 +227,8 @@ When("the customer submits the order", async function (this: OrderWorld) {
 2. Raise it as a gap in WORK_LOG.md §4 so it is tracked for instrumentation via `data-cy-instrument`.
 
 ```typescript
-// ✅ interim selector clearly flagged
-await expect(page.locator('[role="dialog"]')).toBeVisible(); // @pending data-cy: dialog-access-request
+// ✅ interim selector clearly flagged — role locator is still above CSS on the ladder
+await expect(page.getByRole('dialog')).toBeVisible(); // @pending data-cy: dialog-access-request
 
 // ❌ fallback combo masks the real selector
 await expect(page.locator('[role="dialog"], .access-request-form')).toBeVisible();
