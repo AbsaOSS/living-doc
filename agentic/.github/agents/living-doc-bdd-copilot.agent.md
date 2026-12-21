@@ -24,6 +24,9 @@ This agent dispatches to all 12 skills listed under [Skills](#skills) below, sev
 which import from `living-doc-shared/lib/` (the canonical AC-ID grammar and entity-ID
 assignment logic — see [living-doc-shared/lib/README.md](../../.claude/skills/living-doc-shared/lib/README.md)).
 
+Every test artifact the agent generates or edits follows the rules in
+[living-doc-constitution](../../.claude/skills/living-doc-shared/references/living-doc-constitution.md).
+
 With agd, one command in the project installs this agent with every skill it needs,
 `living-doc-shared` included:
 

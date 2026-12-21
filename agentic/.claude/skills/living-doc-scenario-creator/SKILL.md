@@ -18,6 +18,8 @@ license: Apache-2.0
 
 # Living Doc — Scenario Creator
 
+> **Constitution:** rules every generated artifact must follow — see [living-doc-constitution](../living-doc-shared/references/living-doc-constitution.md).
+
 > **Glossary:** User Story, AC, Feature, PageObject — see [living-doc-glossary](../living-doc-shared/references/living-doc-glossary.md) ([remote](https://github.com/AbsaOSS/living-doc/blob/master/docs/reference/glossary.md)).
 > **BDD schemas:** US and Functionality feature file templates — see [living-doc-bdd-schemas](../living-doc-shared/references/living-doc-bdd-schemas.md) ([remote](https://github.com/AbsaOSS/living-doc/blob/master/docs/reference/authoring-formats.md)).
 > **Agentic formats:** Project Profile — see [agentic-formats — Project Profile](../living-doc-shared/references/agentic-formats.md#project-profile-config-driven-conventions).

@@ -14,6 +14,7 @@ pack shared
   .claude/skills/living-doc-shared/lib/living_doc_id.py
   .claude/skills/living-doc-shared/references/agentic-formats.md
   .claude/skills/living-doc-shared/references/living-doc-bdd-schemas.md
+  .claude/skills/living-doc-shared/references/living-doc-constitution.md
   .claude/skills/living-doc-shared/references/living-doc-glossary.md
   .claude/skills/living-doc-shared/references/schemas/manifest.schema.json
   .claude/skills/living-doc-shared/references/schemas/project-profile.schema.json
