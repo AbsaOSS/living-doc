@@ -19,6 +19,8 @@ license: Apache-2.0
 
 # Living Doc — PageObject Scan & Webapp Exploration
 
+> **Constitution:** rules every generated artifact must follow — see [living-doc-constitution](../living-doc-shared/references/living-doc-constitution.md).
+
 > **Glossary:** Feature, PageObject, Functionality — see [living-doc-glossary](../living-doc-shared/references/living-doc-glossary.md).
 > **BDD schemas:** PageObject file header — see [living-doc-bdd-schemas](../living-doc-shared/references/living-doc-bdd-schemas.md#2-feature-in-a-pageobject-file).
 > **Agentic formats:** Project Profile, seed.yaml, manifest.json — see [agentic-formats](../living-doc-shared/references/agentic-formats.md). Machine-readable contracts: [schemas/](../living-doc-shared/references/schemas/).
@@ -220,7 +222,7 @@ class CheckoutPage:
     def assert_error_visible(self, msg): expect(self.error_banner).to_contain_text(msg)
 ```
 
-Flag fragile selectors with `# FRAGILE`, recommend adding the profile `test_id_attribute` (for example `data-cy='<descriptive-name>'`), and keep the current selector so authoring is not blocked.
+Choose each locator by the constitution's ladder (C-01): `getByTestId` where the attribute exists, otherwise the best remaining rung (`getByRole` with name, then label/placeholder, then text) marked `@pending` (C-04). Flag fragile selectors with `# FRAGILE`, recommend adding the profile `test_id_attribute` (for example `data-cy='<descriptive-name>'`), and keep the current selector so authoring is not blocked.
 
 ### Step 5 — Map PageObjects to Feature entities
 
