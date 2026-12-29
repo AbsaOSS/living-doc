@@ -5,8 +5,8 @@
     "test": "bddgen && playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "dotenv": "18.0.10",
-    "playwright-bdd": "9.2.1"
+    "playwright-bdd": "10.0.0"
   }
 }
