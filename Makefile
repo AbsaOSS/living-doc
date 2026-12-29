@@ -4,12 +4,13 @@
 PYTHON ?= python3
 
 .DEFAULT_GOAL := help
-.PHONY: help all install lint format format-check security complexity types test test-integration coverage coverage-html audit qa
+.PHONY: help all install lint format format-check security complexity types test test-integration coverage coverage-html audit audit-skill-lint qa
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
 
-all: install qa ## Install the dev dependencies, then run every CI gate
+all: install ## Install the dev dependencies, then run every CI gate
+	$(MAKE) qa
 
 install: ## Install the pinned dev dependencies
 	$(PYTHON) -m pip install -r requirements-dev.txt
@@ -47,5 +48,14 @@ coverage-html: ## As coverage, plus an HTML report in htmlcov/
 
 audit: ## Audit the dev dependencies for known vulnerabilities (not part of qa: advisories change daily)
 	$(PYTHON) -m pip_audit -r requirements-dev.txt
+
+#197: Address review feedback on Python quality gates
+
+- audit the skill-lint manifest on changes and in the weekly run
+  (new `make audit-skill-lint`)
+- report a failed install in python-audit.yml instead of failing the run
+- make `all` run `qa` via recursive make so it starts after `install`
+- enable subprocess and namespace-package coverage in pyproject.tomlaudit-skill-lint: ## Audit the skill-format validator pin (needs Python 3.11+, so not part of audit)
+	$(PYTHON) -m pip_audit -r agentic/requirements-skill-lint.txt
 
 qa: lint format-check types coverage ## Every blocking CI gate

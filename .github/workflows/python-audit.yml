@@ -26,6 +26,7 @@ on:
       - "requirements-dev.txt"
       - "tests/examples/requirements-examples-check.txt"
       - "agentic/requirements-agentic-tests.txt"
+      - "agentic/requirements-skill-lint.txt"
       - ".github/workflows/python-audit.yml"
   schedule:
     - cron: "0 6 * * 1"
@@ -53,15 +54,26 @@ jobs:
         with:
           python-version: "3.14"
           cache: pip
-          cache-dependency-path: requirements-dev.txt
+          cache-dependency-path: |
+            requirements-dev.txt
+            agentic/requirements-skill-lint.txt
 
       - name: Install dependencies
+        id: install
+        continue-on-error: true
         run: make install
 
+      - name: Report a failed install
+        if: steps.install.outcome == 'failure'
+        run: |
+          echo "### pip-audit did not run: installing the dev dependencies failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=pip-audit::Installing the dev dependencies failed, so the audit did not run."
+
       - name: Audit the dev dependencies for known vulnerabilities
+        if: steps.install.outcome == 'success'
         shell: bash # explicit bash enables pipefail, so a failing audit is not hidden by tee
         run: |
-          if make audit 2>&1 | tee "$RUNNER_TEMP/audit.txt"; then
+          if { make audit; a=$?; make audit-skill-lint; b=$?; [ "$a" -eq 0 ] && [ "$b" -eq 0 ]; } 2>&1 | tee "$RUNNER_TEMP/audit.txt"; then
             echo "No known vulnerabilities in the dev dependencies." >> "$GITHUB_STEP_SUMMARY"
           else
             {

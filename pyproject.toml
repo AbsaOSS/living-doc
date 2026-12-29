@@ -49,8 +49,10 @@ testpaths = ["tests"]
 [tool.coverage.run]
 source = ["tests"]
 omit = ["*/test_*.py"]
+patch = ["subprocess"]
 
 [tool.coverage.report]
 fail_under = 80
+include_namespace_packages = true
 precision = 2
 show_missing = true
