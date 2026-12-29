@@ -76,11 +76,18 @@ jobs:
           if { make audit; a=$?; make audit-skill-lint; b=$?; [ "$a" -eq 0 ] && [ "$b" -eq 0 ]; } 2>&1 | tee "$RUNNER_TEMP/audit.txt"; then
             echo "No known vulnerabilities in the dev dependencies." >> "$GITHUB_STEP_SUMMARY"
           else
+            if grep -qiE 'found [0-9]+ known vulnerabilit' "$RUNNER_TEMP/audit.txt"; then
+              title="pip-audit found vulnerabilities"
+              msg="Known vulnerabilities in the dev dependencies; see the job summary."
+            else
+              title="pip-audit could not complete"
+              msg="pip-audit failed before confirming any vulnerability (for example dependency resolution); see the job summary."
+            fi
             {
-              echo "### pip-audit found vulnerabilities (or could not run)"
+              echo "### $title"
               echo '```'
               cat "$RUNNER_TEMP/audit.txt"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=pip-audit::Known vulnerabilities in the dev dependencies; see the job summary."
+            echo "::warning title=pip-audit::$msg"
           fi
