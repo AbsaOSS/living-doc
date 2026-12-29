@@ -21,9 +21,8 @@ states, so nothing goes online.
 
 from __future__ import annotations
 
-import pytest
-
 import debt_overview_check
+import pytest
 from debt_overview_check import PAGE, findings, main, next_link, parse_page
 
 LISTS = """# Debt overview
@@ -101,12 +100,16 @@ def test_a_malformed_row_is_a_finding_naming_its_line():
 
 
 def test_a_row_outside_the_seven_repositories_is_a_finding():
-    row = "| [agentic-toolkit#45](https://github.com/AbsaOSS/agentic-toolkit/issues/45) | `ci` | `x` | `when:next-pr` |\n"
+    row = (
+        "| [agentic-toolkit#45](https://github.com/AbsaOSS/agentic-toolkit/issues/45) | `ci` | `x` | `when:next-pr` |\n"
+    )
     assert check(LISTS + row + EPIC + DEBT) == ["agentic-toolkit#45: not one of the seven repositories"]
 
 
 def test_a_row_out_of_order_is_a_finding():
-    assert check(LISTS + DEBT + EPIC) == ["living-doc#110: row out of order; rows are sorted by repository, then number"]
+    assert check(LISTS + DEBT + EPIC) == [
+        "living-doc#110: row out of order; rows are sorted by repository, then number"
+    ]
 
 
 def test_an_escaped_pipe_in_a_cell_stays_in_its_cell():

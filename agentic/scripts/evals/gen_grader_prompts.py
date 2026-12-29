@@ -1,17 +1,29 @@
 """Usage: gen_grader_prompts.py [<iteration-dir>] [<target> ...]  (default: the workspace's iteration-2, all targets)"""
-import json, pathlib, sys
+
+import json
+import pathlib
+import sys
+
 REPO = pathlib.Path(__file__).resolve().parents[3]
 IT = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else REPO / "agentic-evals-workspace" / "iteration-2"
 ONLY = set(sys.argv[2:])
 for tdir in sorted(IT.iterdir()):
-    if not tdir.is_dir() or tdir.name.startswith("."): continue
-    if ONLY and tdir.name not in ONLY: continue
-    evals = sorted([d for d in tdir.iterdir() if (d/"eval_metadata.json").is_file()],
-                   key=lambda d: json.loads((d/"eval_metadata.json").read_text(encoding="utf-8"))["eval_id"])
+    if not tdir.is_dir() or tdir.name.startswith("."):
+        continue
+    if ONLY and tdir.name not in ONLY:
+        continue
+    evals = sorted(
+        [d for d in tdir.iterdir() if (d / "eval_metadata.json").is_file()],
+        key=lambda d: json.loads((d / "eval_metadata.json").read_text(encoding="utf-8"))["eval_id"],
+    )
     lines = []
     for ed in evals:
-        m = json.loads((ed/"eval_metadata.json").read_text(encoding="utf-8"))
-        runs = ", ".join(str(r.relative_to(ed)).replace("\\", "/") for r in sorted(ed.glob("*/run-*")) if (r / "outputs" / "answer.md").is_file())
+        m = json.loads((ed / "eval_metadata.json").read_text(encoding="utf-8"))
+        runs = ", ".join(
+            str(r.relative_to(ed)).replace("\\", "/")
+            for r in sorted(ed.glob("*/run-*"))
+            if (r / "outputs" / "answer.md").is_file()
+        )
         req = f"; requires: {', '.join(m['requires'])}" if m.get("requires") else ""
         lines.append(f"  - {ed.name}  (eval_id {m['eval_id']}, {len(m['assertions'])} assertions; runs: {runs}{req})")
     listing = "\n".join(lines)
@@ -63,5 +75,5 @@ HARD RULES
 - You MAY read the eval files and the SKILL.md / agent file — you are the grader, the no-evals rule applied to the runners, not to you.
 
 FINAL MESSAGE: a compact summary only — target name, per-arm totals (assertions passed / assertions graded for each arm), the count of suspect assertions, the count of non-discriminating evals, and the ids where with_skill < old_skill. Under 25 lines. Do not paste the notes file."""
-    (tdir/"grader-prompt.txt").write_text(txt, encoding="utf-8")
+    (tdir / "grader-prompt.txt").write_text(txt, encoding="utf-8")
     print(f"{tdir.name}: {len(evals)} evals")

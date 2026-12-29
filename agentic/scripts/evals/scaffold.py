@@ -86,5 +86,4 @@ if __name__ == "__main__":
     if len(sys.argv) < 4:
         print(__doc__, file=sys.stderr)
         sys.exit(2)
-    sys.exit(main(sys.argv[1], sys.argv[2], int(sys.argv[3]),
-                  sys.argv[4] if len(sys.argv) > 4 else None))
+    sys.exit(main(sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4] if len(sys.argv) > 4 else None))

@@ -1,0 +1,14 @@
+# Everything `make qa` and `make audit` need. The two requirements files below stay the single pins for what
+# their workflows run (examples-check.yml, agentic-tests.yml).
+-r tests/examples/requirements-examples-check.txt
+-r agentic/requirements-agentic-tests.txt
+
+# Static analysis, type checking and coverage
+ruff==0.17.8
+mypy==2.5.0
+types-PyYAML==6.0.12.20261229
+types-jsonschema==4.26.0.20261224
+pytest-cov==7.1.0
+
+# Dependency audit (make audit)
+pip-audit==2.10.1

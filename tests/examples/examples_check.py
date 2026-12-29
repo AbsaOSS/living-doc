@@ -94,7 +94,7 @@ import urllib.request
 from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Literal
 
 import yaml
 from living_doc_utilities.authoring import ac_grammar, normalize
@@ -121,8 +121,11 @@ FUNC_TYPES = [
 SURFACE_TYPES = ["UI", "API"]
 
 # The entity type `living-doc-utilities` parses each kind of entity as.
-ENTITY_TYPES = {"US": "DocumentedUserStory", "FEAT": "DocumentedFeature",
-                "FUNC": "DocumentedFunctionality"}
+ENTITY_TYPES: dict[str, Literal["DocumentedUserStory", "DocumentedFeature", "DocumentedFunctionality"]] = {
+    "US": "DocumentedUserStory",
+    "FEAT": "DocumentedFeature",
+    "FUNC": "DocumentedFunctionality",
+}
 
 # docs/reference/glossary.md#acceptance-criterion-ac - the AC header grammar, its states,
 # version rule and id shape are `ac_grammar`'s; this script holds no copy of them.
@@ -135,20 +138,24 @@ AC_KEYWORD_BULLET_RE = re.compile(r"-\s*(?P<name>[A-Za-z][A-Za-z0-9 _-]*?):\s*(?
 # @AC:<id>[/<param>:<value>] scenario tag — glossary "Tag format". <param> is `aspect` or the AC's
 # keyword name, lowercase kebab-case. A tag is matched whole, so a second `/<param>:<value>` fails;
 # <id> is then checked with `ac_grammar.is_valid_ac_id`.
-AC_TAG_RE = re.compile(rf"@AC:(?P<id>[^/\s]+)"
-                       rf"(?:/(?P<param>{VARIANT_NAME_RE.pattern}):(?P<value>[A-Za-z0-9-]+))?")
+AC_TAG_RE = re.compile(
+    rf"@AC:(?P<id>[^/\s]+)"
+    rf"(?:/(?P<param>{VARIANT_NAME_RE.pattern}):(?P<value>[A-Za-z0-9-]+))?"
+)
 # The fix hint for each warning `ac_grammar` raises on a criterion.
 GRAMMAR_HINTS = {
     "MALFORMED_AC": "write 'AC:<id> (v<major.minor.patch> - <state>)', or 'AC:<id> (planned)' for a "
-                    "backlog AC, with one variant declaration at most "
-                    "(glossary.md#acceptance-criterion-ac)",
+    "backlog AC, with one variant declaration at most "
+    "(glossary.md#acceptance-criterion-ac)",
     "UNPARSED_AC_LINE": "an AC-level bullet is the description, '- Aspect:', '- Rationale:' or the "
-                        "one keyword the AC text names as '{<name>}' "
-                        "(authoring-formats.md#ac-variants)",
+    "one keyword the AC text names as '{<name>}' "
+    "(authoring-formats.md#ac-variants)",
     "MISINDENTED_LINE": "use the template levels (authoring-formats.md#indentation)",
 }
-GRAMMAR_HINT = ("fix the criterion this line belongs to - the pipeline drops a criterion it cannot "
-                "read (glossary.md#acceptance-criterion-ac)")
+GRAMMAR_HINT = (
+    "fix the criterion this line belongs to - the pipeline drops a criterion it cannot "
+    "read (glossary.md#acceptance-criterion-ac)"
+)
 
 # `FEAT-003` declares a `feature_dependencies` edge to `FEAT-002`, the `API` Feature the corpus
 # needs as a resolvable target (docs/examples/README.md, "The dependency pair").
@@ -168,8 +175,7 @@ FEATURE_DEPS_HEADING = "Feature Dependencies"
 FEATURE_DEPS_KEY = "feature_dependencies"
 # Headings whose section holds ids, never a nested list item
 # (docs/reference/authoring-formats.md#indentation).
-ID_LIST_HEADINGS = ["User Stories", "Functionalities", FEATURE_DEPS_HEADING, "Parent Feature",
-                    "Superseded By"]
+ID_LIST_HEADINGS = ["User Stories", "Functionalities", FEATURE_DEPS_HEADING, "Parent Feature", "Superseded By"]
 ISSUE_HEADINGS = {
     "US": {
         "required": ["Description", "Status", "Business Value", "Acceptance Criteria"],
@@ -183,8 +189,7 @@ ISSUE_HEADINGS = {
             "User Stories",
             "Functionalities",
         ],
-        "optional": ["External Dependencies", FEATURE_DEPS_HEADING, *FEAT_DEPRECATION_HEADINGS,
-                     NOTES_HEADING],
+        "optional": ["External Dependencies", FEATURE_DEPS_HEADING, *FEAT_DEPRECATION_HEADINGS, NOTES_HEADING],
     },
     "FUNC": {
         "required": [
@@ -194,8 +199,7 @@ ISSUE_HEADINGS = {
             "Func Type",
             "Acceptance Criteria",
         ],
-        "optional": ["Rationale", "Preconditions", "Not In Scope", *DEPRECATION_HEADINGS,
-                     NOTES_HEADING],
+        "optional": ["Rationale", "Preconditions", "Not In Scope", *DEPRECATION_HEADINGS, NOTES_HEADING],
     },
 }
 # A heading a derived field would author gets its own message rather than the generic
@@ -203,20 +207,18 @@ ISSUE_HEADINGS = {
 FORBIDDEN_ISSUE_HEADINGS = {
     "FEAT": {
         "Status": "a Feature has no authored status - its state is derived from its "
-                  "Functionalities (glossary.md#feature); remove the heading",
+        "Functionalities (glossary.md#feature); remove the heading",
         "Deprecated At": "a Feature has no deprecation date "
-                         "(glossary.md#feature); keep '## Deprecation Reason' / "
-                         "'## Superseded By' if the surface is being retired",
+        "(glossary.md#feature); keep '## Deprecation Reason' / "
+        "'## Superseded By' if the surface is being retired",
     },
     "FUNC": {
-        FEATURE_DEPS_HEADING:
-            "move it to the parent Feature's issue body - a dependency is declared by the Feature "
-            "that makes the call (glossary.md#feature)",
+        FEATURE_DEPS_HEADING: "move it to the parent Feature's issue body - a dependency is declared by the Feature "
+        "that makes the call (glossary.md#feature)",
     },
     "US": {
-        FEATURE_DEPS_HEADING:
-            "a User Story has no dependencies - a dependency is declared by the Feature that "
-            "makes the call (glossary.md#feature)",
+        FEATURE_DEPS_HEADING: "a User Story has no dependencies - a dependency is declared by the Feature that "
+        "makes the call (glossary.md#feature)",
     },
 }
 
@@ -224,16 +226,27 @@ FORBIDDEN_ISSUE_HEADINGS = {
 # issue-body heading to the key carrying the same fact in the source-code header form.
 PAIR_FIELD_MAP = {
     "US": {"Description": "narrative", "Status": "status", "Business Value": "business_value"},
-    "FUNC": {"Description": "narrative", "Status": "status",
-             "Parent Feature": "parent", "Func Type": "func_type"},
-    "FEAT": {"Description": "purpose", "Surface Type": "surface_type", "Owners": "owners",
-             "User Stories": "user_stories", "Functionalities": "functionalities"},
+    "FUNC": {"Description": "narrative", "Status": "status", "Parent Feature": "parent", "Func Type": "func_type"},
+    "FEAT": {
+        "Description": "purpose",
+        "Surface Type": "surface_type",
+        "Owners": "owners",
+        "User Stories": "user_stories",
+        "Functionalities": "functionalities",
+    },
 }
 # Optional extensions a `.feature` / PageObject header may carry, beyond the required keys.
 # `notes:` is deliberately absent from both: it is available on every entity and counts as no
 # file's one optional extension (see `NOTES_HEADING`).
-OPTIONAL_FEATURE_KEYS = ["source", "rationale", "preconditions", "not_in_scope",
-                         "deprecated_at", "deprecation_reason", "superseded_by"]
+OPTIONAL_FEATURE_KEYS = [
+    "source",
+    "rationale",
+    "preconditions",
+    "not_in_scope",
+    "deprecated_at",
+    "deprecation_reason",
+    "superseded_by",
+]
 OPTIONAL_PO_KEYS = ["wizard-steps", "stub-reason", FEATURE_DEPS_KEY]
 LABEL_TO_TYPE = {
     "DocumentedUserStory": "US",
@@ -259,24 +272,28 @@ class Corpus:
 
     def __init__(self) -> None:
         self.findings: list[Finding] = []
-        self.declared_entities: set[str] = set()          # from feature tags / PO + issue titles
-        self.declared_acs: dict[str, set[str]] = {}       # ac id -> declared variant values
-        self.declared_variants: dict[str, str] = {}       # ac id -> 'aspect' or its keyword name
-        self.feature_file_acs: set[str] = set()           # ACs declared in the two .feature headers
-        self.feature_file_covered: set[str] = set()       # ACs carrying a scenario in a .feature file
-        self.entity_refs: list[tuple[str, str, int]] = [] # (referenced id, file, line)
+        self.declared_entities: set[str] = set()  # from feature tags / PO + issue titles
+        self.declared_acs: dict[str, set[str]] = {}  # ac id -> declared variant values
+        self.declared_variants: dict[str, str] = {}  # ac id -> 'aspect' or its keyword name
+        self.feature_file_acs: set[str] = set()  # ACs declared in the two .feature headers
+        self.feature_file_covered: set[str] = set()  # ACs carrying a scenario in a .feature file
+        self.entity_refs: list[tuple[str, str, int]] = []  # (referenced id, file, line)
         self.pending_ac_tags: list[tuple[str, str | None, str | None, str, int]] = []
         # entity id -> form name -> {"file", "fields", "acs", "optional"} (PAIR_MISMATCH pass)
         self.forms: dict[str, dict[str, dict]] = {}
-        self.surface_types: dict[str, str] = {}           # FEAT id -> declared surface type
-        self.retiring_features: dict[str, str] = {}       # FEAT id -> the field that says so
+        self.surface_types: dict[str, str] = {}  # FEAT id -> declared surface type
+        self.retiring_features: dict[str, str] = {}  # FEAT id -> the field that says so
         # (declaring FEAT id, target FEAT id, file, line)
         self.feature_deps: list[tuple[str, str, str, int]] = []
 
-    def declare_form(self, entity_id: str, form: str, file: str, fields: dict[str, str],
-                     acs: dict[str, str], optional: list[str]) -> None:
+    def declare_form(
+        self, entity_id: str, form: str, file: str, fields: dict[str, str], acs: dict[str, str], optional: list[str]
+    ) -> None:
         self.forms.setdefault(entity_id, {})[form] = {
-            "file": file, "fields": fields, "acs": acs, "optional": optional,
+            "file": file,
+            "fields": fields,
+            "acs": acs,
+            "optional": optional,
         }
 
     def fail(self, file: str, line: int | None, rule: str, hint: str) -> None:
@@ -290,6 +307,7 @@ class Corpus:
 
 # --- shared helpers ---------------------------------------------------------------------
 
+
 def _rel(path: Path, root: Path) -> str:
     try:
         return path.relative_to(root).as_posix()
@@ -297,8 +315,9 @@ def _rel(path: Path, root: Path) -> str:
         return path.as_posix()
 
 
-def _decomment_block(raw_lines: list[str], strip_re: re.Pattern[str], stop_re: re.Pattern[str]
-                     ) -> list[tuple[int, str]]:
+def _decomment_block(
+    raw_lines: list[str], strip_re: re.Pattern[str], stop_re: re.Pattern[str]
+) -> list[tuple[int, str]]:
     """Return ``(lineno, text)`` for the leading comment banner, de-commented, indent kept."""
     out: list[tuple[int, str]] = []
     for i, line in enumerate(raw_lines, 1):
@@ -330,45 +349,52 @@ def _is_banner(text: str) -> bool:
     return t == "" or t.startswith("=") or t.startswith("LIVING DOC")
 
 
-def _declare_feature_deps(value: str, declaring: str, corpus: Corpus, rel: str,
-                          lineno: int) -> None:
+def _declare_feature_deps(value: str, declaring: str, corpus: Corpus, rel: str, lineno: int) -> None:
     """Parse a Feature's ``feature_dependencies`` value - ``FEAT-`` ids, comma-separated."""
     items = [item.strip() for item in value.split(",") if item.strip()]
     if not items or [i.lower() for i in items] == ["none"]:
-        corpus.fail(rel, lineno, "feature_dependencies has no 'none' value",
-                    "omit the field when the Feature calls nothing "
-                    "(glossary.md#feature)")
+        corpus.fail(
+            rel,
+            lineno,
+            "feature_dependencies has no 'none' value",
+            "omit the field when the Feature calls nothing (glossary.md#feature)",
+        )
         return
     for item in items:
         if derive_entity_id(item)[0] != item or not item.startswith("FEAT-"):
-            corpus.fail(rel, lineno, f"feature_dependencies entry '{item}' is not a Feature id",
-                        "list 'FEAT-<nnn>' ids, comma-separated on one line "
-                        "(glossary.md#feature)")
+            corpus.fail(
+                rel,
+                lineno,
+                f"feature_dependencies entry '{item}' is not a Feature id",
+                "list 'FEAT-<nnn>' ids, comma-separated on one line (glossary.md#feature)",
+            )
             continue
         corpus.feature_deps.append((declaring, item, rel, lineno))
 
 
 def _entity_ids(value: str) -> list[str]:
     """The entity ids a list value names, e.g. 'FUNC-001, FUNC-002'; 'none' names none."""
-    return [eid for eid in (derive_entity_id(token)[0] for token in re.split(r"[,\s]+", value))
-            if eid is not None]
+    return [eid for eid in (derive_entity_id(token)[0] for token in re.split(r"[,\s]+", value)) if eid is not None]
 
 
 # --- living-doc-utilities: canonical form and the criterion grammar ----------------------
+
 
 def _report_rewrites(changes: list[normalize.Change], corpus: Corpus, rel: str) -> None:
     """NON_CANONICAL_FORM for every line ``normalize`` records: since living-doc-utilities#231 it records only the
     lines it rewrites, so one recorded with its text unchanged is a regression there, reported like any other."""
     for change in changes:
-        corpus.fail(rel, change.line,
-                    f"NON_CANONICAL_FORM: normalize rewrites this line ({change.rule})",
-                    f"write it as {change.after.strip()!r} - '-' (hyphen-minus) in structural "
-                    "positions, lowercase states, full versions "
-                    "(glossary.md#acceptance-criterion-ac)")
+        corpus.fail(
+            rel,
+            change.line,
+            f"NON_CANONICAL_FORM: normalize rewrites this line ({change.rule})",
+            f"write it as {change.after.strip()!r} - '-' (hyphen-minus) in structural "
+            "positions, lowercase states, full versions "
+            "(glossary.md#acceptance-criterion-ac)",
+        )
 
 
-def _normalized(text: str, fmt: SourceFormat, kind: str, corpus: Corpus, rel: str
-                ) -> "normalize.Frame":
+def _normalized(text: str, fmt: SourceFormat, kind: str, corpus: Corpus, rel: str) -> "normalize.Frame":
     """``normalize``'s frame of ``text``, its rewrites reported as NON_CANONICAL_FORM."""
     source, frame = normalize.normalize_framed(text, fmt, ENTITY_TYPES[kind])
     _report_rewrites(source.changes, corpus, rel)
@@ -381,23 +407,29 @@ def _title_rules(title: str) -> tuple[str, list[str]]:
     return canonical, sorted({c.rule for c in changes if c.before != c.after})
 
 
-def _criteria(frame: "normalize.Frame", entity_id: str, corpus: Corpus, rel: str
-              ) -> list[AcceptanceCriterion]:
+def _criteria(frame: "normalize.Frame", entity_id: str, corpus: Corpus, rel: str) -> list[AcceptanceCriterion]:
     """The criteria ``ac_grammar`` reads from ``frame``; each warning it raises is a finding."""
     acs, warnings = ac_grammar.parse_frame_criteria(frame, entity_id)
     for warning in warnings:
         subject = f"{warning.ac_id}: " if warning.ac_id else ""
-        corpus.fail(rel, warning.line_no, f"{warning.code}: {subject}{warning.message}",
-                    GRAMMAR_HINTS.get(warning.code, GRAMMAR_HINT))
+        corpus.fail(
+            rel,
+            warning.line_no,
+            f"{warning.code}: {subject}{warning.message}",
+            GRAMMAR_HINTS.get(warning.code, GRAMMAR_HINT),
+        )
     header_lines: dict[str, int] = {}
     for number, ac_id in sorted(ac_grammar.criterion_ids(frame).items()):
         header_lines.setdefault(ac_id, number)
     for ac in acs:
         # `ac_grammar` never checks ownership: that rule lives on the entity.
         if not ac.id.startswith(entity_id + "-"):
-            corpus.fail(rel, header_lines.get(ac.id),
-                        f"AC id '{ac.id}' does not belong to entity '{entity_id}'",
-                        f"AC ids under {entity_id} must read '{entity_id}-<nn>'")
+            corpus.fail(
+                rel,
+                header_lines.get(ac.id),
+                f"AC id '{ac.id}' does not belong to entity '{entity_id}'",
+                f"AC ids under {entity_id} must read '{entity_id}-<nn>'",
+            )
     return acs
 
 
@@ -422,32 +454,30 @@ def _indent(text: str) -> int:
 def _spaces_only(corpus: Corpus, rel: str, lineno: int, lead: str) -> bool:
     """Report a tab or no-break space in an indent; True when the indent is spaces only."""
     if "\t" in lead or " " in lead:
-        corpus.fail(rel, lineno, "tab or no-break space in an indent",
-                    f"indent with spaces only ({INDENT_REF})")
+        corpus.fail(rel, lineno, "tab or no-break space in an indent", f"indent with spaces only ({INDENT_REF})")
         return False
     return True
 
 
-def _item_level(corpus: Corpus, rel: str, lineno: int, kind: str, n: int, first: int,
-                prev_item: int | None) -> None:
+def _item_level(corpus: Corpus, rel: str, lineno: int, kind: str, n: int, first: int, prev_item: int | None) -> None:
     """An item sits at ``first``, or one step deeper than the item above it (a nested item)."""
     deepest = first if prev_item is None else max(first, prev_item + 2)
     if n < first or n > deepest or (n - first) % 2:
         nested = f", or {first + 2}..{deepest} for a nested item" if deepest > first else ""
-        corpus.fail(rel, lineno, f"{kind} at indent {n}, expected {first}{nested}",
-                    f"use the template levels ({INDENT_REF})")
+        corpus.fail(
+            rel, lineno, f"{kind} at indent {n}, expected {first}{nested}", f"use the template levels ({INDENT_REF})"
+        )
 
 
-def check_feature_levels(header: list[tuple[int, str]], raw: list[str], corpus: Corpus,
-                         rel: str) -> None:
+def check_feature_levels(header: list[tuple[int, str]], raw: list[str], corpus: Corpus, rel: str) -> None:
     """Template levels of a ``.feature`` header, counted after ``# ``.
 
     Entity keys and ``acceptance_criteria:`` at 0, their items at 2; ``AC:`` at 2, criterion
     items and sub-keys at 4; sub-key items at 6; wrapped text deeper than its ``- ``.
     """
     seen_ac = False
-    marker = 0                  # template level of the key or ``AC:`` the next item sits under
-    item: int | None = None     # indent of the last ``- `` under that marker
+    marker = 0  # template level of the key or ``AC:`` the next item sits under
+    item: int | None = None  # indent of the last ``- `` under that marker
     for lineno, text in header:
         if _is_banner(text):
             continue
@@ -456,31 +486,41 @@ def check_feature_levels(header: list[tuple[int, str]], raw: list[str], corpus: 
             continue
         n, body = _indent(text), text.strip()
         if body.startswith("- "):
-            _item_level(corpus, rel, lineno, _FEATURE_ITEM_KINDS.get(marker, "item"), n,
-                        marker + 2, item)
+            _item_level(corpus, rel, lineno, _FEATURE_ITEM_KINDS.get(marker, "item"), n, marker + 2, item)
             item = n
         elif body.startswith("AC:"):
             seen_ac, marker, item = True, 2, None
             if n != 2:
-                corpus.fail(rel, lineno, f"criterion header 'AC:' at indent {n}, expected 2",
-                            f"use the template levels ({INDENT_REF})")
+                corpus.fail(
+                    rel,
+                    lineno,
+                    f"criterion header 'AC:' at indent {n}, expected 2",
+                    f"use the template levels ({INDENT_REF})",
+                )
         elif item is not None and n > item:
-            continue            # wrapped text of the item above
+            continue  # wrapped text of the item above
         elif _LEVEL_KEY_RE.match(body):
             marker, item = (4 if seen_ac else 0), None
             if n != marker:
                 what = "criterion sub-key" if seen_ac else "entity key"
-                corpus.fail(rel, lineno, f"{what} '{body.split(':')[0]}:' at indent {n}, "
-                            f"expected {marker}", f"use the template levels ({INDENT_REF})")
+                corpus.fail(
+                    rel,
+                    lineno,
+                    f"{what} '{body.split(':')[0]}:' at indent {n}, expected {marker}",
+                    f"use the template levels ({INDENT_REF})",
+                )
         else:
             above = marker if item is None else item
             if n <= above:
-                corpus.fail(rel, lineno, f"wrapped text at indent {n}, expected deeper than "
-                            f"{above}", f"indent a wrapped line past its '- ' or key ({INDENT_REF})")
+                corpus.fail(
+                    rel,
+                    lineno,
+                    f"wrapped text at indent {n}, expected deeper than {above}",
+                    f"indent a wrapped line past its '- ' or key ({INDENT_REF})",
+                )
 
 
-def check_pageobject_levels(header: list[tuple[int, str]], raw: list[str], corpus: Corpus,
-                            rel: str) -> None:
+def check_pageobject_levels(header: list[tuple[int, str]], raw: list[str], corpus: Corpus, rel: str) -> None:
     """Keys at the banner's base level; items and wrapped lines deeper than their key."""
     seen_key = False
     for lineno, text in header:
@@ -494,14 +534,18 @@ def check_pageobject_levels(header: list[tuple[int, str]], raw: list[str], corpu
             seen_key = True
         elif seen_key and n == 0:
             what = "item" if text.startswith("- ") else "wrapped line"
-            corpus.fail(rel, lineno, f"{what} at indent 0, expected deeper than its key at 0",
-                        f"indent it under its key, e.g. to the value column ({INDENT_REF})")
+            corpus.fail(
+                rel,
+                lineno,
+                f"{what} at indent 0, expected deeper than its key at 0",
+                f"indent it under its key, e.g. to the value column ({INDENT_REF})",
+            )
 
 
 def check_issue_body_levels(lines: list[str], corpus: Corpus, rel: str) -> None:
     """Top-level items at column 0; nested items only outside the id-list headings."""
     section: str | None = None
-    item: int | None = None     # indent of the last ``- `` in the current list
+    item: int | None = None  # indent of the last ``- `` in the current list
     after_blank = False
     in_comment = False
     for i, line in enumerate(lines, 1):
@@ -517,22 +561,31 @@ def check_issue_body_levels(lines: list[str], corpus: Corpus, rel: str) -> None:
                 section = h2.group(1)
             item, after_blank = None, False
             continue
-        if not _spaces_only(corpus, rel, i, _ISSUE_INDENT_RE.match(line).group(1)):
+        indent_match = _ISSUE_INDENT_RE.match(line)
+        assert indent_match is not None  # the pattern also matches the empty indent
+        if not _spaces_only(corpus, rel, i, indent_match.group(1)):
             continue
         n, body = _indent(line), line.strip()
         if body.startswith("- "):
             if n > 0 and item is not None and section in ID_LIST_HEADINGS:
-                corpus.fail(rel, i, f"nested item under '## {section}', expected 0",
-                            "an id-list section holds ids only; nest items under a bullet-list "
-                            f"heading ({INDENT_REF})")
+                corpus.fail(
+                    rel,
+                    i,
+                    f"nested item under '## {section}', expected 0",
+                    f"an id-list section holds ids only; nest items under a bullet-list heading ({INDENT_REF})",
+                )
             else:
                 _item_level(corpus, rel, i, "list item", n, 0, item)
             item = n
         elif item is not None and not after_blank and n <= item:
-            corpus.fail(rel, i, f"wrapped text at indent {n}, expected deeper than {item}",
-                        f"indent a wrapped line past its '- ' ({INDENT_REF})")
+            corpus.fail(
+                rel,
+                i,
+                f"wrapped text at indent {n}, expected deeper than {item}",
+                f"indent a wrapped line past its '- ' ({INDENT_REF})",
+            )
         elif n == 0:
-            item = None         # a paragraph ends the list
+            item = None  # a paragraph ends the list
         after_blank = False
 
 
@@ -541,8 +594,9 @@ def _variant_key(name: str) -> str:
     return re.sub(r"[-_ ]+", "-", name.strip().lower())
 
 
-def _parse_ac_block(header: list[tuple[int, str]], corpus: Corpus, rel: str,
-                    acs: list[AcceptanceCriterion], line_ids: dict[int, str]) -> dict[str, str]:
+def _parse_ac_block(
+    header: list[tuple[int, str]], corpus: Corpus, rel: str, acs: list[AcceptanceCriterion], line_ids: dict[int, str]
+) -> dict[str, str]:
     """Each parsed AC's variant name: ``aspect``, or its keyword as written on its bullet.
 
     ``ac_grammar`` reads the header and every AC-level bullet, and reports two variant
@@ -571,10 +625,13 @@ def _parse_ac_block(header: list[tuple[int, str]], corpus: Corpus, rel: str,
         name = km.group("name")
         placeholders = {_variant_key(p): p for p in AC_PLACEHOLDER_RE.findall(ac.description)}
         if not VARIANT_NAME_RE.fullmatch(name) or placeholders.get(key) != name:
-            corpus.fail(rel, lineno,
-                        f"keyword '{name}' of {ac.id} is not one lowercase kebab-case name",
-                        f"write it the same in the AC text, the bullet and the tag: "
-                        f"'{{{key}}}', '- {key}:', '@AC:{ac.id}/{key}:<value>'")
+            corpus.fail(
+                rel,
+                lineno,
+                f"keyword '{name}' of {ac.id} is not one lowercase kebab-case name",
+                f"write it the same in the AC text, the bullet and the tag: "
+                f"'{{{key}}}', '- {key}:', '@AC:{ac.id}/{key}:<value>'",
+            )
         else:
             variants[ac.id] = name
     return variants
@@ -585,7 +642,7 @@ def _ac_extensions(acs: list[AcceptanceCriterion]) -> set[str]:
     extensions: set[str] = set()
     for ac in acs:
         if ac.aspect:
-            extensions.add("AC-level Aspect:")   # a named keyword is its second spelling
+            extensions.add("AC-level Aspect:")  # a named keyword is its second spelling
         for key in ("preconditions", "not_in_scope"):
             if getattr(ac, key):
                 extensions.add(f"AC-level {key}:")
@@ -641,8 +698,9 @@ def _feature_bullets(header: list[tuple[int, str]], start: int) -> str:
     return _collapse(" ".join(items))
 
 
-def _feature_pair_fields(header: list[tuple[int, str]], top_keys: dict[str, int],
-                         raw: list[str], kind: str) -> dict[str, str]:
+def _feature_pair_fields(
+    header: list[tuple[int, str]], top_keys: dict[str, int], raw: list[str], kind: str
+) -> dict[str, str]:
     """Required-content values of a ``.feature`` header, keyed as in ``PAIR_FIELD_MAP``."""
     fields: dict[str, str] = {"narrative": _feature_narrative(raw)}
     for key in PAIR_FIELD_MAP[kind].values():
@@ -663,13 +721,16 @@ def check_feature_file(path: Path, root: Path, corpus: Corpus) -> None:
 
     # Both formats a `.feature` file holds: the header, and the `# AC:` comments over its scenarios.
     frame = _normalized(text, SourceFormat.FEATURE_HEADER, kind, corpus, rel)
-    _report_rewrites(normalize.normalize(text, SourceFormat.SCENARIO_FILE, ENTITY_TYPES[kind]).changes,
-                     corpus, rel)
+    _report_rewrites(normalize.normalize(text, SourceFormat.SCENARIO_FILE, ENTITY_TYPES[kind]).changes, corpus, rel)
 
     header = _decomment_block(raw, FEATURE_STRIP_RE, FEATURE_STOP_RE)
     if not header:
-        corpus.fail(rel, 1, "no leading '# ' living-doc header block",
-                    "add the '# LIVING DOC — ...' comment banner from authoring-formats.md")
+        corpus.fail(
+            rel,
+            1,
+            "no leading '# ' living-doc header block",
+            "add the '# LIVING DOC — ...' comment banner from authoring-formats.md",
+        )
         return
     check_feature_levels(header, raw, corpus, rel)
 
@@ -683,34 +744,44 @@ def check_feature_file(path: Path, root: Path, corpus: Corpus) -> None:
 
     for key in REQUIRED_FEATURE_KEYS[kind]:
         if key not in top_keys:
-            corpus.fail(rel, 1, f"required header field '{key}:' missing for a {kind} entity",
-                        f"add '# {key}:' — see authoring-formats.md "
-                        f"({'User Story' if kind == 'US' else 'Functionality'} header fields)")
+            corpus.fail(
+                rel,
+                1,
+                f"required header field '{key}:' missing for a {kind} entity",
+                f"add '# {key}:' — see authoring-formats.md "
+                f"({'User Story' if kind == 'US' else 'Functionality'} header fields)",
+            )
 
     if "status" in top_keys:
         status_line = next(t for ln, t in header if ln == top_keys["status"])
         value = _strip_annotation(status_line.split(":", 1)[1])
         if value and value not in AC_STATES:
-            corpus.fail(rel, top_keys["status"], f"status '{value}' is not a documented state",
-                        f"use one of {AC_STATES}")
+            corpus.fail(
+                rel, top_keys["status"], f"status '{value}' is not a documented state", f"use one of {AC_STATES}"
+            )
     if kind == "FUNC" and "func_type" in top_keys:
         ft_line = next(t for ln, t in header if ln == top_keys["func_type"])
         value = _strip_annotation(ft_line.split(":", 1)[1])
         if value and value not in FUNC_TYPES:
-            corpus.fail(rel, top_keys["func_type"], f"func_type '{value}' is not documented",
-                        f"use one of {FUNC_TYPES}")
+            corpus.fail(
+                rel, top_keys["func_type"], f"func_type '{value}' is not documented", f"use one of {FUNC_TYPES}"
+            )
 
     # feature-level id tag: @US_ID:US-001 / @FUNC_ID:FUNC-001
     id_tag = "US_ID" if kind == "US" else "FUNC_ID"
     entity_id: str | None = None
     for token in (token for line in raw for token in line.split()):
-        value = token[len(id_tag) + 2:]
+        value = token[len(id_tag) + 2 :]
         if token.startswith(f"@{id_tag}:") and derive_entity_id(value)[0] == value:
             entity_id = value
             break
     if entity_id is None:
-        corpus.fail(rel, 1, f"missing feature-level '@{id_tag}:<id>' tag",
-                    f"add '@{id_tag}:{kind}-<nnn>' immediately above 'Feature:'")
+        corpus.fail(
+            rel,
+            1,
+            f"missing feature-level '@{id_tag}:<id>' tag",
+            f"add '@{id_tag}:{kind}-<nnn>' immediately above 'Feature:'",
+        )
         parent_for_ac = kind + "-000"
     else:
         corpus.declared_entities.add(entity_id)
@@ -721,25 +792,30 @@ def check_feature_file(path: Path, root: Path, corpus: Corpus) -> None:
     for i, line in enumerate(raw, 1):
         if line.strip().startswith("Feature:"):
             prefix = f"{parent_for_ac} · "
-            canonical, rules = _title_rules(prefix + line.strip()[len("Feature:"):].strip())
+            canonical, rules = _title_rules(prefix + line.strip()[len("Feature:") :].strip())
             if rules:
-                corpus.fail(rel, i,
-                            "NON_CANONICAL_FORM: normalize rewrites the entity name on the "
-                            f"'Feature:' line ({', '.join(rules)})",
-                            f"write it as 'Feature: {canonical[len(prefix):]}' - '-' (hyphen-minus) "
-                            "in the name (glossary.md#acceptance-criterion-ac)")
+                corpus.fail(
+                    rel,
+                    i,
+                    "NON_CANONICAL_FORM: normalize rewrites the entity name on the "
+                    f"'Feature:' line ({', '.join(rules)})",
+                    f"write it as 'Feature: {canonical[len(prefix) :]}' - '-' (hyphen-minus) "
+                    "in the name (glossary.md#acceptance-criterion-ac)",
+                )
             break
 
     acs = _criteria(frame, parent_for_ac, corpus, rel)
     variants = _parse_ac_block(header, corpus, rel, acs, ac_grammar.criterion_ids(frame))
     if "acceptance_criteria" in top_keys and not acs:
-        corpus.fail(rel, top_keys["acceptance_criteria"],
-                    "acceptance_criteria block declares no AC lines",
-                    "add at least one 'AC:<id> (v<version> - <state>)' line")
+        corpus.fail(
+            rel,
+            top_keys["acceptance_criteria"],
+            "acceptance_criteria block declares no AC lines",
+            "add at least one 'AC:<id> (v<version> - <state>)' line",
+        )
     for ac in acs:
         # A tag can name only a variant whose spelling passed: an unchecked name declares no values.
-        corpus.declare_ac(ac.id, set(ac.aspect) if ac.id in variants else set(),
-                          variants.get(ac.id))
+        corpus.declare_ac(ac.id, set(ac.aspect) if ac.id in variants else set(), variants.get(ac.id))
         if ac.state != "planned":
             corpus.feature_file_acs.add(ac.id)
 
@@ -747,18 +823,27 @@ def check_feature_file(path: Path, root: Path, corpus: Corpus) -> None:
         fields = _feature_pair_fields(header, top_keys, raw, kind)
         extensions = _ac_extensions(acs)
         extensions.update(f"{key}:" for key in OPTIONAL_FEATURE_KEYS if key in top_keys)
-        corpus.declare_form(entity_id, "feature-file header", rel, fields,
-                            {ac.id: ac.canonical_header() for ac in acs}, sorted(extensions))
+        corpus.declare_form(
+            entity_id,
+            "feature-file header",
+            rel,
+            fields,
+            {ac.id: ac.canonical_header() for ac in acs},
+            sorted(extensions),
+        )
 
     if FEATURE_DEPS_KEY in top_keys:
         entity = "User Story" if kind == "US" else "Functionality"
-        corpus.fail(rel, top_keys[FEATURE_DEPS_KEY],
-                    f"{entity} header carries a '{FEATURE_DEPS_KEY}:' field",
-                    "move it to the parent Feature's PageObject full header as "
-                    "'feature_dependencies:' - a dependency is declared by the Feature that makes "
-                    "the call (glossary.md#feature)" if kind == "FUNC" else
-                    "remove it - a dependency is declared by the Feature that makes the call "
-                    "(glossary.md#feature)")
+        corpus.fail(
+            rel,
+            top_keys[FEATURE_DEPS_KEY],
+            f"{entity} header carries a '{FEATURE_DEPS_KEY}:' field",
+            "move it to the parent Feature's PageObject full header as "
+            "'feature_dependencies:' - a dependency is declared by the Feature that makes "
+            "the call (glossary.md#feature)"
+            if kind == "FUNC"
+            else "remove it - a dependency is declared by the Feature that makes the call (glossary.md#feature)",
+        )
 
     # scenario tags
     for i, line in enumerate(raw, 1):
@@ -771,17 +856,24 @@ def check_feature_file(path: Path, root: Path, corpus: Corpus) -> None:
             m = AC_TAG_RE.fullmatch(token)
             if m is None or not ac_grammar.is_valid_ac_id(m.group("id")):
                 if token.count("/") > 1:
-                    corpus.fail(rel, i, f"scenario tag '{token}' carries more than one variant parameter",
-                                "keep one '/<param>:<value>' - a scenario covers one value; tag one "
-                                "scenario per value (glossary.md#acceptance-criterion-ac)")
+                    corpus.fail(
+                        rel,
+                        i,
+                        f"scenario tag '{token}' carries more than one variant parameter",
+                        "keep one '/<param>:<value>' - a scenario covers one value; tag one "
+                        "scenario per value (glossary.md#acceptance-criterion-ac)",
+                    )
                 else:
-                    corpus.fail(rel, i, f"scenario tag '{token}' does not match the glossary tag format",
-                                "use '@AC:<parent-id>-<nn>[/<param>:<value>]' with a US- or FUNC- "
-                                "parent id (glossary.md#acceptance-criterion-ac)")
+                    corpus.fail(
+                        rel,
+                        i,
+                        f"scenario tag '{token}' does not match the glossary tag format",
+                        "use '@AC:<parent-id>-<nn>[/<param>:<value>]' with a US- or FUNC- "
+                        "parent id (glossary.md#acceptance-criterion-ac)",
+                    )
                 continue
             corpus.feature_file_covered.add(m.group("id"))
-            corpus.pending_ac_tags.append(
-                (m.group("id"), m.group("param"), m.group("value"), rel, i))
+            corpus.pending_ac_tags.append((m.group("id"), m.group("param"), m.group("value"), rel, i))
 
     if entity_id == "FUNC-001" or kind == "FUNC":
         for i, line in enumerate(raw, 1):
@@ -794,8 +886,14 @@ def check_feature_file(path: Path, root: Path, corpus: Corpus) -> None:
 
 # docs/reference/authoring-formats.md#required-fields (Feature in a PageObject File)
 REQUIRED_PO_KEYS_FULL = [
-    "surface_type", "route", "owners", "purpose",
-    "user_stories", "functionalities", "external_dependencies", "page-object",
+    "surface_type",
+    "route",
+    "owners",
+    "purpose",
+    "user_stories",
+    "functionalities",
+    "external_dependencies",
+    "page-object",
 ]
 # docs/reference/authoring-formats.md — Cross-reference header required fields
 REQUIRED_PO_KEYS_XREF = ["parent-feat", "route", "owners", "purpose", "page-object"]
@@ -805,8 +903,7 @@ def check_pageobject(path: Path, root: Path, corpus: Corpus) -> None:
     rel = _rel(path, root)
     text = path.read_text(encoding="utf-8")
     raw = text.splitlines()
-    _report_rewrites(normalize.normalize(text, SourceFormat.PAGE_OBJECT, ENTITY_TYPES["FEAT"]).changes,
-                     corpus, rel)
+    _report_rewrites(normalize.normalize(text, SourceFormat.PAGE_OBJECT, ENTITY_TYPES["FEAT"]).changes, corpus, rel)
 
     header: list[tuple[int, str]] = []
     for i, line in enumerate(raw, 1):
@@ -814,8 +911,12 @@ def check_pageobject(path: Path, root: Path, corpus: Corpus) -> None:
         if "*/" in line:
             break
     if not any("LIVING DOC" in t for _, t in header):
-        corpus.fail(rel, 1, "no leading '/* ... */' living-doc header banner",
-                    "open the file with the '/* LIVING DOC — FEAT-<nnn> ... */' block")
+        corpus.fail(
+            rel,
+            1,
+            "no leading '/* ... */' living-doc header banner",
+            "open the file with the '/* LIVING DOC — FEAT-<nnn> ... */' block",
+        )
         return
     check_pageobject_levels(header, raw, corpus, rel)
 
@@ -830,35 +931,52 @@ def check_pageobject(path: Path, root: Path, corpus: Corpus) -> None:
     for key in required:
         if key not in keys:
             kind_note = "Cross-reference header" if is_xref else "Feature in a PageObject File"
-            corpus.fail(rel, 1, f"required PageObject header field '{key}:' missing",
-                        f"see authoring-formats.md#required-fields ({kind_note})")
+            corpus.fail(
+                rel,
+                1,
+                f"required PageObject header field '{key}:' missing",
+                f"see authoring-formats.md#required-fields ({kind_note})",
+            )
 
     if "surface_type" in keys and keys["surface_type"][1] != "UI":
-        corpus.fail(rel, keys["surface_type"][0],
-                    f"surface_type '{keys['surface_type'][1]}' is not 'UI'",
-                    "a PageObject is the test abstraction for a UI surface only; an API surface "
-                    "has no PageObject and carries no header here "
-                    "(see authoring-formats.md#required-fields)")
+        corpus.fail(
+            rel,
+            keys["surface_type"][0],
+            f"surface_type '{keys['surface_type'][1]}' is not 'UI'",
+            "a PageObject is the test abstraction for a UI surface only; an API surface "
+            "has no PageObject and carries no header here "
+            "(see authoring-formats.md#required-fields)",
+        )
 
     if "status" in keys:
-        corpus.fail(rel, keys["status"][0], "PageObject header carries a 'status:' field",
-                    "remove it - a surface has no status and a Feature's state is derived from "
-                    "its Functionalities; an uninstrumented surface says so with 'stub-reason:' "
-                    "(see authoring-formats.md#2-feature-in-a-pageobject-file)")
+        corpus.fail(
+            rel,
+            keys["status"][0],
+            "PageObject header carries a 'status:' field",
+            "remove it - a surface has no status and a Feature's state is derived from "
+            "its Functionalities; an uninstrumented surface says so with 'stub-reason:' "
+            "(see authoring-formats.md#2-feature-in-a-pageobject-file)",
+        )
 
     if is_xref and FEATURE_DEPS_KEY in keys:
-        corpus.fail(rel, keys[FEATURE_DEPS_KEY][0],
-                    f"cross-reference header carries a '{FEATURE_DEPS_KEY}:' field",
-                    "move it to the primary Feature file's full header - the field belongs only "
-                    "there (see authoring-formats.md#2-feature-in-a-pageobject-file)")
+        corpus.fail(
+            rel,
+            keys[FEATURE_DEPS_KEY][0],
+            f"cross-reference header carries a '{FEATURE_DEPS_KEY}:' field",
+            "move it to the primary Feature file's full header - the field belongs only "
+            "there (see authoring-formats.md#2-feature-in-a-pageobject-file)",
+        )
 
     if "deprecated_at" in keys:
-        corpus.fail(rel, keys["deprecated_at"][0],
-                    "PageObject header carries a 'deprecated_at:' field",
-                    "remove it - a Feature has no deprecation date; "
-                    "keep 'deprecation_reason:' / 'superseded_by:' if "
-                    "the surface is being retired "
-                    "(see authoring-formats.md#2-feature-in-a-pageobject-file)")
+        corpus.fail(
+            rel,
+            keys["deprecated_at"][0],
+            "PageObject header carries a 'deprecated_at:' field",
+            "remove it - a Feature has no deprecation date; "
+            "keep 'deprecation_reason:' / 'superseded_by:' if "
+            "the surface is being retired "
+            "(see authoring-formats.md#2-feature-in-a-pageobject-file)",
+        )
 
     # The banner's `LIVING DOC — FEAT-<nnn> · <name>` title, read as the PageObject parser reads it.
     entity_id = derive_entity_id(extract_living_doc_title([t for _, t in header]) or "")[0]
@@ -867,10 +985,10 @@ def check_pageobject(path: Path, root: Path, corpus: Corpus) -> None:
     if entity_id is not None:
         corpus.declared_entities.add(entity_id)
     if entity_id is not None and not is_xref:
-        fields = {key: _collapse(keys[key][1]) for key in PAIR_FIELD_MAP["FEAT"].values()
-                  if key in keys}
-        corpus.declare_form(entity_id, "PageObject header", rel, fields, {},
-                            [f"{key}:" for key in OPTIONAL_PO_KEYS if key in keys])
+        fields = {key: _collapse(keys[key][1]) for key in PAIR_FIELD_MAP["FEAT"].values() if key in keys}
+        corpus.declare_form(
+            entity_id, "PageObject header", rel, fields, {}, [f"{key}:" for key in OPTIONAL_PO_KEYS if key in keys]
+        )
         if "surface_type" in keys:
             corpus.surface_types[entity_id] = keys["surface_type"][1]
         for key in ("deprecation_reason", "superseded_by"):
@@ -889,6 +1007,7 @@ def check_pageobject(path: Path, root: Path, corpus: Corpus) -> None:
 
 # --- issue bodies -------------------------------------------------------------------
 
+
 def check_issue_body(path: Path, root: Path, corpus: Corpus) -> None:
     rel = _rel(path, root)
     raw = path.read_text(encoding="utf-8")
@@ -897,24 +1016,35 @@ def check_issue_body(path: Path, root: Path, corpus: Corpus) -> None:
     label_m = re.search(r"Label:\s*(\w+)", raw)
     title_m = re.search(r"Title:\s*(.+?)\s*$", raw, re.MULTILINE)
     if not label_m or label_m.group(1) not in LABEL_TO_TYPE:
-        corpus.fail(rel, 1, "issue header comment has no recognised 'Label:' value",
-                    "add 'Label: DocumentedUserStory|DocumentedFeature|DocumentedFunctionality'")
+        corpus.fail(
+            rel,
+            1,
+            "issue header comment has no recognised 'Label:' value",
+            "add 'Label: DocumentedUserStory|DocumentedFeature|DocumentedFunctionality'",
+        )
         return
     etype = LABEL_TO_TYPE[label_m.group(1)]
     title_id = derive_entity_id(title_m.group(1))[0] if title_m else None
     if title_id is None:
-        corpus.fail(rel, 1, "issue header comment has no 'Title: <ID> ...' entity id",
-                    "add 'Title: <US|FEAT|FUNC>-<nnn> · <name>'")
+        corpus.fail(
+            rel,
+            1,
+            "issue header comment has no 'Title: <ID> ...' entity id",
+            "add 'Title: <US|FEAT|FUNC>-<nnn> · <name>'",
+        )
     else:
         corpus.declared_entities.add(title_id)
     if title_m:
         # The issue title sits outside the body: `normalize_title` is the rule set for it.
         canonical, rules = _title_rules(title_m.group(1))
         if rules:
-            corpus.fail(rel, raw.count("\n", 0, title_m.start()) + 1,
-                        f"NON_CANONICAL_FORM: normalize rewrites the issue title ({', '.join(rules)})",
-                        f"write it as {canonical!r} - ' · ' after the id, '-' (hyphen-minus) in "
-                        "the name (glossary.md#acceptance-criterion-ac)")
+            corpus.fail(
+                rel,
+                raw.count("\n", 0, title_m.start()) + 1,
+                f"NON_CANONICAL_FORM: normalize rewrites the issue title ({', '.join(rules)})",
+                f"write it as {canonical!r} - ' · ' after the id, '-' (hyphen-minus) in "
+                "the name (glossary.md#acceptance-criterion-ac)",
+            )
     frame = _normalized(raw, SourceFormat.ISSUE_BODY, etype, corpus, rel)
     check_issue_body_levels(lines, corpus, rel)
 
@@ -934,25 +1064,38 @@ def check_issue_body(path: Path, root: Path, corpus: Corpus) -> None:
     present = {h for _, h in headings}
     for i, h in headings:
         if h in forbidden:
-            corpus.fail(rel, i, f"'## {h}' has no place in the {etype} issue-body layout",
-                        forbidden[h])
+            corpus.fail(rel, i, f"'## {h}' has no place in the {etype} issue-body layout", forbidden[h])
         elif h not in allowed:
-            corpus.fail(rel, i, f"'## {h}' is not a heading in the {etype} issue-body layout",
-                        f"allowed headings: {sorted(allowed)} "
-                        "(docs/reference/authoring-formats.md#github-issue-body-layout)")
+            corpus.fail(
+                rel,
+                i,
+                f"'## {h}' is not a heading in the {etype} issue-body layout",
+                f"allowed headings: {sorted(allowed)} (docs/reference/authoring-formats.md#github-issue-body-layout)",
+            )
     for req in spec["required"]:
         if req not in present:
-            corpus.fail(rel, 1, f"required '## {req}' heading missing for a {etype} issue body",
-                        "see the GitHub issue-body layout table in docs/reference/authoring-formats.md")
+            corpus.fail(
+                rel,
+                1,
+                f"required '## {req}' heading missing for a {etype} issue body",
+                "see the GitHub issue-body layout table in docs/reference/authoring-formats.md",
+            )
 
     sections = _issue_sections(lines)
     if "Status" in sections and sections["Status"] not in AC_STATES:
-        corpus.fail(rel, 1, f"'## Status' value '{sections['Status']}' is not a documented state",
-                    f"use one of {AC_STATES} (project-profile ac_states)")
+        corpus.fail(
+            rel,
+            1,
+            f"'## Status' value '{sections['Status']}' is not a documented state",
+            f"use one of {AC_STATES} (project-profile ac_states)",
+        )
     if "Surface Type" in sections and sections["Surface Type"] not in SURFACE_TYPES:
-        corpus.fail(rel, 1,
-                    f"'## Surface Type' value '{sections['Surface Type']}' is not documented",
-                    f"use one of {SURFACE_TYPES} (glossary.md#feature)")
+        corpus.fail(
+            rel,
+            1,
+            f"'## Surface Type' value '{sections['Surface Type']}' is not documented",
+            f"use one of {SURFACE_TYPES} (glossary.md#feature)",
+        )
 
     if etype == "FEAT" and title_id:
         if "Surface Type" in sections:
@@ -961,8 +1104,8 @@ def check_issue_body(path: Path, root: Path, corpus: Corpus) -> None:
             if heading in present:
                 corpus.retiring_features.setdefault(title_id, f"## {heading}")
         if FEATURE_DEPS_HEADING in sections:
-            line = next((i for i, h in headings if h == FEATURE_DEPS_HEADING), 1)
-            _declare_feature_deps(sections[FEATURE_DEPS_HEADING], title_id, corpus, rel, line)
+            deps_line = next((i for i, h in headings if h == FEATURE_DEPS_HEADING), 1)
+            _declare_feature_deps(sections[FEATURE_DEPS_HEADING], title_id, corpus, rel, deps_line)
 
     # AC sub-headings share the glossary grammar, read by `ac_grammar`. The frame opens a criterion
     # only at an `AC:` line with its `(...)`: any other `### AC:` heading is no criterion at all, so
@@ -972,25 +1115,34 @@ def check_issue_body(path: Path, root: Path, corpus: Corpus) -> None:
         criterion_lines = {block.header.number for block in criterion_blocks(frame)}
         for i, sub in sub_headings:
             if not sub.startswith("AC:"):
-                corpus.fail(rel, i, f"sub-heading '### {sub}' is not an 'AC:' criterion header",
-                            "use '### AC:<id> (v<version> - <state>)', or '### AC:<id> (planned)' "
-                            "for a backlog AC")
+                corpus.fail(
+                    rel,
+                    i,
+                    f"sub-heading '### {sub}' is not an 'AC:' criterion header",
+                    "use '### AC:<id> (v<version> - <state>)', or '### AC:<id> (planned)' for a backlog AC",
+                )
             elif i not in criterion_lines:
-                corpus.fail(rel, i,
-                            f"MALFORMED_AC: sub-heading '### {sub}' is no criterion header the "
-                            "pipeline reads",
-                            GRAMMAR_HINTS["MALFORMED_AC"])
+                corpus.fail(
+                    rel,
+                    i,
+                    f"MALFORMED_AC: sub-heading '### {sub}' is no criterion header the pipeline reads",
+                    GRAMMAR_HINTS["MALFORMED_AC"],
+                )
         for ac in _criteria(frame, title_id or etype + "-000", corpus, rel):
             ac_headers[ac.id] = ac.canonical_header()
             corpus.declare_ac(ac.id, set())
 
     if title_id:
-        fields = {key: sections[heading]
-                  for heading, key in PAIR_FIELD_MAP[etype].items() if heading in sections}
+        fields = {key: sections[heading] for heading, key in PAIR_FIELD_MAP[etype].items() if heading in sections}
         # `NOTES_HEADING` is excluded for the reason given at `OPTIONAL_FEATURE_KEYS`.
-        corpus.declare_form(title_id, "issue body", rel, fields, ac_headers,
-                            [f"## {h}" for h in spec["optional"]
-                             if h in present and h != NOTES_HEADING])
+        corpus.declare_form(
+            title_id,
+            "issue body",
+            rel,
+            fields,
+            ac_headers,
+            [f"## {h}" for h in spec["optional"] if h in present and h != NOTES_HEADING],
+        )
 
     # parent references carried in issue-body sections
     section = None
@@ -1041,28 +1193,40 @@ def check_project_profile(path: Path, root: Path, corpus: Corpus) -> None:
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as exc:
-        corpus.fail(rel, getattr(getattr(exc, "problem_mark", None), "line", 0) + 1,
-                    "project profile is not valid YAML", str(exc).splitlines()[0])
+        corpus.fail(
+            rel,
+            getattr(getattr(exc, "problem_mark", None), "line", 0) + 1,
+            "project profile is not valid YAML",
+            str(exc).splitlines()[0],
+        )
         return
     if not isinstance(data, dict):
-        corpus.fail(rel, 1, "project profile does not parse to a YAML mapping",
-                    "top level must be 'key: value' pairs")
+        corpus.fail(rel, 1, "project profile does not parse to a YAML mapping", "top level must be 'key: value' pairs")
         return
     for key in REQUIRED_PROFILE_KEYS:
         if key not in data:
-            corpus.fail(rel, 1, f"project-profile key '{key}' missing",
-                        "see agentic-formats.md#project-profile-config-driven-conventions")
+            corpus.fail(
+                rel,
+                1,
+                f"project-profile key '{key}' missing",
+                "see agentic-formats.md#project-profile-config-driven-conventions",
+            )
     for key in FORBIDDEN_PROFILE_KEYS:
         if key in data:
-            corpus.fail(rel, 1, f"project-profile key '{key}' is retired",
-                        "remove it - a PageObject header carries no 'status:' field "
-                        "(see authoring-formats.md#2-feature-in-a-pageobject-file)")
+            corpus.fail(
+                rel,
+                1,
+                f"project-profile key '{key}' is retired",
+                "remove it - a PageObject header carries no 'status:' field "
+                "(see authoring-formats.md#2-feature-in-a-pageobject-file)",
+            )
     fd = data.get("feature_dirs")
     if isinstance(fd, dict):
         for sub in ("user_story", "functionality"):
             if sub not in fd:
-                corpus.fail(rel, 1, f"feature_dirs.{sub} missing",
-                            "feature_dirs needs both 'user_story' and 'functionality'")
+                corpus.fail(
+                    rel, 1, f"feature_dirs.{sub} missing", "feature_dirs needs both 'user_story' and 'functionality'"
+                )
 
 
 def check_plain_yaml(path: Path, root: Path, corpus: Corpus) -> None:
@@ -1075,41 +1239,63 @@ def check_plain_yaml(path: Path, root: Path, corpus: Corpus) -> None:
 
 # --- cross-corpus + coverage passes ----------------------------------------------
 
+
 def cross_reference(corpus: Corpus) -> None:
     if corpus.declared_entities != CANONICAL_ENTITIES:
         extra = sorted(corpus.declared_entities - CANONICAL_ENTITIES)
         missing = sorted(CANONICAL_ENTITIES - corpus.declared_entities)
-        corpus.fail("docs/examples/", None,
-                    f"corpus must declare exactly {sorted(CANONICAL_ENTITIES)}",
-                    f"unexpected: {extra or 'none'}; not declared: {missing or 'none'}")
+        corpus.fail(
+            "docs/examples/",
+            None,
+            f"corpus must declare exactly {sorted(CANONICAL_ENTITIES)}",
+            f"unexpected: {extra or 'none'}; not declared: {missing or 'none'}",
+        )
 
     for rid, rel, line in corpus.entity_refs:
         if rid not in corpus.declared_entities:
-            corpus.fail(rel, line, f"reference to '{rid}' has no matching entity in the corpus",
-                        "point it at US-001 / FEAT-001 / FUNC-001, or add the entity")
+            corpus.fail(
+                rel,
+                line,
+                f"reference to '{rid}' has no matching entity in the corpus",
+                "point it at US-001 / FEAT-001 / FUNC-001, or add the entity",
+            )
 
     for ac_id, param, value, rel, line in corpus.pending_ac_tags:
         if ac_id not in corpus.declared_acs:
-            corpus.fail(rel, line, f"@AC:{ac_id} tag names an AC that no entity declares",
-                        "declare the AC in an acceptance_criteria block, or fix the tag id")
+            corpus.fail(
+                rel,
+                line,
+                f"@AC:{ac_id} tag names an AC that no entity declares",
+                "declare the AC in an acceptance_criteria block, or fix the tag id",
+            )
             continue
         if param is None:
-            continue    # a bare tag covers the whole AC - every value of one with variants
+            continue  # a bare tag covers the whole AC - every value of one with variants
         variant = corpus.declared_variants.get(ac_id)
         tag = f"@AC:{ac_id}/{param}:{value}"
         if variant is None:
-            corpus.fail(rel, line, f"{tag} — {ac_id} declares no variants",
-                        f"tag it '@AC:{ac_id}', or declare the values on the AC "
-                        "(authoring-formats.md#ac-variants)")
+            corpus.fail(
+                rel,
+                line,
+                f"{tag} — {ac_id} declares no variants",
+                f"tag it '@AC:{ac_id}', or declare the values on the AC (authoring-formats.md#ac-variants)",
+            )
         elif param != variant:
-            corpus.fail(rel, line, f"{tag} — {ac_id} declares its values as '{variant}', not '{param}'",
-                        f"use '@AC:{ac_id}/{variant}:<value>' (authoring-formats.md#ac-variants)")
+            corpus.fail(
+                rel,
+                line,
+                f"{tag} — {ac_id} declares its values as '{variant}', not '{param}'",
+                f"use '@AC:{ac_id}/{variant}:<value>' (authoring-formats.md#ac-variants)",
+            )
         elif value not in corpus.declared_acs[ac_id]:
             bullet = "Aspect" if variant == "aspect" else variant
-            corpus.fail(rel, line,
-                        f"{tag} — '{value}' is not a declared value of '{variant}' on {ac_id}",
-                        f"declared values: {sorted(corpus.declared_acs[ac_id])} "
-                        f"(add it to the AC's '- {bullet}:' line; STALE_AC_REF)")
+            corpus.fail(
+                rel,
+                line,
+                f"{tag} — '{value}' is not a declared value of '{variant}' on {ac_id}",
+                f"declared values: {sorted(corpus.declared_acs[ac_id])} "
+                f"(add it to the AC's '- {bullet}:' line; STALE_AC_REF)",
+            )
 
 
 def feature_dependency_rules(corpus: Corpus) -> None:
@@ -1122,32 +1308,40 @@ def feature_dependency_rules(corpus: Corpus) -> None:
     """
     for declaring, target, rel, line in corpus.feature_deps:
         if target not in corpus.declared_entities:
-            corpus.fail(rel, line,
-                        f"feature_dependencies target '{target}' has no matching entity "
-                        "in the corpus",
-                        "point it at a declared API Feature, or add the Feature the "
-                        "behaviour calls")
+            corpus.fail(
+                rel,
+                line,
+                f"feature_dependencies target '{target}' has no matching entity in the corpus",
+                "point it at a declared API Feature, or add the Feature the behaviour calls",
+            )
             continue
         if target == declaring:
-            corpus.fail(rel, line,
-                        f"feature_dependencies target '{target}' is the declaring Feature itself",
-                        "a Feature cannot depend on itself - remove the entry, or point it at "
-                        "the Feature actually being called")
+            corpus.fail(
+                rel,
+                line,
+                f"feature_dependencies target '{target}' is the declaring Feature itself",
+                "a Feature cannot depend on itself - remove the entry, or point it at "
+                "the Feature actually being called",
+            )
             continue
         surface_type = corpus.surface_types.get(target)
         if surface_type != "API":
-            corpus.fail(rel, line,
-                        f"feature_dependencies target '{target}' is not an 'API' Feature "
-                        f"(surface type: {surface_type or 'none declared'})",
-                        "only a Feature with a contract anchor can be a dependency target "
-                        "(glossary.md#feature); a system with no anchor "
-                        "belongs in the caller Feature's 'external_dependencies'")
+            corpus.fail(
+                rel,
+                line,
+                f"feature_dependencies target '{target}' is not an 'API' Feature "
+                f"(surface type: {surface_type or 'none declared'})",
+                "only a Feature with a contract anchor can be a dependency target "
+                "(glossary.md#feature); a system with no anchor "
+                "belongs in the caller Feature's 'external_dependencies'",
+            )
         if target in corpus.retiring_features:
-            corpus.fail(rel, line,
-                        f"feature_dependencies target '{target}' is being retired "
-                        f"({corpus.retiring_features[target]})",
-                        "do not declare a dependency on a deprecated Feature - point it at "
-                        "the replacement surface")
+            corpus.fail(
+                rel,
+                line,
+                f"feature_dependencies target '{target}' is being retired ({corpus.retiring_features[target]})",
+                "do not declare a dependency on a deprecated Feature - point it at the replacement surface",
+            )
 
 
 def form_parity(corpus: Corpus) -> None:
@@ -1155,23 +1349,27 @@ def form_parity(corpus: Corpus) -> None:
     for entity_id, forms in sorted(corpus.forms.items()):
         for form in forms.values():
             if len(form["optional"]) > 1:
-                corpus.fail(form["file"], None,
-                            "PAIR_MISMATCH: file carries more than one optional field extension "
-                            f"({', '.join(form['optional'])})",
-                            "the corpus shows each extension once, in isolation - move the extra "
-                            "one to the file the conventions table assigns it to "
-                            "(docs/examples/README.md#conventions-used-by-this-corpus)")
+                corpus.fail(
+                    form["file"],
+                    None,
+                    "PAIR_MISMATCH: file carries more than one optional field extension "
+                    f"({', '.join(form['optional'])})",
+                    "the corpus shows each extension once, in isolation - move the extra "
+                    "one to the file the conventions table assigns it to "
+                    "(docs/examples/README.md#conventions-used-by-this-corpus)",
+                )
         # An `API` Feature is authored once: its contract anchor carries no living-doc header
         # yet, so there is no source-code form to write (glossary.md#feature).
         expected = 1 if corpus.surface_types.get(entity_id) == "API" else 2
         if len(forms) != expected:
             form = next(iter(forms.values()))
             corpus.fail(
-                form["file"], None,
-                f"PAIR_MISMATCH: {entity_id} must have exactly {expected} authored form(s) "
-                f"(found {len(forms)})",
+                form["file"],
+                None,
+                f"PAIR_MISMATCH: {entity_id} must have exactly {expected} authored form(s) (found {len(forms)})",
                 "an API Feature is authored as an issue body only - its contract anchor carries "
-                "no living-doc header yet (glossary.md#feature)" if expected == 1
+                "no living-doc header yet (glossary.md#feature)"
+                if expected == 1
                 else "restore the missing form or remove the unexpected extra form",
             )
         if len(forms) != 2:
@@ -1179,32 +1377,43 @@ def form_parity(corpus: Corpus) -> None:
         (name_a, a), (name_b, b) = sorted(forms.items())
         for field in sorted(set(a["fields"]) & set(b["fields"])):
             if a["fields"][field] != b["fields"][field]:
-                corpus.fail(b["file"], None,
-                            f"PAIR_MISMATCH: {entity_id} required content '{field}' differs "
-                            f"between its two forms",
-                            f"{name_a} ({a['file']}) says {a['fields'][field]!r}; "
-                            f"{name_b} says {b['fields'][field]!r} - make them identical")
+                corpus.fail(
+                    b["file"],
+                    None,
+                    f"PAIR_MISMATCH: {entity_id} required content '{field}' differs between its two forms",
+                    f"{name_a} ({a['file']}) says {a['fields'][field]!r}; "
+                    f"{name_b} says {b['fields'][field]!r} - make them identical",
+                )
         if a["acs"] != b["acs"]:
             only_a = sorted(set(a["acs"].items()) - set(b["acs"].items()))
             only_b = sorted(set(b["acs"].items()) - set(a["acs"].items()))
-            corpus.fail(b["file"], None,
-                        f"PAIR_MISMATCH: {entity_id} declares a different AC set in its two forms",
-                        f"only in {name_a} ({a['file']}): {[h for _, h in only_a] or 'none'}; "
-                        f"only in {name_b}: {[h for _, h in only_b] or 'none'}")
+            corpus.fail(
+                b["file"],
+                None,
+                f"PAIR_MISMATCH: {entity_id} declares a different AC set in its two forms",
+                f"only in {name_a} ({a['file']}): {[h for _, h in only_a] or 'none'}; "
+                f"only in {name_b}: {[h for _, h in only_b] or 'none'}",
+            )
 
 
 def coverage_pair(corpus: Corpus) -> None:
     covered = corpus.feature_file_acs & corpus.feature_file_covered
     uncovered = corpus.feature_file_acs - corpus.feature_file_covered
     if not covered:
-        corpus.fail("docs/examples/gherkin/", None,
-                    "coverage-pair invariant: no declared AC is covered by a scenario",
-                    "give at least one AC a '@AC:<id>' scenario across the feature files")
+        corpus.fail(
+            "docs/examples/gherkin/",
+            None,
+            "coverage-pair invariant: no declared AC is covered by a scenario",
+            "give at least one AC a '@AC:<id>' scenario across the feature files",
+        )
     if not uncovered:
-        corpus.fail("docs/examples/gherkin/", None,
-                    "coverage-pair invariant: every declared AC is covered — none left uncovered",
-                    "leave at least one declared AC without a scenario "
-                    "(the corpus is a coverage-matrix input and must show both verdicts)")
+        corpus.fail(
+            "docs/examples/gherkin/",
+            None,
+            "coverage-pair invariant: every declared AC is covered — none left uncovered",
+            "leave at least one declared AC without a scenario "
+            "(the corpus is a coverage-matrix input and must show both verdicts)",
+        )
 
 
 # --- rules 8 and 9: two pages against the installed living-doc-utilities ---------------------
@@ -1218,19 +1427,25 @@ CODES_SECTION = "## Codes"
 # The wheel does not ship the cases: they are read from GitHub at the tag of the installed version.
 CASES_FILE = "living_doc_utilities/authoring/normalisation_cases.yaml"
 CASES_URL = "https://raw.githubusercontent.com/AbsaOSS/living-doc-utilities/v{version}/" + CASES_FILE
-CASES_LINK_RE = re.compile(r"https://github\.com/AbsaOSS/living-doc-utilities/blob/(?P<ref>[^/\s)]+)/"
-                           + re.escape(CASES_FILE))
+CASES_LINK_RE = re.compile(
+    r"https://github\.com/AbsaOSS/living-doc-utilities/blob/(?P<ref>[^/\s)]+)/" + re.escape(CASES_FILE)
+)
 CASES_AT_RE = re.compile(r"\bat `(?P<ref>v[^`]+)`")
 PAIR_ID_RE = re.compile(r"^\*\*`(?P<id>[^`]+)`\*\*:")
 PAIR_FENCE_RE = re.compile(r"^```text (?P<side>before|after)$")
 CODE_ROW_RE = re.compile(r"^\|\s*`(?P<code>[A-Z][A-Z0-9_]*)`\s*\|")
 _FETCH_TIMEOUT_SECONDS = 30
-GUIDE_HINT = (f"copy the case's input and expected from {CASES_FILE} at the installed version's tag "
-              "(CONTRIBUTING.md § Regenerating the collector snapshots)")
-PAIR_SHAPE_HINT = ("write each pair as a '**`<case id>`**: <one sentence>' line, then a ```text before "
-                   "and a ```text after block")
-CODES_HINT = (f"keep one row per code of living_doc_utilities.contracts.codes.ALL_CODES, the code alone in "
-              f"backticks in the first column ({ERRORS_PAGE})")
+GUIDE_HINT = (
+    f"copy the case's input and expected from {CASES_FILE} at the installed version's tag "
+    "(CONTRIBUTING.md § Regenerating the collector snapshots)"
+)
+PAIR_SHAPE_HINT = (
+    "write each pair as a '**`<case id>`**: <one sentence>' line, then a ```text before and a ```text after block"
+)
+CODES_HINT = (
+    f"keep one row per code of living_doc_utilities.contracts.codes.ALL_CODES, the code alone in "
+    f"backticks in the first column ({ERRORS_PAGE})"
+)
 
 
 def fetch_text(url: str) -> str:
@@ -1249,8 +1464,9 @@ def _section(lines: list[str], heading: str) -> tuple[int, int] | None:
     return start, end
 
 
-def _guide_pairs(lines: list[str], start: int, end: int,
-                 fail: Callable[[int, str], None]) -> list[tuple[str, int, str, str]]:
+def _guide_pairs(
+    lines: list[str], start: int, end: int, fail: Callable[[int, str], None]
+) -> list[tuple[str, int, str, str]]:
     """Each ``(case id, line, before, after)``: a ``**`<id>`**:`` line, then its two ``text`` blocks."""
     pairs: list[tuple[str, int, str, str]] = []
     open_pair: dict | None = None
@@ -1261,8 +1477,10 @@ def _guide_pairs(lines: list[str], start: int, end: int,
             return
         missing = [side for side in ("before", "after") if open_pair[side] is None]
         if missing:
-            fail(open_pair["line"], f"case '{open_pair['id']}' has no "
-                                    + " and no ".join(f"```text {side}" for side in missing) + " block")
+            fail(
+                open_pair["line"],
+                f"case '{open_pair['id']}' has no " + " and no ".join(f"```text {side}" for side in missing) + " block",
+            )
         else:
             pairs.append((open_pair["id"], open_pair["line"], open_pair["before"], open_pair["after"]))
 
@@ -1276,7 +1494,7 @@ def _guide_pairs(lines: list[str], start: int, end: int,
             id_lines += 1
         elif fence:
             close_at = next((j for j in range(i + 1, end) if lines[j] == "```"), end)
-            side, block = fence.group("side"), "\n".join(lines[i + 1:close_at])
+            side, block = fence.group("side"), "\n".join(lines[i + 1 : close_at])
             if open_pair is None or open_pair[side] is not None:
                 fail(i + 1, f"a ```text {side} block without its case id line")
             elif side == "after" and open_pair["before"] is None:
@@ -1293,8 +1511,9 @@ def _guide_pairs(lines: list[str], start: int, end: int,
     return pairs
 
 
-def check_authoring_guide(guide: Path, root: Path, installed: str,
-                          fetcher: Callable[[str], str] = fetch_text) -> list[Finding]:
+def check_authoring_guide(
+    guide: Path, root: Path, installed: str, fetcher: Callable[[str], str] = fetch_text
+) -> list[Finding]:
     """Rule 8: each before/after pair of the guide is its case at ``installed`` and ``normalize``'s output."""
     file = _rel(guide, root)
     findings: list[Finding] = []
@@ -1317,14 +1536,20 @@ def check_authoring_guide(guide: Path, root: Path, installed: str,
         fail(start, f"no link to normalisation_cases.yaml under '{GUIDE_SECTION}'", version_hint)
     for link in links:
         if link.group("ref") != tag:
-            fail(start + text.count("\n", 0, link.start()) + 1,
-                 f"the link to normalisation_cases.yaml is at {link.group('ref')}, not {tag}", version_hint)
+            fail(
+                start + text.count("\n", 0, link.start()) + 1,
+                f"the link to normalisation_cases.yaml is at {link.group('ref')}, not {tag}",
+                version_hint,
+            )
     named = CASES_AT_RE.search(text)
     if named is None:
         fail(start, f"no 'at `{tag}`' names the version of the cases", version_hint)
     elif named.group("ref") != tag:
-        fail(start + text.count("\n", 0, named.start()) + 1,
-             f"the page names the cases at `{named.group('ref')}`, not `{tag}`", version_hint)
+        fail(
+            start + text.count("\n", 0, named.start()) + 1,
+            f"the page names the cases at `{named.group('ref')}`, not `{tag}`",
+            version_hint,
+        )
 
     pairs = _guide_pairs(lines, start, end, lambda index, rule: fail(index, rule, PAIR_SHAPE_HINT))
 
@@ -1332,16 +1557,18 @@ def check_authoring_guide(guide: Path, root: Path, installed: str,
     try:
         cases_text = fetcher(url)
     except (OSError, UnicodeDecodeError) as exc:
-        fail(None, f"cannot fetch normalisation_cases.yaml at {tag}: {exc}",
-             f"check that {url} is reachable")
+        fail(None, f"cannot fetch normalisation_cases.yaml at {tag}: {exc}", f"check that {url} is reachable")
         return findings
     cases = {case["id"]: case for case in yaml.safe_load(cases_text)}
 
     for case_id, line, before, after in pairs:
         case = cases.get(case_id)
         if case is None:
-            fail(line, f"case '{case_id}' is not in normalisation_cases.yaml at {tag}",
-                 "show the case that replaced it, or drop the pair")
+            fail(
+                line,
+                f"case '{case_id}' is not in normalisation_cases.yaml at {tag}",
+                "show the case that replaced it, or drop the pair",
+            )
             continue
         # A YAML literal block ends with one newline the Markdown block does not show.
         if before != case["input"].removesuffix("\n"):
@@ -1366,34 +1593,52 @@ def check_error_codes(page: Path, root: Path, codes: Iterable[str]) -> list[Find
     for index in range(*section):
         first = lines[index].split("|")[1].strip() if lines[index].startswith("|") else None
         if first is None or first == "Code" or (first and set(first) <= set("-: ")):
-            continue        # not a table line, the header row, or the separator
+            continue  # not a table line, the header row, or the separator
         row = CODE_ROW_RE.match(lines[index])
         if row is None:
-            findings.append(Finding(file, index + 1, "a row under § Codes whose first column is not one code "
-                                                     "alone in backticks", CODES_HINT))
+            findings.append(
+                Finding(
+                    file,
+                    index + 1,
+                    "a row under § Codes whose first column is not one code alone in backticks",
+                    CODES_HINT,
+                )
+            )
         elif row.group("code") in listed:
-            findings.append(Finding(file, index + 1, f"code {row.group('code')} has a second row under § Codes",
-                                    CODES_HINT))
+            findings.append(
+                Finding(file, index + 1, f"code {row.group('code')} has a second row under § Codes", CODES_HINT)
+            )
         else:
             listed[row.group("code")] = index + 1
     registry = list(codes)
     # A missing code has no row of its own: the finding points at the `## Codes` heading.
-    findings += [Finding(file, section[0], f"code {code} of ALL_CODES has no row under § Codes", CODES_HINT)
-                 for code in registry if code not in listed]
-    findings += [Finding(file, line, f"code {code} under § Codes is not in ALL_CODES", CODES_HINT)
-                 for code, line in listed.items() if code not in registry]
+    findings += [
+        Finding(file, section[0], f"code {code} of ALL_CODES has no row under § Codes", CODES_HINT)
+        for code in registry
+        if code not in listed
+    ]
+    findings += [
+        Finding(file, line, f"code {code} under § Codes is not in ALL_CODES", CODES_HINT)
+        for code, line in listed.items()
+        if code not in registry
+    ]
     return findings
 
 
 # --- driver ----------------------------------------------------------------------
+
 
 def check_corpus(examples_dir: Path) -> list[Finding]:
     root = examples_dir.parent.parent  # <repo>/docs/examples -> <repo>
     corpus = Corpus()
 
     if not examples_dir.is_dir():
-        corpus.fail(_rel(examples_dir, root), None, "docs/examples directory not found",
-                    "run from the repo root, or pass --examples-dir")
+        corpus.fail(
+            _rel(examples_dir, root),
+            None,
+            "docs/examples directory not found",
+            "run from the repo root, or pass --examples-dir",
+        )
         return corpus.findings
 
     for feature in sorted(examples_dir.glob("gherkin/**/*.feature")):
@@ -1407,9 +1652,12 @@ def check_corpus(examples_dir: Path) -> list[Finding]:
     if profile.is_file():
         check_project_profile(profile, root, corpus)
     else:
-        corpus.fail("docs/examples/project-profile/.project-profile.yaml", None,
-                    "canonical project-profile example is missing",
-                    "add project-profile/.project-profile.yaml (referenced by docs/examples/README.md)")
+        corpus.fail(
+            "docs/examples/project-profile/.project-profile.yaml",
+            None,
+            "canonical project-profile example is missing",
+            "add project-profile/.project-profile.yaml (referenced by docs/examples/README.md)",
+        )
     for extra_yaml in sorted(examples_dir.glob("project-profile/*.yaml")):
         if extra_yaml.name != ".project-profile.yaml":
             check_plain_yaml(extra_yaml, root, corpus)
@@ -1424,8 +1672,12 @@ def check_corpus(examples_dir: Path) -> list[Finding]:
 def main(argv: list[str] | None = None, fetcher: Callable[[str], str] = fetch_text) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     root = Path(__file__).resolve().parents[2]
-    parser.add_argument("--examples-dir", type=Path, default=root / "docs" / "examples",
-                        help="path to the docs/examples corpus (default: %(default)s)")
+    parser.add_argument(
+        "--examples-dir",
+        type=Path,
+        default=root / "docs" / "examples",
+        help="path to the docs/examples corpus (default: %(default)s)",
+    )
     args = parser.parse_args(argv)
 
     for stream in (sys.stdout, sys.stderr):
@@ -1436,13 +1688,24 @@ def main(argv: list[str] | None = None, fetcher: Callable[[str], str] = fetch_te
 
     installed = version(UTILITIES)
     checks = [
-        ("docs/examples corpus", "grammar and cross-references validate",
-         check_corpus(args.examples_dir.resolve()),
-         "See docs/reference/authoring-formats.md and glossary.md for the formats."),
-        (AUTHORING_GUIDE, f"every before/after pair is its case at {UTILITIES} {installed}",
-         check_authoring_guide(root / AUTHORING_GUIDE, root, installed, fetcher), None),
-        (ERRORS_PAGE, f"§ Codes lists the {len(ALL_CODES)} codes of {UTILITIES} {installed}",
-         check_error_codes(root / ERRORS_PAGE, root, ALL_CODES), None),
+        (
+            "docs/examples corpus",
+            "grammar and cross-references validate",
+            check_corpus(args.examples_dir.resolve()),
+            "See docs/reference/authoring-formats.md and glossary.md for the formats.",
+        ),
+        (
+            AUTHORING_GUIDE,
+            f"every before/after pair is its case at {UTILITIES} {installed}",
+            check_authoring_guide(root / AUTHORING_GUIDE, root, installed, fetcher),
+            None,
+        ),
+        (
+            ERRORS_PAGE,
+            f"§ Codes lists the {len(ALL_CODES)} codes of {UTILITIES} {installed}",
+            check_error_codes(root / ERRORS_PAGE, root, ALL_CODES),
+            None,
+        ),
     ]
     failed = False
     for name, ok, findings, see in checks:

@@ -37,7 +37,6 @@ from datetime import datetime, timezone
 from fnmatch import fnmatch
 from pathlib import Path
 
-
 # ── File classification ────────────────────────────────────────────────────────
 
 _DOMAIN_PATTERNS = [
@@ -80,10 +79,20 @@ _CONFIG_PATTERNS = [
 # Inspector, attestation) as test_or_mock. Instead, split the path into path-segment
 # and camelCase/snake_case tokens and require a *whole* token to match one of these
 # keywords (e.g. "Test" in OrderServiceTest.java, "tests" as a directory segment).
-_TEST_KEYWORDS = frozenset({
-    "test", "tests", "spec", "specs", "mock", "mocks",
-    "fixture", "fixtures", "stub", "stubs",
-})
+_TEST_KEYWORDS = frozenset(
+    {
+        "test",
+        "tests",
+        "spec",
+        "specs",
+        "mock",
+        "mocks",
+        "fixture",
+        "fixtures",
+        "stub",
+        "stubs",
+    }
+)
 _CAMEL_TOKEN = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z0-9]+|[A-Z]+")
 
 
@@ -99,6 +108,7 @@ def _path_tokens(path: str) -> list[str]:
 
 def is_test_or_mock_path(path: str) -> bool:
     return any(tok.lower() in _TEST_KEYWORDS for tok in _path_tokens(path))
+
 
 # Canonical AC-ID grammar (skills/living-doc-shared/references/living-doc-glossary.md):
 # AC:<PARENT>-<nn>, where <PARENT> is US-<n> or FUNC-<nnn>. Captures the parent ID.
@@ -144,6 +154,7 @@ def default_impact_level(category: str) -> str:
 
 # ── Catalog helpers ────────────────────────────────────────────────────────────
 
+
 def load_catalog(path: str) -> dict:
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -169,9 +180,8 @@ def parse_diff_files(diff_path: str) -> list[str]:
 
 # ── Core logic ─────────────────────────────────────────────────────────────────
 
-def match_features(
-    changed_files: list[str], feature_registry: list[dict]
-) -> dict[str, list[str]]:
+
+def match_features(changed_files: list[str], feature_registry: list[dict]) -> dict[str, list[str]]:
     """Map each changed file to the Feature IDs whose path patterns it matches."""
     result: dict[str, list[str]] = {}
     for file_path in changed_files:
@@ -235,17 +245,13 @@ def trace_entities(feature_ids: list[str], catalog_data: dict) -> dict:
             visited_us.add(us_id)
             us = user_stories.get(us_id)
             if us:
-                result["user_stories"].append(
-                    {"id": us_id, "title": us.get("title", us.get("name", ""))}
-                )
+                result["user_stories"].append({"id": us_id, "title": us.get("title", us.get("name", ""))})
 
     # Collect ACs and linked scenarios from the matched entities.
     # Canonical AC-ID grammar: AC:<PARENT>-<nn>, where <PARENT> is US-<n> or FUNC-<nnn>
     # (see skills/living-doc-shared/references/living-doc-glossary.md). Extract the parent and check
     # it against the User Stories / Functionalities actually traced above.
-    affected_ids = {e["id"] for e in result["user_stories"]} | {
-        e["id"] for e in result["functionalities"]
-    }
+    affected_ids = {e["id"] for e in result["user_stories"]} | {e["id"] for e in result["functionalities"]}
     reviewed_acs: set[str] = set()
     rerun_scenarios: set[str] = set()
     for ac_id, test_link in known_test_links.items():
@@ -293,17 +299,11 @@ def build_impact_map(
 
     recommended_actions: list[str] = []
     if entities["acs_requiring_review"]:
-        recommended_actions.append(
-            "Review and update affected ACs → invoke living-doc-update"
-        )
+        recommended_actions.append("Review and update affected ACs → invoke living-doc-update")
     if entities["scenarios_requiring_rerun"]:
-        recommended_actions.append(
-            "Re-run linked Gherkin scenarios → invoke test-e2e-standards"
-        )
+        recommended_actions.append("Re-run linked Gherkin scenarios → invoke test-e2e-standards")
     if any(e["category"] in ("domain_logic", "api_contract") for e in surface_area):
-        recommended_actions.append(
-            "Sync drifted Gherkin step text → invoke gherkin-living-doc-sync"
-        )
+        recommended_actions.append("Sync drifted Gherkin step text → invoke gherkin-living-doc-sync")
     if unmatched:
         recommended_actions.append(
             f"{len(unmatched)} file(s) have no feature_registry entry — flag as High-impact gap "
@@ -321,15 +321,13 @@ def build_impact_map(
 
 # ── Output helpers ─────────────────────────────────────────────────────────────
 
+
 def print_summary(impact_map: dict) -> None:
     print(f"\n=== Living Doc Impact Map — {impact_map['generated_at']} ===")
     print("\nSurface area:")
     for entry in impact_map["surface_area"]:
         feats = ", ".join(entry["matched_features"]) or "UNMATCHED"
-        print(
-            f"  [{entry['impact_level']:6s}]  {entry['file']}"
-            f"  ({entry['category']})  → {feats}"
-        )
+        print(f"  [{entry['impact_level']:6s}]  {entry['file']}  ({entry['category']})  → {feats}")
     ent = impact_map["affected_entities"]
     if ent["features"]:
         print(f"\nAffected Features:         {', '.join(f['id'] for f in ent['features'])}")
@@ -357,21 +355,17 @@ def print_summary(impact_map: dict) -> None:
 
 # ── Entry point ────────────────────────────────────────────────────────────────
 
+
 def main() -> None:
     # An agent captures this output through a pipe, which on Windows uses the legacy code page;
     # without this the report's non-ASCII markers raise UnicodeEncodeError and exit 1.
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(
-        description="Trace living doc impact from a set of changed files."
-    )
+    parser = argparse.ArgumentParser(description="Trace living doc impact from a set of changed files.")
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--files", "-f", nargs="+", help="Explicit list of changed file paths")
     source.add_argument("--diff", "-d", help="Path to a unified diff file")
-    parser.add_argument(
-        "--catalog", "-c", required=True,
-        help="Path to catalog JSON (must include 'feature_registry')"
-    )
+    parser.add_argument("--catalog", "-c", required=True, help="Path to catalog JSON (must include 'feature_registry')")
     parser.add_argument("--output", "-o", help="Write JSON impact map to this file")
     parser.add_argument("--summary", "-s", action="store_true", help="Print human-readable summary")
     args = parser.parse_args()

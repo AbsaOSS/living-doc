@@ -22,6 +22,7 @@ the defect; no eval assertion catches it reliably, because both arms read the sa
     while create-feature's evals held IDs stable. Owner decision (2026-10-13): an entity's ID never
     changes, not even in history — a rename changes the name, a split or merge supersedes.
 """
+
 __test__ = False  # pytest: ignore this helper script
 
 import re
@@ -100,7 +101,7 @@ def test_gap_finder_taxonomy_names_every_script_code():
     script = (SKILLS_DIR / "living-doc-gap-finder" / "scripts" / "compute_gaps.py").read_text(encoding="utf-8")
     codes = set(re.findall(r'"((?:UNTESTED|PARTIALLY|UNDOCUMENTED|FEATURE_WITHOUT|ORPHAN|STALE)_[A-Z_]+)"', script))
     assert codes, "found no gap codes in compute_gaps.py — the pattern needs updating"
-    table = "\n".join(l for l in _text("living-doc-gap-finder").splitlines() if l.startswith("| "))
+    table = "\n".join(line for line in _text("living-doc-gap-finder").splitlines() if line.startswith("| "))
     missing = sorted(c for c in codes if f"`{c}`" not in table)
     assert not missing, "gap code missing from the taxonomy table: " + ", ".join(missing)
     print(f"✓ All {len(codes)} compute_gaps.py gap codes are named in the taxonomy table")
@@ -109,7 +110,10 @@ def test_gap_finder_taxonomy_names_every_script_code():
 def test_bdd_maintain_confirms_before_it_deletes():
     """In the REMOVE procedure, the user confirms a deletion list before any file is touched."""
     text = _text("bdd-maintain")
-    start, end = text.find("1. Identify the specific Feature/US/AC being removed."), text.find("8. If any child entities")
+    start, end = (
+        text.find("1. Identify the specific Feature/US/AC being removed."),
+        text.find("8. If any child entities"),
+    )
     assert 0 <= start < end, "REMOVE procedure not found — update this test with the section's new wording"
     steps = text[start:end].split("\n", 1)[1]  # step 1 only names what is being removed
     confirm = re.search(r"\bconfirm", steps, re.I)
@@ -131,7 +135,8 @@ ID_CHANGE = re.compile(
 def test_entity_ids_never_change():
     """A rename changes the name; an ID never changes, not even in history."""
     missing = [
-        skill for skill in ("living-doc-update", "living-doc-create-feature")
+        skill
+        for skill in ("living-doc-update", "living-doc-create-feature")
         if not re.search(r"ID never changes[^.]*not after[^.]*retired", _text(skill))
     ]
     assert not missing, "skill does not state that an entity's ID never changes: " + ", ".join(missing)
@@ -162,7 +167,9 @@ def test_constitution_is_linked_by_every_artifact_generating_skill():
     """A rule file no skill loads enforces nothing: each generating skill and the agent link it."""
     assert CONSTITUTION.is_file(), "living-doc-constitution.md is missing from living-doc-shared/references/"
     missing = [s for s in CONSTITUTION_USERS if "living-doc-constitution.md" not in _text(s)]
-    agent = (SKILLS_DIR.parent.parent / ".github" / "agents" / "living-doc-bdd-copilot.agent.md").read_text(encoding="utf-8")
+    agent = (SKILLS_DIR.parent.parent / ".github" / "agents" / "living-doc-bdd-copilot.agent.md").read_text(
+        encoding="utf-8"
+    )
     if "living-doc-constitution.md" not in agent:
         missing.append("living-doc-bdd-copilot agent")
     assert not missing, "does not link living-doc-constitution.md: " + ", ".join(missing)
@@ -191,12 +198,7 @@ def test_forbidden_patterns_include_set_timeout_delay():
 
 def test_blocks_scans_fences_indented_inside_a_list_item():
     """A code fence nested under a numbered list step (e.g. living-doc-scenario-creator's Step 5) is still scanned."""
-    text = (
-        "1. Do something\n\n"
-        "   ```python\n"
-        "   context.page.wait_for_timeout(1000)\n"
-        "   ```\n"
-    )
+    text = "1. Do something\n\n   ```python\n   context.page.wait_for_timeout(1000)\n   ```\n"
     bodies = [body for _, body in _blocks(text, "python")]
     assert bodies and "wait_for_timeout" in bodies[0], "indented fence was not scanned"
     print("✓ _blocks() scans fences indented inside a list item")
@@ -241,5 +243,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

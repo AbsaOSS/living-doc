@@ -70,11 +70,21 @@ ID_PATTERNS: dict[str, re.Pattern] = {
 REQUIRED_FIELDS: dict[str, list[str]] = {
     "User Story": ["id", "name", "status", "features", "acceptance_criteria"],
     "Feature": [
-        "id", "name", "surface_type", "purpose",
-        "user_stories", "functionalities", "owners",
+        "id",
+        "name",
+        "surface_type",
+        "purpose",
+        "user_stories",
+        "functionalities",
+        "owners",
     ],
     "Functionality": [
-        "id", "name", "parent_feature", "func_type", "status", "acceptance_criteria",
+        "id",
+        "name",
+        "parent_feature",
+        "func_type",
+        "status",
+        "acceptance_criteria",
     ],
 }
 
@@ -124,6 +134,7 @@ ERROR_KEYWORDS_RE = re.compile(
 
 # ── Validation logic ───────────────────────────────────────────────────────────
 
+
 def load_ac_states_from_profile(profile_path: str) -> set[str] | None:
     """Read `ac_states` from a Project Profile YAML. Returns None if the field is
     omitted (valid — the schema allows omitting it) or the file is genuinely empty.
@@ -136,8 +147,7 @@ def load_ac_states_from_profile(profile_path: str) -> set[str] | None:
         import yaml  # noqa: PLC0415 — optional, only needed when --profile is passed
     except ImportError as exc:
         print(
-            f"Error: --profile requires pyyaml, which is not installed: {exc}\n"
-            "Install it with: pip install pyyaml",
+            f"Error: --profile requires pyyaml, which is not installed: {exc}\nInstall it with: pip install pyyaml",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -158,8 +168,7 @@ def load_ac_states_from_profile(profile_path: str) -> set[str] | None:
         return None
     if not isinstance(profile, dict):
         print(
-            f"Error: profile '{profile_path}' is malformed — "
-            f"root must be a mapping, got: {type(profile).__name__}",
+            f"Error: profile '{profile_path}' is malformed — root must be a mapping, got: {type(profile).__name__}",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -175,8 +184,7 @@ def load_ac_states_from_profile(profile_path: str) -> set[str] | None:
         sys.exit(1)
     if not all(isinstance(s, str) for s in states):
         print(
-            f"Error: profile '{profile_path}' has an invalid `ac_states` — "
-            f"all items must be strings, got: {states!r}",
+            f"Error: profile '{profile_path}' has an invalid `ac_states` — all items must be strings, got: {states!r}",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -198,16 +206,10 @@ def _authored_feature_markers(entity: dict) -> list[str]:
 
     Presence, not truthiness — `"deprecation_reason": ""` is still an authored key and a
     malformed one, which the missing-metadata warnings downstream are there to catch."""
-    return [
-        field
-        for field in (*FEATURE_AUTHORED_DEPRECATION_FIELDS, *FEATURE_DEPRECATION_MARKERS)
-        if field in entity
-    ]
+    return [field for field in (*FEATURE_AUTHORED_DEPRECATION_FIELDS, *FEATURE_DEPRECATION_MARKERS) if field in entity]
 
 
-def _feature_deprecation_state(
-    entity: dict, catalog: dict | None
-) -> tuple[str, str | None]:
+def _feature_deprecation_state(entity: dict, catalog: dict | None) -> tuple[str, str | None]:
     """Derive a Feature's deprecation state the way the canon defines it: from its
     Functionalities.
 
@@ -278,8 +280,7 @@ def validate(entity: dict, catalog: dict | None = None) -> list[dict]:
     if entity_type not in REQUIRED_FIELDS:
         error(
             "entity_type",
-            f"Unknown entity_type '{entity_type}'. "
-            f"Must be one of: {list(REQUIRED_FIELDS)}",
+            f"Unknown entity_type '{entity_type}'. Must be one of: {list(REQUIRED_FIELDS)}",
         )
         return issues
 
@@ -296,8 +297,7 @@ def validate(entity: dict, catalog: dict | None = None) -> list[dict]:
         example = {"User Story": "US-001", "Feature": "FEAT-001", "Functionality": "FUNC-001"}
         error(
             "id",
-            f"ID '{entity_id}' does not match expected format "
-            f"(e.g. {example.get(entity_type, 'XXX-001')})",
+            f"ID '{entity_id}' does not match expected format (e.g. {example.get(entity_type, 'XXX-001')})",
         )
 
     # ── Status ───────────────────────────────────────────────────────────────
@@ -361,16 +361,13 @@ def validate(entity: dict, catalog: dict | None = None) -> list[dict]:
             )
     if is_deprecated:
         required_dep_fields = (
-            DEPRECATION_FIELDS
-            if entity_type in STATUSED_ENTITY_TYPES
-            else FEATURE_AUTHORED_DEPRECATION_FIELDS
+            DEPRECATION_FIELDS if entity_type in STATUSED_ENTITY_TYPES else FEATURE_AUTHORED_DEPRECATION_FIELDS
         )
         for dep_field in required_dep_fields:
             if not entity.get(dep_field):
                 warning(
                     dep_field,
-                    f"Deprecated entity is missing '{dep_field}' — "
-                    "deprecation metadata is required for audit trail",
+                    f"Deprecated entity is missing '{dep_field}' — deprecation metadata is required for audit trail",
                 )
 
     # ── Feature-specific ─────────────────────────────────────────────────────
@@ -397,8 +394,7 @@ def validate(entity: dict, catalog: dict | None = None) -> list[dict]:
         linked_from_catalog_us = False
         if no_user_stories and catalog_inner is not None:
             linked_from_catalog_us = any(
-                entity_id in (us.get("features") or [])
-                for us in catalog_inner.get("user_stories", [])
+                entity_id in (us.get("features") or []) for us in catalog_inner.get("user_stories", [])
             )
         if no_user_stories and not linked_from_catalog_us:
             warning(
@@ -409,14 +405,12 @@ def validate(entity: dict, catalog: dict | None = None) -> list[dict]:
         linked_from_catalog_func = False
         if no_functionalities and catalog_inner is not None:
             linked_from_catalog_func = any(
-                fn.get("parent_feature") == entity_id
-                for fn in catalog_inner.get("functionalities", [])
+                fn.get("parent_feature") == entity_id for fn in catalog_inner.get("functionalities", [])
             )
         if no_functionalities and not linked_from_catalog_func:
             warning(
                 "functionalities",
-                "Feature has no Functionalities — "
-                "a Feature should own at least one Functionality",
+                "Feature has no Functionalities — a Feature should own at least one Functionality",
             )
         # A Feature's `feature_dependencies` is derived — the union of its Functionalities'
         # targets — and canon gives it no authored place (no issue-body heading, no PageObject
@@ -432,8 +426,7 @@ def validate(entity: dict, catalog: dict | None = None) -> list[dict]:
         if purpose and len(purpose.split()) < 5:
             warning(
                 "purpose",
-                "Purpose statement is very short — "
-                "describe the business value in 1-2 sentences",
+                "Purpose statement is very short — describe the business value in 1-2 sentences",
             )
         name: str = entity.get("name", "")
         if name and VERB_PREFIX_RE.match(name):
@@ -448,22 +441,19 @@ def validate(entity: dict, catalog: dict | None = None) -> list[dict]:
         if isinstance(entity.get("features"), list) and not entity["features"]:
             warning(
                 "features",
-                "User Story has no linked Features — "
-                "orphan User Stories appear in gap-finder reports",
+                "User Story has no linked Features — orphan User Stories appear in gap-finder reports",
             )
         acs: list[dict] = entity.get("acceptance_criteria") or []
         if not acs:
             error("acceptance_criteria", "User Story must have at least one Acceptance Criterion")
         else:
             has_error_path = any(
-                ERROR_KEYWORDS_RE.search(ac.get("description", "")) for ac in acs
-                if isinstance(ac, dict)
+                ERROR_KEYWORDS_RE.search(ac.get("description", "")) for ac in acs if isinstance(ac, dict)
             )
             if not has_error_path:
                 warning(
                     "acceptance_criteria",
-                    "No error-path or alternative-flow AC found — "
-                    "add at least one failure case",
+                    "No error-path or alternative-flow AC found — add at least one failure case",
                 )
             for i, ac in enumerate(acs):
                 _validate_ac(ac, entity_id, i, error, warning)
@@ -499,8 +489,7 @@ def validate(entity: dict, catalog: dict | None = None) -> list[dict]:
         if not acs:
             warning(
                 "acceptance_criteria",
-                "Functionality has no Acceptance Criteria — "
-                "atomic behaviors should define at least one AC",
+                "Functionality has no Acceptance Criteria — atomic behaviors should define at least one AC",
             )
         for i, ac in enumerate(acs):
             _validate_ac(ac, entity_id, i, error, warning)
@@ -543,8 +532,7 @@ def _validate_ac_variants(ac: dict, field_prefix: str, error_fn, warning_fn) -> 
     if not isinstance(keywords, dict):
         error_fn(
             f"{field_prefix}.placeholder_values",
-            f"'placeholder_values' must be an object of '<name>': [values], got "
-            f"{type(keywords).__name__}",
+            f"'placeholder_values' must be an object of '<name>': [values], got {type(keywords).__name__}",
         )
         return
 
@@ -580,13 +568,14 @@ def _validate_ac_variants(ac: dict, field_prefix: str, error_fn, warning_fn) -> 
                 f"in the AC text, the declaration and the tag: '{{{key}}}', '{key}:', "
                 f"'@AC:<id>/{key}:<value>'",
             )
-        elif isinstance(keyword_values, list) and values and sorted(
-            str(v) for v in keyword_values
-        ) != sorted(str(v) for v in values):
+        elif (
+            isinstance(keyword_values, list)
+            and values
+            and sorted(str(v) for v in keyword_values) != sorted(str(v) for v in values)
+        ):
             error_fn(
                 f"{field_prefix}.aspect",
-                f"the values of keyword '{name}' and 'aspect' disagree — one declaration "
-                f"means one set of values",
+                f"the values of keyword '{name}' and 'aspect' disagree — one declaration means one set of values",
             )
 
     # The text names a varying value but nothing declares it: the scenarios have nothing to
@@ -617,7 +606,7 @@ def _validate_ac(
         error_fn(
             field_prefix,
             f"AC must be an object with 'id' and 'description', got {type(ac).__name__}: "
-            f"{ac!r} — e.g. {{\"id\": \"AC:{parent_id}-{index + 1:02d}\", \"description\": \"…\"}}",
+            f'{ac!r} — e.g. {{"id": "AC:{parent_id}-{index + 1:02d}", "description": "…"}}',
         )
         return
     ac_id: str = ac.get("id", "")
@@ -626,8 +615,7 @@ def _validate_ac(
     elif not AC_ID_PATTERN.match(ac_id):
         warning_fn(
             f"{field_prefix}.id",
-            f"AC ID '{ac_id}' does not match expected format "
-            f"AC:{parent_id}-nn (e.g. AC:{parent_id}-01)",
+            f"AC ID '{ac_id}' does not match expected format AC:{parent_id}-nn (e.g. AC:{parent_id}-01)",
         )
     if not ac.get("description"):
         error_fn(f"{field_prefix}.description", "AC is missing a 'description'")
@@ -641,8 +629,7 @@ def _validate_ac(
         # true — defeating the entire purpose of `--profile` (restrict, never extend).
         error_fn(
             f"{field_prefix}.state",
-            f"Invalid AC state '{ac_status}'. "
-            f"Expected one of: {sorted(VALID_AC_STATUSES)}",
+            f"Invalid AC state '{ac_status}'. Expected one of: {sorted(VALID_AC_STATUSES)}",
         )
     _validate_ac_variants(ac, field_prefix, error_fn, warning_fn)
 
@@ -656,9 +643,7 @@ def _feature_dependency_targets(entity: dict) -> list[str]:
     return [t for t in targets if isinstance(t, str) and ID_PATTERNS["Feature"].match(t)]
 
 
-def _validate_feature_dependency_shape(
-    entity: dict, catalog: dict | None, error_fn, warning_fn
-) -> None:
+def _validate_feature_dependency_shape(entity: dict, catalog: dict | None, error_fn, warning_fn) -> None:
     """What can be checked about a Functionality's `feature_dependencies` without a catalog:
     it is a list of `FEAT-<n>` ids. Whether each target exists, is an `API` Feature, is live,
     and is not the Functionality's own Feature needs the catalog — without one, say the basis
@@ -689,9 +674,7 @@ def _validate_feature_dependency_shape(
         )
 
 
-def _validate_feature_dependency_targets(
-    entity: dict, inner: dict, catalog: dict, error_fn, warning_fn
-) -> None:
+def _validate_feature_dependency_targets(entity: dict, inner: dict, catalog: dict, error_fn, warning_fn) -> None:
     """The four rules a declared `feature_dependencies` edge must satisfy, checked against
     the catalog — the same four living-doc's examples_check enforces on the canon corpus.
 
@@ -707,8 +690,7 @@ def _validate_feature_dependency_targets(
         if target not in features:
             warning_fn(
                 "feature_dependencies",
-                f"Dependency target '{target}' not found in catalog — reported as "
-                "UNRESOLVED_RELATION by the pipeline",
+                f"Dependency target '{target}' not found in catalog — reported as UNRESOLVED_RELATION by the pipeline",
             )
             continue
         if parent and target == parent:
@@ -735,14 +717,14 @@ def _validate_feature_dependency_targets(
         state, basis = _feature_deprecation_state(target_feature, catalog)
         replacement = target_feature.get("superseded_by")
         repoint = (
-            f"point the dependency at '{replacement}'" if replacement
+            f"point the dependency at '{replacement}'"
+            if replacement
             else "point the dependency at the replacement surface"
         )
         if state == "deprecated":
             warning_fn(
                 "feature_dependencies",
-                f"Dependency target '{target}' is deprecated — every Functionality it owns "
-                f"is deprecated; {repoint}",
+                f"Dependency target '{target}' is deprecated — every Functionality it owns is deprecated; {repoint}",
             )
         elif state == "unknown" and basis == "authored_marker":
             warning_fn(
@@ -753,9 +735,7 @@ def _validate_feature_dependency_targets(
             )
 
 
-def _validate_references(
-    entity: dict, entity_type: str, catalog: dict, error_fn, warning_fn
-) -> None:
+def _validate_references(entity: dict, entity_type: str, catalog: dict, error_fn, warning_fn) -> None:
     """Check that referenced IDs exist in the catalog (referential integrity)."""
     inner = catalog.get("catalog", catalog)
     feature_ids = {f["id"] for f in inner.get("features", [])}
@@ -787,6 +767,7 @@ def _validate_references(
 
 # ── Output formatting ──────────────────────────────────────────────────────────
 
+
 def format_report(entity_id: str, issues: list[dict]) -> str:
     if not issues:
         return f"✓ {entity_id} — validation passed (no issues found)"
@@ -806,24 +787,26 @@ def format_report(entity_id: str, issues: list[dict]) -> str:
 
 # ── Entry point ────────────────────────────────────────────────────────────────
 
+
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Validate a living doc entity against the canonical schema."
-    )
+    parser = argparse.ArgumentParser(description="Validate a living doc entity against the canonical schema.")
     parser.add_argument(
         "entity",
         help="Path to entity JSON file, or '-' to read from stdin",
     )
     parser.add_argument(
-        "--catalog", "-c",
+        "--catalog",
+        "-c",
         help="Path to catalog JSON — enables referential integrity checks",
     )
     parser.add_argument(
-        "--profile", "-p",
+        "--profile",
+        "-p",
         help="Path to .project-profile.yaml — overrides the AC state vocabulary from `ac_states`",
     )
     parser.add_argument(
-        "--json", "-j",
+        "--json",
+        "-j",
         action="store_true",
         help="Output validation results as JSON instead of human-readable text",
     )

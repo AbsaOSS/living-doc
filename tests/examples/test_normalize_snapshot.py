@@ -27,7 +27,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from normalize_snapshot import _normalize
 
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
@@ -41,13 +40,15 @@ def artifact(source_url: str | None) -> dict:
     """A doc-source shaped artifact: one entity with a ``source_ref.url``, one warning with ``source_url``."""
     return {
         "features": [{"entity_id": "FEAT-001", "source_ref": {"url": f"{BLOB}{COMMIT}/{PAGE}"}}],
-        "warnings": [{
-            "code": "UNRESOLVED_RELATION",
-            "entity_id": "FEAT-001",
-            "line_no": 3 if source_url else None,
-            "path": FEATURE_FILE if source_url else None,
-            "source_url": source_url,
-        }],
+        "warnings": [
+            {
+                "code": "UNRESOLVED_RELATION",
+                "entity_id": "FEAT-001",
+                "line_no": 3 if source_url else None,
+                "path": FEATURE_FILE if source_url else None,
+                "source_url": source_url,
+            }
+        ],
     }
 
 
@@ -77,8 +78,7 @@ def test_cli_writes_the_placeholder_with_sorted_keys() -> None:
     script = Path(__file__).with_name("normalize_snapshot.py")
     raw = json.dumps(artifact(f"{BLOB}{COMMIT}/{FEATURE_FILE}"))
 
-    result = subprocess.run([sys.executable, str(script)], input=raw.encode("utf-8"),
-                            capture_output=True, check=True)
+    result = subprocess.run([sys.executable, str(script)], input=raw.encode("utf-8"), capture_output=True, check=True)
     out = result.stdout.decode("utf-8")
 
     assert COMMIT not in out

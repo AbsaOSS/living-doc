@@ -13,6 +13,7 @@ a script that prints nothing non-ASCII itself. The guard therefore requires ever
 script to switch stdout to UTF-8, and runs two of them end to end under a forced legacy encoding,
 which reproduces the Windows failure on any OS.
 """
+
 __test__ = False  # pytest: ignore this helper script
 
 import os
@@ -26,7 +27,9 @@ LEGACY_PIPE = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
 
 
 def _scripts():
-    for path in sorted(SKILLS_DIR.glob("*/scripts/*.py")) + sorted((SKILLS_DIR / "living-doc-shared" / "lib").glob("*.py")):
+    for path in sorted(SKILLS_DIR.glob("*/scripts/*.py")) + sorted(
+        (SKILLS_DIR / "living-doc-shared" / "lib").glob("*.py")
+    ):
         if not path.name.startswith("test_"):
             yield path
 
@@ -62,7 +65,8 @@ def test_script_survives_a_legacy_code_page_pipe():
         )
         result = subprocess.run(
             [sys.executable, str(script), "--pages-dir", str(pages), "--steps-dir", str(steps)],
-            capture_output=True, env=LEGACY_PIPE,
+            capture_output=True,
+            env=LEGACY_PIPE,
         )
     assert result.returncode == 0, (
         f"exit {result.returncode} under a cp1252 pipe:\n{result.stderr.decode('utf-8', 'replace')[-600:]}"
@@ -102,5 +106,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

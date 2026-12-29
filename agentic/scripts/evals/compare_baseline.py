@@ -67,7 +67,8 @@ def main(iteration_dir: str, baseline_md: str | None = None) -> int:
 
     print(f"{'target':34} {'now':>6} {'baseline':>9} {'delta':>7} {'asserts':>8}")
     worse = []
-    tp = tt = 0
+    tp = 0.0
+    tt = 0
     for name, (rate, total) in now.items():
         tp += rate * total
         tt += total
@@ -81,16 +82,20 @@ def main(iteration_dir: str, baseline_md: str | None = None) -> int:
         if delta <= -NOISE:
             worse.append((name, b, rate))
 
-    print(f"\n{'TOTAL':34} {tp/tt:6.3f} {'':>9} {'':>7} {tt:8}")
+    print(f"\n{'TOTAL':34} {tp / tt:6.3f} {'':>9} {'':>7} {tt:8}")
     missing = sorted(set(base) - set(now) - {"TOTAL"})
     if missing:
         print(f"\nnot run in this iteration: {', '.join(missing)}")
-    print(f"\nDifferences under {NOISE:.2f} are noise: one run per eval per arm, so there is no "
-          f"variance estimate.\nIf the assertion count changed, the eval set changed too — an "
-          f"eval-by-eval comparison is then invalid.")
+    print(
+        f"\nDifferences under {NOISE:.2f} are noise: one run per eval per arm, so there is no "
+        f"variance estimate.\nIf the assertion count changed, the eval set changed too — an "
+        f"eval-by-eval comparison is then invalid."
+    )
     if worse:
-        print("\nBelow baseline — read the assertion before accepting it as a regression "
-              "(see docs/testing/eval-protocol.md § 3):")
+        print(
+            "\nBelow baseline — read the assertion before accepting it as a regression "
+            "(see docs/testing/eval-protocol.md § 3):"
+        )
         for name, b, r in worse:
             print(f"  {name}: {b:.2f} -> {r:.3f}")
     return 0

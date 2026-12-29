@@ -110,14 +110,16 @@ def scan_file(path: Path) -> list[dict]:
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except UnicodeDecodeError as e:
-        issues.append({
-            "file": str(path),
-            "line": 0,
-            "scenario": None,
-            "issue": "encoding_error",
-            "severity": "error",
-            "detail": f"File contains invalid UTF-8 encoding: {e}",
-        })
+        issues.append(
+            {
+                "file": str(path),
+                "line": 0,
+                "scenario": None,
+                "issue": "encoding_error",
+                "severity": "error",
+                "detail": f"File contains invalid UTF-8 encoding: {e}",
+            }
+        )
         return issues
     seen: dict[str, list[int]] = {}
 
@@ -131,14 +133,16 @@ def scan_file(path: Path) -> list[dict]:
         ac_tags = [t for t in tags_above if t.upper().startswith("@AC:")]
 
         if not ac_tags:
-            issues.append({
-                "file": str(path),
-                "line": lineno,
-                "scenario": scenario_title,
-                "issue": "missing_ac_tag",
-                "severity": "error",
-                "detail": "No '@AC:<id>' tag on the tag line(s) immediately above this scenario.",
-            })
+            issues.append(
+                {
+                    "file": str(path),
+                    "line": lineno,
+                    "scenario": scenario_title,
+                    "issue": "missing_ac_tag",
+                    "severity": "error",
+                    "detail": "No '@AC:<id>' tag on the tag line(s) immediately above this scenario.",
+                }
+            )
             continue
 
         ac_comments = get_ac_comments_above(lines, i)
@@ -147,14 +151,16 @@ def scan_file(path: Path) -> list[dict]:
             # Extract AC ID and optional /param:value segments
             m = match_ac_tag(tag)
             if not m:
-                issues.append({
-                    "file": str(path),
-                    "line": lineno,
-                    "scenario": scenario_title,
-                    "issue": "malformed_ac_id",
-                    "severity": "error",
-                    "detail": _malformed_tag_detail(tag),
-                })
+                issues.append(
+                    {
+                        "file": str(path),
+                        "line": lineno,
+                        "scenario": scenario_title,
+                        "issue": "malformed_ac_id",
+                        "severity": "error",
+                        "detail": _malformed_tag_detail(tag),
+                    }
+                )
                 continue
             ac_id_raw = "AC:" + m.group(1)  # reconstruct full AC ID
             plain_id = m.group(1).upper()  # e.g. US-1-01
@@ -165,31 +171,35 @@ def scan_file(path: Path) -> list[dict]:
             seen.setdefault(full_ac_key, []).append(lineno)
             # Warn if the human-readable # AC: comment is missing for this tag
             if plain_id not in {c.upper() for c in ac_comments}:
-                issues.append({
-                    "file": str(path),
-                    "line": lineno,
-                    "scenario": scenario_title,
-                    "issue": "missing_ac_comment",
-                    "severity": "warning",
-                    "detail": (
-                        f"@AC:{plain_id} tag is present but no matching '# AC:{plain_id} ...' "
-                        "human-readable comment was found above the scenario."
-                    ),
-                })
+                issues.append(
+                    {
+                        "file": str(path),
+                        "line": lineno,
+                        "scenario": scenario_title,
+                        "issue": "missing_ac_comment",
+                        "severity": "warning",
+                        "detail": (
+                            f"@AC:{plain_id} tag is present but no matching '# AC:{plain_id} ...' "
+                            "human-readable comment was found above the scenario."
+                        ),
+                    }
+                )
 
     for ac_id, lines_found in seen.items():
         if len(lines_found) > 1:
-            issues.append({
-                "file": str(path),
-                "line": lines_found,
-                "scenario": None,
-                "issue": "duplicate_ac_link",
-                "severity": "error",
-                "detail": (
-                    f"AC '{ac_id}' is linked from {len(lines_found)} scenarios "
-                    f"at lines {lines_found}. Each AC should map to at most one scenario."
-                ),
-            })
+            issues.append(
+                {
+                    "file": str(path),
+                    "line": lines_found,
+                    "scenario": None,
+                    "issue": "duplicate_ac_link",
+                    "severity": "error",
+                    "detail": (
+                        f"AC '{ac_id}' is linked from {len(lines_found)} scenarios "
+                        f"at lines {lines_found}. Each AC should map to at most one scenario."
+                    ),
+                }
+            )
 
     return issues
 
@@ -241,7 +251,9 @@ def main(
 
     plural_e = "error" if len(errors) == 1 else "errors"
     plural_w = "warning" if len(warnings) == 1 else "warnings"
-    print(f"Found {len(errors)} {plural_e} and {len(warnings)} {plural_w} in {len(feature_files)} living-doc feature file(s).")
+    print(
+        f"Found {len(errors)} {plural_e} and {len(warnings)} {plural_w} in {len(feature_files)} living-doc feature file(s)."
+    )
     if errors:
         print(f"Exit code 1: {len(errors)} {plural_e} must be fixed.\n")
     else:

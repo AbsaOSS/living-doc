@@ -39,13 +39,11 @@ def _problems(path: Path, data) -> list[str]:
 
     if is_trigger:
         if not isinstance(data, list):
-            return [f"{rel}: a trigger eval file is a bare array of queries, got "
-                    f"{type(data).__name__}"]
+            return [f"{rel}: a trigger eval file is a bare array of queries, got {type(data).__name__}"]
         cases = data
     else:
         if not isinstance(data, dict) or "evals" not in data:
-            return [f"{rel}: a body eval file is an object with an 'evals' array, got "
-                    f"{type(data).__name__}"]
+            return [f"{rel}: a body eval file is an object with an 'evals' array, got {type(data).__name__}"]
         cases = data["evals"]
 
     seen: set = set()
@@ -80,11 +78,7 @@ def _problems(path: Path, data) -> list[str]:
 
 def _owners() -> list[tuple[str, Path]]:
     """Every skill with an evals folder, plus the agent, in report order."""
-    owners = [
-        (d.name, d / "evals")
-        for d in sorted((LAYER / ".claude" / "skills").iterdir())
-        if (d / "evals").is_dir()
-    ]
+    owners = [(d.name, d / "evals") for d in sorted((LAYER / ".claude" / "skills").iterdir()) if (d / "evals").is_dir()]
     for d in sorted((LAYER / "agents" / "evals").iterdir()):
         if d.is_dir():
             owners.append((f"@{d.name}", d))
@@ -94,8 +88,7 @@ def _owners() -> list[tuple[str, Path]]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     ap.add_argument("skill", nargs="?", help="limit to one skill or agent name")
-    ap.add_argument("--check", action="store_true",
-                    help="report shape problems only, and exit 1 when there are any")
+    ap.add_argument("--check", action="store_true", help="report shape problems only, and exit 1 when there are any")
     args = ap.parse_args()
 
     problems: list[str] = []
@@ -130,11 +123,10 @@ def main() -> int:
         print("-" * 63)
         for name, body, trigger, fixtures in rows:
             print(f"{name:38} {body:5} {trigger:8} {fixtures:9}")
-        totals = [sum(r[i] for r in rows) for i in (1, 2, 3)]
+        totals = [sum(r[1] for r in rows), sum(r[2] for r in rows), sum(r[3] for r in rows)]
         print("-" * 63)
         print(f"{'total':38} {totals[0]:5} {totals[1]:8} {totals[2]:9}")
-        print("\nThese are inputs for the manual loop, not a test suite — see "
-              "agentic/docs/testing/skill-testing.md.")
+        print("\nThese are inputs for the manual loop, not a test suite — see agentic/docs/testing/skill-testing.md.")
 
     if problems:
         print(f"\n{len(problems)} problem(s):", file=sys.stderr)

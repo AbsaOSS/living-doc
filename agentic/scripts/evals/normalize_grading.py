@@ -34,8 +34,7 @@ def main(root: str) -> int:
             continue
         total = len(exps)
         passed = sum(1 for e in exps if e.get("passed") is True)
-        summary = {"total": total, "passed": passed, "failed": total - passed,
-                   "pass_rate": round(passed / total, 4)}
+        summary = {"total": total, "passed": passed, "failed": total - passed, "pass_rate": round(passed / total, 4)}
         if d.get("summary") != summary:
             d["summary"] = summary
             f.write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

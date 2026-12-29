@@ -5,6 +5,7 @@ The Shop eval fixture (agentic/scripts/evals/fixtures/shop/project) is a valid c
 The scan evals that need a live app run against it; a fixture that stopped validating would make
 them measure the fixture instead of the skill.
 """
+
 import contextlib
 import io
 import sys

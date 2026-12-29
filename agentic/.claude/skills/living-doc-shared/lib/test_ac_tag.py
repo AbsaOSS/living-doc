@@ -8,6 +8,7 @@ is one lowercase kebab-case name. A tag with two parameters is MALFORMED_AC, so 
 the match rather than being silently truncated to the first segment — the behaviour before
 this rule landed, which let `@AC:US-1-01/aspect:a/field:b` read as a valid single-value tag.
 """
+
 __test__ = False  # pytest: ignore this helper script
 
 import sys
@@ -96,5 +97,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

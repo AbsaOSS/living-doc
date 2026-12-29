@@ -7,6 +7,7 @@ backslash paths on Windows while manifest.json paths always use "/", so the set
 difference between disk paths and manifest paths flagged every PageObject as
 undocumented on Windows.
 """
+
 __test__ = False  # pytest: ignore this helper script
 
 import contextlib
@@ -147,8 +148,10 @@ def test_main_skips_pageobject_paths_outside_the_root():
         shared = Path(elsewhere) / "SharedPage.ts"
         shared.write_text("", encoding="utf-8")
         manifest = {
-            "routes": [{"url": "/login", "pageobject_path": "playwright/pages/LoginPage.ts"},
-                       {"url": "/shared", "pageobject_path": str(shared)}],
+            "routes": [
+                {"url": "/login", "pageobject_path": "playwright/pages/LoginPage.ts"},
+                {"url": "/shared", "pageobject_path": str(shared)},
+            ],
         }
         (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         assert _run_main(root) == 0, "a PageObject path outside the root broke the diff"
@@ -266,5 +269,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

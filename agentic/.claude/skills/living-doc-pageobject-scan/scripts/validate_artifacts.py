@@ -161,7 +161,9 @@ def main() -> None:
 
     valid = not errors
     if args.json:
-        print(json.dumps({"artifact": args.artifact, "path": str(doc_path), "valid": valid, "errors": errors}, indent=2))
+        print(
+            json.dumps({"artifact": args.artifact, "path": str(doc_path), "valid": valid, "errors": errors}, indent=2)
+        )
     elif valid:
         suffix = " (canonicalized)" if args.artifact == "manifest" and args.canonicalize else ""
         print(f"\u2705  {doc_path} is a valid {args.artifact}{suffix}.")

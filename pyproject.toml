@@ -1,0 +1,56 @@
+# Tooling configuration for the repository's own Python: tests/, agentic/scripts/ and the skill scripts under
+# agentic/.claude/. This is not a package. See CONTRIBUTING.md, "Python quality checks".
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"  # the floor agentic-tests.yml runs
+# A deliberately imperfect fixture the skill's eval feeds to an agent.
+extend-exclude = ["agentic/.claude/skills/living-doc-impact-analysis/evals/files"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "S",   # security (flake8-bandit)
+    "C90", # complexity (mccabe)
+]
+ignore = [
+    "E501", # line length is owned by `ruff format`; what it leaves is long strings and comments
+    "S603", # subprocess calls here pass fixed argument lists, never a shell string
+    "S607", # git and python are started by name on purpose
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert is the pytest idiom
+"**/test_*.py" = ["S101"]
+"tests/docs/debt_overview_check.py" = ["S310"]  # urlopen of an https API URL or a file: override for tests
+"tests/examples/check_utilities_pins.py" = ["S310"]
+"tests/examples/examples_check.py" = ["S310"]
+
+[tool.ruff.lint.mccabe]
+# The current maximum, so a function cannot get more complex; lower it as the big checkers are split.
+max-complexity = 40
+
+[tool.mypy]
+check_untyped_defs = true
+explicit_package_bases = true
+# The checkers import each other as flat modules, by sys.path.
+mypy_path = "tests/docs:tests/examples:tests/testbed:agentic/scripts/evals"
+# The skill scripts under agentic/.claude/ are left out: mypy skips dot folders and several skills ship a script
+# of the same name (next_id.py).
+files = ["tests", "agentic/scripts"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["tests"]
+omit = ["*/test_*.py"]
+
+[tool.coverage.report]
+fail_under = 80
+precision = 2
+show_missing = true

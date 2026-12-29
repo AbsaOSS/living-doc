@@ -8,6 +8,7 @@ next_id.py is byte-identical across all three create-* skills (a 3-line delegati
 living_doc_id.cli_main(), already tested at the function level), so one subprocess
 smoke test against one copy covers all three rather than maintaining triplicate tests.
 """
+
 __test__ = False  # pytest: ignore this helper script
 
 import json
@@ -16,12 +17,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-NEXT_ID_PY = (
-    Path(__file__).parent.parent.parent
-    / "living-doc-create-feature"
-    / "scripts"
-    / "next_id.py"
-)
+NEXT_ID_PY = Path(__file__).parent.parent.parent / "living-doc-create-feature" / "scripts" / "next_id.py"
 
 
 def _run(*args: str, cwd: Path) -> subprocess.CompletedProcess:
@@ -66,5 +62,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

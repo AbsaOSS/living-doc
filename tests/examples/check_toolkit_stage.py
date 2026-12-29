@@ -54,8 +54,14 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
-from check_collector_stage import (ACCEPTANCE_CRITERIA, ENTITIES, KEYWORD, KEYWORD_AC, KEYWORD_COVERED_VALUE,
-                                   KEYWORD_VALUES)
+from check_collector_stage import (
+    ACCEPTANCE_CRITERIA,
+    ENTITIES,
+    KEYWORD,
+    KEYWORD_AC,
+    KEYWORD_COVERED_VALUE,
+    KEYWORD_VALUES,
+)
 from living_doc_utilities.contracts.codes import ContractError
 from living_doc_utilities.contracts.io import read_artifact
 
@@ -79,8 +85,12 @@ COVERAGE = {
     "US-001-04": ("deprecated", "covered", None, {}),
     "FUNC-001-01": ("active", "covered", None, dict.fromkeys(KEYWORD_VALUES, "covered")),
     "FUNC-001-02": ("active", "not_covered", None, {}),
-    KEYWORD_AC: ("active", "partially_covered", KEYWORD,
-                 {value: "covered" if value == KEYWORD_COVERED_VALUE else "not_covered" for value in KEYWORD_VALUES}),
+    KEYWORD_AC: (
+        "active",
+        "partially_covered",
+        KEYWORD,
+        {value: "covered" if value == KEYWORD_COVERED_VALUE else "not_covered" for value in KEYWORD_VALUES},
+    ),
 }
 # (total, backlog, by target version).
 PLANNED_SUMMARY = (2, 1, {"1.1.0": 1})
@@ -112,22 +122,27 @@ def _check_warnings(name: str, result, failures: list[str]) -> None:
         if warning.entity_id != EXPECTED_WARNING_ENTITY:
             failures.append(f"{name}: {warning.code} is on {warning.entity_id}, expected {EXPECTED_WARNING_ENTITY}")
         if not (warning.context or "").startswith(context):
-            failures.append(f"{name}: {warning.code} context is {warning.context!r}, expected it to start with "
-                            f"{context!r}")
+            failures.append(
+                f"{name}: {warning.code} context is {warning.context!r}, expected it to start with {context!r}"
+            )
 
 
 def _check_document(name: str, result, view: str, selection: tuple, failures: list[str]) -> None:
     document = result.document
     if (document.view, document.title, document.version) != (view, DOCUMENT_TITLE, DOCUMENT_VERSION):
-        failures.append(f"{name}: document is {document.view}/{document.title}/{document.version}, expected "
-                        f"{view}/{DOCUMENT_TITLE}/{DOCUMENT_VERSION}")
+        failures.append(
+            f"{name}: document is {document.view}/{document.title}/{document.version}, expected "
+            f"{view}/{DOCUMENT_TITLE}/{DOCUMENT_VERSION}"
+        )
     summary = document.selection_summary
-    got = ((summary.total_entities, summary.included_entities, summary.excluded_entities),
-           (summary.total_acceptance_criteria, summary.included_acceptance_criteria,
-            summary.excluded_acceptance_criteria))
+    got = (
+        (summary.total_entities, summary.included_entities, summary.excluded_entities),
+        (summary.total_acceptance_criteria, summary.included_acceptance_criteria, summary.excluded_acceptance_criteria),
+    )
     if got != selection:
-        failures.append(f"{name}: selection (total, included, excluded) of entities and criteria is {got}, "
-                        f"expected {selection}")
+        failures.append(
+            f"{name}: selection (total, included, excluded) of entities and criteria is {got}, expected {selection}"
+        )
 
 
 def check_inner(result, failures: list[str]) -> None:
@@ -139,8 +154,9 @@ def check_inner(result, failures: list[str]) -> None:
     for entity_id, (state, origin) in ENTITIES.items():
         entity = entities.get(entity_id)
         if entity is not None and (entity.state, entity.state_origin) != (state, origin):
-            failures.append(f"{name}: {entity_id} is {entity.state} ({entity.state_origin}), "
-                            f"expected {state} ({origin})")
+            failures.append(
+                f"{name}: {entity_id} is {entity.state} ({entity.state_origin}), expected {state} ({origin})"
+            )
     acs = {ac.id: ac for entity in entities.values() for ac in entity.acceptance_criteria}
     if sorted(acs) != sorted(ACCEPTANCE_CRITERIA):
         failures.append(f"{name}: criteria are {sorted(acs)}, expected {sorted(ACCEPTANCE_CRITERIA)}")
@@ -159,8 +175,9 @@ def check_release(result, failures: list[str]) -> None:
     _check_document(name, result, "release", RELEASE_SELECTION, failures)
     entities = result.content.entities
     if sorted(entity.entity_id for entity in entities) != sorted(RELEASE_ENTITIES):
-        failures.append(f"{name}: entities are {[entity.entity_id for entity in entities]}, "
-                        f"expected {RELEASE_ENTITIES}")
+        failures.append(
+            f"{name}: entities are {[entity.entity_id for entity in entities]}, expected {RELEASE_ENTITIES}"
+        )
     acs = [ac for entity in entities for ac in entity.acceptance_criteria]
     if sorted(ac.id for ac in acs) != sorted(RELEASE_ACS):
         failures.append(f"{name}: criteria are {[ac.id for ac in acs]}, expected {RELEASE_ACS}")
@@ -171,8 +188,13 @@ def check_release(result, failures: list[str]) -> None:
 
 
 def _summary(summary) -> tuple:
-    return (summary.counted_acs, summary.covered_acs, summary.partially_covered_acs, summary.not_covered_acs,
-            summary.coverage_pct)
+    return (
+        summary.counted_acs,
+        summary.covered_acs,
+        summary.partially_covered_acs,
+        summary.not_covered_acs,
+        summary.coverage_pct,
+    )
 
 
 def check_matrix(result, failures: list[str]) -> None:
@@ -208,13 +230,18 @@ def check_catalog(result, failures: list[str]) -> None:
     user_stories = [group.entity_id for file in result.feature_files for group in file.linked_to_user_story]
     functionalities = [group.entity_id for file in result.feature_files for group in file.linked_to_functionality]
     if (user_stories, functionalities) != (CATALOG_USER_STORIES, CATALOG_FUNCTIONALITIES):
-        failures.append(f"{name}: groups are User Stories {user_stories} and Functionalities {functionalities}, "
-                        f"expected {CATALOG_USER_STORIES} and {CATALOG_FUNCTIONALITIES}")
+        failures.append(
+            f"{name}: groups are User Stories {user_stories} and Functionalities {functionalities}, "
+            f"expected {CATALOG_USER_STORIES} and {CATALOG_FUNCTIONALITIES}"
+        )
     if len(result.feature_files) != len(CATALOG_USER_STORIES) + len(CATALOG_FUNCTIONALITIES):
         failures.append(f"{name}: {len(result.feature_files)} feature files, expected one per group")
-    scenarios = {scenario.scenario_id for file in result.feature_files
-                 for group in [*file.linked_to_user_story, *file.linked_to_functionality]
-                 for scenario in group.scenarios}
+    scenarios = {
+        scenario.scenario_id
+        for file in result.feature_files
+        for group in [*file.linked_to_user_story, *file.linked_to_functionality]
+        for scenario in group.scenarios
+    }
     scenarios |= {scenario.scenario_id for file in result.feature_files for scenario in file.unlinked}
     if len(scenarios) != CATALOG_SCENARIOS:
         failures.append(f"{name}: {len(scenarios)} scenarios, expected {CATALOG_SCENARIOS}")
@@ -229,10 +256,23 @@ def check_negative_run(doc_source: Path, ui_tests: Path, failures: list[str]) ->
         shutil.copyfile(doc_source, first)
         shutil.copyfile(doc_source, second)
         output = Path(work) / "output.json"
-        run = subprocess.run([sys.executable, "-I", "-m", "living_doc_cli.main", "coverage-matrix",
-                              f"--doc-input={first}", f"--doc-input={second}", f"--tests-input={ui_tests}",
-                              f"--output={output}"],
-                             capture_output=True, text=True, encoding="utf-8", check=False)
+        run = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-m",
+                "living_doc_cli.main",
+                "coverage-matrix",
+                f"--doc-input={first}",
+                f"--doc-input={second}",
+                f"--tests-input={ui_tests}",
+                f"--output={output}",
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
         lines = [line for line in run.stderr.splitlines() if f"[{NEGATIVE_CODE}]" in line]
         if run.returncode == 0:
             failures.append(f"{name}: the run exited 0, expected a non-zero exit")
@@ -262,8 +302,10 @@ def main(argv: list[str]) -> int:
             failures.append(f"{relative}: {path} does not validate against its contract: {exc}")
             continue
         codes = Counter(warning.code for warning in result.warnings)
-        print(f"  {relative}: valid ({result.schema_version}); warnings: "
-              f"{', '.join(f'{code}={n}' for code, n in sorted(codes.items())) or 'none'}")
+        print(
+            f"  {relative}: valid ({result.schema_version}); warnings: "
+            f"{', '.join(f'{code}={n}' for code, n in sorted(codes.items())) or 'none'}"
+        )
         check(result, failures)
     check_negative_run(doc_source, ui_tests, failures)
 
@@ -272,8 +314,10 @@ def main(argv: list[str]) -> int:
         for failure in failures:
             print(f"  FAIL {failure}")
         return 1
-    print(f"  OK: both views, {len(COVERAGE)} counted criteria per aspect, the catalog, the expected warnings and "
-          f"{NEGATIVE_CODE} on two documentation files")
+    print(
+        f"  OK: both views, {len(COVERAGE)} counted criteria per aspect, the catalog, the expected warnings and "
+        f"{NEGATIVE_CODE} on two documentation files"
+    )
     return 0
 
 

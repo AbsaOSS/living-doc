@@ -2,6 +2,7 @@
 """
 Quick test to verify next_entity_id() behavior with slug-based Feature IDs.
 """
+
 __test__ = False  # pytest: ignore this helper script
 
 import sys
@@ -40,7 +41,7 @@ def test_slug_based_feat_ids_raise_error():
         assert "non-numeric" in error_msg, f"Error message missing 'non-numeric': {error_msg}"
         assert "Slug-based Feature IDs" in error_msg, f"Error should mention slug-based IDs: {error_msg}"
         assert "FEAT-checkout-page" in error_msg, f"Error should mention FEAT-checkout-page: {error_msg}"
-        print(f"✓ Slug-based FEAT IDs raise clear error (as expected)")
+        print("✓ Slug-based FEAT IDs raise clear error (as expected)")
         return True
 
 
@@ -88,8 +89,12 @@ def test_retired_id_is_never_reused():
         "features": [
             {"id": "FEAT-001", "name": "Checkout Page"},
             {"id": "FEAT-002", "name": "Payments API"},
-            {"id": "FEAT-003", "name": "Legacy Cart", "deprecation_reason": "Split into FEAT-001 and FEAT-002",
-             "superseded_by": ["FEAT-001", "FEAT-002"]},
+            {
+                "id": "FEAT-003",
+                "name": "Legacy Cart",
+                "deprecation_reason": "Split into FEAT-001 and FEAT-002",
+                "superseded_by": ["FEAT-001", "FEAT-002"],
+            },
         ]
     }
     next_id = next_entity_id(catalog, "FEAT")
@@ -113,5 +118,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

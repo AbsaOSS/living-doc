@@ -2,6 +2,10 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # The per-component venvs tests/collector/collector-gh.sh builds and reuses.
 .snapshot-venvs/

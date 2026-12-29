@@ -4,6 +4,7 @@ Regression coverage for project-profile.schema.json's ac_states / pageobject_sta
 constraints (living-doc canon: ac_states is a subset of the four canonical states;
 there is no PageObject status vocabulary at all).
 """
+
 __test__ = False  # pytest: ignore this helper script
 
 import json
@@ -14,8 +15,7 @@ try:
     import jsonschema
 except ImportError:
     print(
-        "Error: the 'jsonschema' package is required to run this test.\n"
-        "Install it with: pip install jsonschema",
+        "Error: the 'jsonschema' package is required to run this test.\nInstall it with: pip install jsonschema",
         file=sys.stderr,
     )
     sys.exit(1)
@@ -88,5 +88,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

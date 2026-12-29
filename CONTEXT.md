@@ -9,7 +9,7 @@ Not here: the collectors, toolkit, generators and utilities. Each lives in its o
 ## Tech stack
 
 - Markdown: most changes are prose under `docs/`.
-- Python: standalone scripts under `tests/` and `agentic/`. No package, no `pyproject.toml`, no `Makefile`, no lint, type-check or coverage gate.
+- Python: standalone scripts under `tests/` and `agentic/`, not a package. Gates: Ruff (lint with `S` and `C90`, format), mypy over `tests/` and `agentic/scripts/`, and pytest-cov with an 80 % floor over `tests/`, run as `make qa` (`Makefile`, settings in `pyproject.toml`, pins in `requirements-dev.txt`) and by `python-quality.yml`. Dependencies stay on pip; `pip-audit` is the non-blocking `python-audit.yml` and `make audit`, outside `qa`.
 - Bash: the runners `tests/**/*.sh` and `agentic/scripts/*.sh`.
 - Node: only the PageObject scan CLI, a Playwright runner with a lockfile in `agentic/.claude/skills/living-doc-pageobject-scan/scripts/`; its test runs in CI on Node 22. Nothing else here needs Node ([agentic/CONTEXT.md](agentic/CONTEXT.md)).
 - GitHub Actions, Python 3.14; the agentic script tests also run on 3.10.

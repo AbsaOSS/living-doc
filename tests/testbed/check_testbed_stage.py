@@ -157,7 +157,7 @@ def _page_header(text: str) -> list[str] | None:
     if start is None:
         return None
     block = []
-    for line in lines[start + 1:]:
+    for line in lines[start + 1 :]:
         if "*/" in line:
             break
         block.append(re.sub(r"^\s*\*(?: |$)", "", line, count=1))
@@ -170,7 +170,7 @@ def _header_value(block: list[str], key: str) -> tuple[str, list[str]] | None:
         match = _HEADER_KEY_RE.match(line)
         if match and match.group("key") == key:
             nested = []
-            for deeper in block[index + 1:]:
+            for deeper in block[index + 1 :]:
                 if not deeper.strip() or not deeper[0].isspace():
                     break
                 nested.append(deeper)
@@ -245,7 +245,7 @@ def _ac_variants(header: list[str]) -> dict[str, tuple[str, list[str]]]:
             continue
         level = len(lines[index]) - len(lines[index].lstrip())
         block = []
-        for deeper in lines[index + 1:]:
+        for deeper in lines[index + 1 :]:
             if deeper.strip() and len(deeper) - len(deeper.lstrip()) <= level:
                 break
             block.append(deeper)
@@ -304,7 +304,7 @@ def read_checkout(root: Path, us: str, func: str, pages: str, scenarios: str) ->
             checkout.entity_files[native_id(path)] = entity_type
             declarations = [match for line in header if (match := _AC_DECLARATION_RE.match(line))]
             checkout.declared_acs[native_id(path)] = [match.group("id") for match in declarations]
-            checkout.states.update(match.group("id", "state") for match in declarations)
+            checkout.states.update((match.group("id"), match.group("state")) for match in declarations)
             checkout.variants.update(_ac_variants(header))
 
     for path in sorted((root / pages).rglob("*.ts")):
@@ -317,12 +317,14 @@ def read_checkout(root: Path, us: str, func: str, pages: str, scenarios: str) ->
             continue
         functionalities = _header_value(block, "functionalities")
         notes = _header_value(block, "notes")
-        checkout.cross_references.append(CrossReference(
-            native_id=native_id(path),
-            parent_feat=parent[0],
-            functionalities=_id_list(*functionalities) if functionalities else [],
-            notes=_bullets(notes[1]) if notes else [],
-        ))
+        checkout.cross_references.append(
+            CrossReference(
+                native_id=native_id(path),
+                parent_feat=parent[0],
+                functionalities=_id_list(*functionalities) if functionalities else [],
+                notes=_bullets(notes[1]) if notes else [],
+            )
+        )
 
     living_doc_folders = [(root / us).resolve(), (root / func).resolve()]
     for path in _feature_files(root / scenarios):
@@ -347,8 +349,9 @@ def read_checkout(root: Path, us: str, func: str, pages: str, scenarios: str) ->
                 for token in pending:
                     if token.startswith("@AC:"):
                         match = _AC_TAG_RE.match(token)
-                        checkout.tags.append(AcTag(file_id, *(match.group("id", "param", "value") if match
-                                                              else (token, None, None))))
+                        checkout.tags.append(
+                            AcTag(file_id, *(match.group("id", "param", "value") if match else (token, None, None)))
+                        )
             pending = []
     return checkout
 
@@ -359,8 +362,10 @@ def read_checkout(root: Path, us: str, func: str, pages: str, scenarios: str) ->
 def _describe(warning) -> str:
     """A warning with every typed field that locates it: code, entity, AC, line and file."""
     line = warning.line_no if warning.line_no is not None else "-"
-    return (f"{warning.code} entity={warning.entity_id or '-'} ac={warning.ac_id or '-'} line={line} "
-            f"path={warning.path or '-'}: {warning.message}")
+    return (
+        f"{warning.code} entity={warning.entity_id or '-'} ac={warning.ac_id or '-'} line={line} "
+        f"path={warning.path or '-'}: {warning.message}"
+    )
 
 
 def _read(root: Path, mode: str, failures: list[str]):
@@ -372,8 +377,10 @@ def _read(root: Path, mode: str, failures: list[str]):
         failures.append(f"{mode}: {path} does not validate against its contract: {exc}")
         return None
     cardinality = result.metadata.stats.cardinality
-    print(f"  {mode}: valid ({result.schema_version}); sources_failed {cardinality.sources_failed}; "
-          f"warnings: {len(result.warnings) or 'none'}")
+    print(
+        f"  {mode}: valid ({result.schema_version}); sources_failed {cardinality.sources_failed}; "
+        f"warnings: {len(result.warnings) or 'none'}"
+    )
     if cardinality.sources_failed:
         failures.append(f"{mode}: sources_failed is {cardinality.sources_failed}, expected 0")
     return result
@@ -389,18 +396,23 @@ def check_doc_source(result, checkout: Checkout, failures: list[str]) -> dict:
     for native_id, entity_type in checkout.entity_files.items():
         found = by_file.get(native_id, [])
         if [entity.type for entity in found] != [entity_type]:
-            failures.append(f"doc-source: {native_id} yields {[f'{e.entity_id} ({e.type})' for e in found]}, "
-                            f"expected one {entity_type}")
+            failures.append(
+                f"doc-source: {native_id} yields {[f'{e.entity_id} ({e.type})' for e in found]}, "
+                f"expected one {entity_type}"
+            )
             continue
         if native_id in checkout.declared_acs:
             mined = sorted(ac.id for ac in found[0].acceptance_criteria)
             if mined != sorted(checkout.declared_acs[native_id]):
-                failures.append(f"doc-source: {found[0].entity_id} carries ACs {mined}, its header declares "
-                                f"{sorted(checkout.declared_acs[native_id])}")
+                failures.append(
+                    f"doc-source: {found[0].entity_id} carries ACs {mined}, its header declares "
+                    f"{sorted(checkout.declared_acs[native_id])}"
+                )
     for native_id in sorted(set(by_file) - set(checkout.entity_files)):
         where = " (outside the living-doc folders)" if native_id in checkout.outside else ""
-        failures.append(f"doc-source: {native_id}{where} yields {[e.entity_id for e in by_file[native_id]]}, "
-                        f"expected no entity")
+        failures.append(
+            f"doc-source: {native_id}{where} yields {[e.entity_id for e in by_file[native_id]]}, expected no entity"
+        )
 
     features = {feature.entity_id: feature for feature in result.features}
     for feature in features.values():
@@ -414,28 +426,37 @@ def check_doc_source(result, checkout: Checkout, failures: list[str]) -> dict:
             expected_pages[feature.entity_id] = [Path(native_id).name]
             primary = [page.page_object for page in feature.pages if page.is_primary]
             if primary != [Path(native_id).name]:
-                failures.append(f"doc-source: {feature.entity_id} primary page is {primary}, expected its full-header "
-                                f"file {Path(native_id).name}")
+                failures.append(
+                    f"doc-source: {feature.entity_id} primary page is {primary}, expected its full-header "
+                    f"file {Path(native_id).name}"
+                )
     for reference in checkout.cross_references:
         name = Path(reference.native_id).name
         feature = features.get(reference.parent_feat)
         if feature is None:
-            failures.append(f"doc-source: {reference.native_id} names parent-feat {reference.parent_feat}, "
-                            f"which is not a mined Feature")
+            failures.append(
+                f"doc-source: {reference.native_id} names parent-feat {reference.parent_feat}, "
+                f"which is not a mined Feature"
+            )
             continue
         expected_pages.setdefault(feature.entity_id, []).append(name)
         pages = [page for page in feature.pages if page.page_object == name]
         if len(pages) != 1 or pages[0].is_primary:
-            failures.append(f"doc-source: {reference.native_id} is {len(pages)} page(s) on {feature.entity_id}"
-                            f"{' (primary)' if any(page.is_primary for page in pages) else ''}, "
-                            f"expected one non-primary page")
+            failures.append(
+                f"doc-source: {reference.native_id} is {len(pages)} page(s) on {feature.entity_id}"
+                f"{' (primary)' if any(page.is_primary for page in pages) else ''}, "
+                f"expected one non-primary page"
+            )
             continue
         if pages[0].functionalities != reference.functionalities:
-            failures.append(f"doc-source: {feature.entity_id} page {name} functionalities is "
-                            f"{pages[0].functionalities}, authored {reference.functionalities}")
+            failures.append(
+                f"doc-source: {feature.entity_id} page {name} functionalities is "
+                f"{pages[0].functionalities}, authored {reference.functionalities}"
+            )
         if pages[0].notes != reference.notes:
-            failures.append(f"doc-source: {feature.entity_id} page {name} notes is {pages[0].notes}, "
-                            f"authored {reference.notes}")
+            failures.append(
+                f"doc-source: {feature.entity_id} page {name} notes is {pages[0].notes}, authored {reference.notes}"
+            )
     for feature_id, names in expected_pages.items():
         mined = sorted(page.page_object for page in features[feature_id].pages)
         if mined != sorted(names):
@@ -451,8 +472,10 @@ def check_doc_source(result, checkout: Checkout, failures: list[str]) -> dict:
         declaration, values = checkout.variants.get(ac_id, ("no variants", []))
         keywords = [declaration] if ac_id in checkout.variants and declaration != "aspect" else []
         if ac.aspect != values or [_fold(name) for name in ac.placeholder_values] != keywords:
-            failures.append(f"doc-source: AC:{ac_id} aspect is {ac.aspect} by keyword {list(ac.placeholder_values)}, "
-                            f"its header declares {values} by {declaration}")
+            failures.append(
+                f"doc-source: AC:{ac_id} aspect is {ac.aspect} by keyword {list(ac.placeholder_values)}, "
+                f"its header declares {values} by {declaration}"
+            )
     return acs
 
 
@@ -460,38 +483,44 @@ def check_ui_tests(result, checkout: Checkout, acs: dict, failures: list[str]) -
     mined_scenarios = Counter(scenario.source_ref.native_id for scenario in result.scenarios)
     for native_id in sorted(set(mined_scenarios) | set(checkout.scenarios)):
         if mined_scenarios[native_id] != checkout.scenarios[native_id]:
-            failures.append(f"ui-tests: {native_id} mined {mined_scenarios[native_id]} scenario(s), "
-                            f"it has {checkout.scenarios[native_id]}")
+            failures.append(
+                f"ui-tests: {native_id} mined {mined_scenarios[native_id]} scenario(s), "
+                f"it has {checkout.scenarios[native_id]}"
+            )
 
-    links = [(scenario.source_ref.native_id, link) for scenario in result.scenarios
-             for link in scenario.acceptance_criteria]
+    links = [
+        (scenario.source_ref.native_id, link) for scenario in result.scenarios for link in scenario.acceptance_criteria
+    ]
     mined = Counter((native_id, link.id, link.aspect) for native_id, link in links)
     authored = Counter((tag.native_id, tag.ac_id, tag.value) for tag in checkout.tags)
     for key in sorted(set(mined) | set(authored), key=str):
         if mined[key] != authored[key]:
             native_id, ac_id, value = key
             tag = f"@AC:{ac_id}" + (f"/…:{value}" if value else "")
-            failures.append(f"ui-tests: {native_id} tags {tag} {authored[key]} time(s), mined as "
-                            f"{mined[key]} link(s)")
+            failures.append(f"ui-tests: {native_id} tags {tag} {authored[key]} time(s), mined as {mined[key]} link(s)")
 
     for native_id, link in links:
         ac = acs.get(link.id)
         if ac is None:
             failures.append(f"ui-tests: {native_id} links AC:{link.id}, which no entity declares")
         elif link.aspect is not None and link.aspect not in ac.aspect:
-            failures.append(f"ui-tests: {native_id} links AC:{link.id} as '{link.aspect}', not one of its "
-                            f"declared values {ac.aspect}")
+            failures.append(
+                f"ui-tests: {native_id} links AC:{link.id} as '{link.aspect}', not one of its "
+                f"declared values {ac.aspect}"
+            )
         if native_id in checkout.outside:
             failures.append(f"ui-tests: {native_id} is outside the living-doc folders and links AC:{link.id}")
 
     # A tag's parameter is the name its AC's header declares the variants by: `aspect`, or the keyword.
-    for tag in checkout.tags:
-        if tag.param is None:
+    for link_tag in checkout.tags:
+        if link_tag.param is None:
             continue
-        expected = checkout.variants.get(tag.ac_id, ("no variant declaration", []))[0]
-        if _fold(tag.param) != expected:
-            failures.append(f"ui-tests: {tag.native_id} tags AC:{tag.ac_id} with '{tag.param}', expected "
-                            f"'{expected}'")
+        expected = checkout.variants.get(link_tag.ac_id, ("no variant declaration", []))[0]
+        if _fold(link_tag.param) != expected:
+            failures.append(
+                f"ui-tests: {link_tag.native_id} tags AC:{link_tag.ac_id} with '{link_tag.param}', expected "
+                f"'{expected}'"
+            )
 
 
 def check_core(output_root: Path, testbed: Path, us: str, func: str, pages: str, scenarios: str) -> int:
@@ -507,8 +536,11 @@ def check_core(output_root: Path, testbed: Path, us: str, func: str, pages: str,
 
     types = Counter(checkout.entity_files.values())
     declarations = Counter("Aspect" if name == "aspect" else "keyword" for name, _ in checkout.variants.values())
-    tags = Counter("bare" if tag.param is None else "aspect" if _fold(tag.param) == "aspect" else "keyword"
-                   for tag in checkout.tags if tag.param is not None or tag.ac_id in checkout.variants)
+    tags = Counter(
+        "bare" if tag.param is None else "aspect" if _fold(tag.param) == "aspect" else "keyword"
+        for tag in checkout.tags
+        if tag.param is not None or tag.ac_id in checkout.variants
+    )
     outside_scenarios = sum(checkout.scenarios[native_id] for native_id in checkout.outside)
     # Counts links, not scenarios: the floor only needs one, and any such link makes its scenario a test written ahead.
     written_ahead = sum(1 for tag in checkout.tags if checkout.states.get(tag.ac_id) in _WRITTEN_AHEAD_STATES)
@@ -521,8 +553,10 @@ def check_core(output_root: Path, testbed: Path, us: str, func: str, pages: str,
         ("Feature", types["DocumentedFeature"]),
         ("cross-reference page", len(checkout.cross_references)),
         ("cross-reference page with notes", sum(1 for reference in checkout.cross_references if reference.notes)),
-        ("cross-reference page with functionalities",
-         sum(1 for reference in checkout.cross_references if reference.functionalities)),
+        (
+            "cross-reference page with functionalities",
+            sum(1 for reference in checkout.cross_references if reference.functionalities),
+        ),
         ("keyword AC", declarations["keyword"]),
         ("Aspect: AC", declarations["Aspect"]),
         ("aspect tag", tags["aspect"]),
@@ -540,22 +574,32 @@ def check_core(output_root: Path, testbed: Path, us: str, func: str, pages: str,
             print(f"  FAIL {failure}")
         return 1
 
-    print(f"  OK: {len(checkout.entity_files)} entities, one per file: {types['DocumentedUserStory']} User Stories "
-          f"(.feature files under {us}), {types['DocumentedFunctionality']} Functionalities (under {func}), "
-          f"{types['DocumentedFeature']} Features (full-header PageObjects under {pages}), every Feature state "
-          f"derived")
-    print(f"      {len(acs)} acceptance criteria (the AC: declarations in those headers): {len(checkout.variants)} "
-          f"with variants, {declarations['Aspect']} by Aspect: and {declarations['keyword']} by keyword, each "
-          f"carrying its declared values as aspect")
-    print(f"      {len(checkout.cross_references)} cross-reference pages (PageObjects with parent-feat:), each a "
-          f"non-primary page on its Feature with its own functionalities and notes; every primary page is its "
-          f"Feature's full-header file")
-    print(f"      {sum(checkout.scenarios.values())} scenarios (the scenario keywords in "
-          f"{len(checkout.scenario_files)} .feature files under {scenarios}), {outside_scenarios} of them in "
-          f"{len(checkout.outside)} file(s) outside the living-doc folders, with no entity and no AC link")
-    print(f"      {len(checkout.tags)} AC links (the @AC: tags in those files), all resolved: "
-          f"{tags['aspect']} aspect tags, {tags['keyword']} keyword tags, {tags['bare']} bare tag(s) on an AC with "
-          f"variants (aspect: null)")
+    print(
+        f"  OK: {len(checkout.entity_files)} entities, one per file: {types['DocumentedUserStory']} User Stories "
+        f"(.feature files under {us}), {types['DocumentedFunctionality']} Functionalities (under {func}), "
+        f"{types['DocumentedFeature']} Features (full-header PageObjects under {pages}), every Feature state "
+        f"derived"
+    )
+    print(
+        f"      {len(acs)} acceptance criteria (the AC: declarations in those headers): {len(checkout.variants)} "
+        f"with variants, {declarations['Aspect']} by Aspect: and {declarations['keyword']} by keyword, each "
+        f"carrying its declared values as aspect"
+    )
+    print(
+        f"      {len(checkout.cross_references)} cross-reference pages (PageObjects with parent-feat:), each a "
+        f"non-primary page on its Feature with its own functionalities and notes; every primary page is its "
+        f"Feature's full-header file"
+    )
+    print(
+        f"      {sum(checkout.scenarios.values())} scenarios (the scenario keywords in "
+        f"{len(checkout.scenario_files)} .feature files under {scenarios}), {outside_scenarios} of them in "
+        f"{len(checkout.outside)} file(s) outside the living-doc folders, with no entity and no AC link"
+    )
+    print(
+        f"      {len(checkout.tags)} AC links (the @AC: tags in those files), all resolved: "
+        f"{tags['aspect']} aspect tags, {tags['keyword']} keyword tags, {tags['bare']} bare tag(s) on an AC with "
+        f"variants (aspect: null)"
+    )
     print("      warnings: none")
     return 0
 
@@ -567,12 +611,19 @@ def check_case(output_root: Path, code: str, line: int, changed: Path) -> int:
         for warning in result.warnings:
             print(f"    {_describe(warning)}")
         # `path` is relative to the scan root the file was found under, so it is a suffix of the changed file.
-        located = [warning for warning in result.warnings if warning.code == code and warning.line_no == line
-                   and warning.path and changed.as_posix().endswith(f"/{warning.path}")]
+        located = [
+            warning
+            for warning in result.warnings
+            if warning.code == code
+            and warning.line_no == line
+            and warning.path
+            and changed.as_posix().endswith(f"/{warning.path}")
+        ]
         if len(result.warnings) != 1 or len(located) != 1:
             got = [f"{warning.code} at line {warning.line_no} of {warning.path}" for warning in result.warnings]
-            failures.append(f"doc-source: expected exactly one warning, {code} at line {line} of {changed.name}; "
-                            f"got {got}")
+            failures.append(
+                f"doc-source: expected exactly one warning, {code} at line {line} of {changed.name}; got {got}"
+            )
     if failures:
         for failure in failures:
             print(f"  FAIL {failure}")

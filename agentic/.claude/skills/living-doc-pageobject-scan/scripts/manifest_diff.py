@@ -128,9 +128,7 @@ def main() -> None:
     # without this the report's non-ASCII markers raise UnicodeEncodeError and exit 1.
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(
-        description="Diff .copilot/bdd/manifest.json against PageObject files on disk."
-    )
+    parser = argparse.ArgumentParser(description="Diff .copilot/bdd/manifest.json against PageObject files on disk.")
     parser.add_argument(
         "--manifest",
         default=".copilot/bdd/manifest.json",
@@ -154,11 +152,7 @@ def main() -> None:
     profile_folder = load_profile_pageobjects(profile_path)
     folders = (profile_folder,) if profile_folder else ()
 
-    manifest_paths = {
-        e["pageobject_path"]
-        for e in entries
-        if e.get("pageobject_path")
-    }
+    manifest_paths = {e["pageobject_path"] for e in entries if e.get("pageobject_path")}
     declared_paths = manifest_paths | pageobjects_without_route
     disk_pos = find_pageobject_files(root, declared_paths, folders)
     searched = pageobject_folders(root, declared_paths, folders)
@@ -170,10 +164,7 @@ def main() -> None:
     undocumented = sorted(disk_pos - manifest_paths - pageobjects_without_route)
 
     if not stale and not stale_unrouted and not undocumented and not no_folder:
-        print(
-            f"✅  manifest.json is in sync — "
-            f"{len(entries)} entries, {len(disk_pos)} PageObject file(s) on disk."
-        )
+        print(f"✅  manifest.json is in sync — {len(entries)} entries, {len(disk_pos)} PageObject file(s) on disk.")
         if pageobjects_without_route:
             print("  Declared shared/helper PageObjects without dedicated routes:")
             for po_path in sorted(pageobjects_without_route):
@@ -197,14 +188,14 @@ def main() -> None:
     if stale:
         print(f"{'=' * 60}")
         print(f"  STALE MANIFEST ENTRIES ({len(stale)})")
-        print(f"  Path in manifest but not found on disk")
+        print("  Path in manifest but not found on disk")
         print(f"{'=' * 60}")
         for po_path in stale:
             entry = path_to_entry.get(po_path, {})
             print(f"  Feature : {entry.get('feature_id', '(unknown)')}")
             print(f"  URL     : {entry.get('url', '(unknown)')}")
             print(f"  PO path : {po_path}")
-            print(f"  → Action: update path in manifest.json, or run RE-SCAN mode")
+            print("  → Action: update path in manifest.json, or run RE-SCAN mode")
             print()
 
     if stale_unrouted:
@@ -219,11 +210,11 @@ def main() -> None:
     if undocumented:
         print(f"{'=' * 60}")
         print(f"  UNDOCUMENTED PAGE OBJECTS ({len(undocumented)})")
-        print(f"  File on disk but not referenced in manifest.json")
+        print("  File on disk but not referenced in manifest.json")
         print(f"{'=' * 60}")
         for po_path in undocumented:
             print(f"  {po_path}")
-            print(f"  → Action: add an entry to manifest.json, or delete if the file is obsolete")
+            print("  → Action: add an entry to manifest.json, or delete if the file is obsolete")
             print()
 
     sys.exit(1)

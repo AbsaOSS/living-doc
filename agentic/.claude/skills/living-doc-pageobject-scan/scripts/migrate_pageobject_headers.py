@@ -68,8 +68,16 @@ RENAMEABLE = {"type": "surface_type", "owner": "owners"}
 # `surface_type: UI` — the key and the value are both wrong in the old spelling.
 VALUE_FIXES = {("type", "screen"): "UI"}
 CANONICAL_SURFACE_TYPES = {"UI"}
-REQUIRED_KEYS = ("surface_type", "route", "owners", "purpose", "user_stories",
-                 "functionalities", "external_dependencies", "page-object")
+REQUIRED_KEYS = (
+    "surface_type",
+    "route",
+    "owners",
+    "purpose",
+    "user_stories",
+    "functionalities",
+    "external_dependencies",
+    "page-object",
+)
 TAKES_NONE = ("user_stories", "functionalities", "external_dependencies")
 
 
@@ -80,7 +88,7 @@ def _rewrite_key_line(line: str, m: "re.Match", new_key: str, new_value: str) ->
     shorter key would shift the value and leave the block ragged, so the padding absorbs the
     difference. A key too long for the column keeps one space.
     """
-    prefix, old_key, old_value = m.group("prefix"), m.group("key"), m.group("value")
+    prefix, old_value = m.group("prefix"), m.group("value")
     value_column = line.index(old_value) if old_value else len(line.rstrip("\n"))
     head = f"{prefix}{new_key}:"
     pad = max(1, value_column - len(head))
@@ -95,10 +103,10 @@ def header_bounds(lines: list[str]) -> tuple[int, int] | None:
     the canon delimits it; a rule inside the header is an optional end of a block, and the
     last rule ends the header.
     """
-    rules = [i for i, l in enumerate(lines) if RULE_RE.search(l)]
+    rules = [i for i, line in enumerate(lines) if RULE_RE.search(line)]
     if len(rules) < 2:
         return None
-    if not any(TITLE_RE.search(l) for l in lines[rules[0]:rules[-1] + 1]):
+    if not any(TITLE_RE.search(line) for line in lines[rules[0] : rules[-1] + 1]):
         return None
     return rules[0], rules[-1]
 
@@ -130,14 +138,19 @@ def scan_file(path: Path) -> dict:
             # `status: STUB` without a stub-reason carries the only record that the surface is
             # not instrumented. Dropping it silently would lose that, so it needs a human.
             if key == "status" and value.lower() in {"stub", "candidate"} and "stub-reason" not in seen:
-                findings.append({"line": i + 1, "key": key, "value": value,
-                                 "action": "needs-human",
-                                 "detail": f"'{key}: {value}' records that the surface is not "
-                                           "instrumented, and the header has no 'stub-reason:'. "
-                                           "Write 'stub-reason: <why>' first, then remove the status."})
+                findings.append(
+                    {
+                        "line": i + 1,
+                        "key": key,
+                        "value": value,
+                        "action": "needs-human",
+                        "detail": f"'{key}: {value}' records that the surface is not "
+                        "instrumented, and the header has no 'stub-reason:'. "
+                        "Write 'stub-reason: <why>' first, then remove the status.",
+                    }
+                )
                 continue
-            findings.append({"line": i + 1, "key": key, "value": value, "action": "remove",
-                             "detail": REMOVABLE[key]})
+            findings.append({"line": i + 1, "key": key, "value": value, "action": "remove", "detail": REMOVABLE[key]})
             drop.add(i)
         elif key in RENAMEABLE:
             new_key = RENAMEABLE[key]
@@ -145,18 +158,30 @@ def scan_file(path: Path) -> dict:
             detail = f"'{key}:' is '{new_key}:' in the canon"
             if new_value != value:
                 detail += f", and '{value}' is '{new_value}'"
-            findings.append({"line": i + 1, "key": key, "value": value, "action": "rename",
-                             "detail": detail})
+            findings.append({"line": i + 1, "key": key, "value": value, "action": "rename", "detail": detail})
             out[i] = _rewrite_key_line(lines[i], m, new_key, new_value)
             if new_key == "surface_type" and new_value not in CANONICAL_SURFACE_TYPES:
-                findings.append({"line": i + 1, "key": new_key, "value": new_value,
-                                 "action": "needs-human",
-                                 "detail": f"'surface_type: {new_value}' is not canonical — a "
-                                           "PageObject documents a UI surface, so the value is 'UI'"})
+                findings.append(
+                    {
+                        "line": i + 1,
+                        "key": new_key,
+                        "value": new_value,
+                        "action": "needs-human",
+                        "detail": f"'surface_type: {new_value}' is not canonical — a "
+                        "PageObject documents a UI surface, so the value is 'UI'",
+                    }
+                )
         elif key == "feature_dependencies" and value.lower() == "none":
-            findings.append({"line": i + 1, "key": key, "value": value, "action": "needs-human",
-                             "detail": "the field has no 'none' value — omit the key entirely "
-                                       "when the surface calls no documented API Feature"})
+            findings.append(
+                {
+                    "line": i + 1,
+                    "key": key,
+                    "value": value,
+                    "action": "needs-human",
+                    "detail": "the field has no 'none' value — omit the key entirely "
+                    "when the surface calls no documented API Feature",
+                }
+            )
 
     # A stub-reason that survived means the surface is documented but not instrumented; that is
     # the marker, so nothing else is expected. Missing required keys are a separate matter.
@@ -164,10 +189,17 @@ def scan_file(path: Path) -> dict:
     for key in REQUIRED_KEYS:
         if key not in present:
             hint = "takes 'none' when there is nothing to list" if key in TAKES_NONE else "is required"
-            findings.append({"line": start + 1, "key": key, "value": None, "action": "needs-human",
-                             "detail": f"'{key}:' is missing — it {hint}"})
+            findings.append(
+                {
+                    "line": start + 1,
+                    "key": key,
+                    "value": None,
+                    "action": "needs-human",
+                    "detail": f"'{key}:' is missing — it {hint}",
+                }
+            )
 
-    migrated = [l for i, l in enumerate(out) if i not in drop] if findings else None
+    migrated = [line for i, line in enumerate(out) if i not in drop] if findings else None
     return {"file": str(path), "findings": findings, "lines": migrated}
 
 
@@ -202,9 +234,18 @@ def main() -> int:
                 Path(r["file"]).write_text("".join(r["lines"]), encoding="utf-8")
 
     if args.as_json:
-        print(json.dumps({"headers_with_findings": len(results), "safe": safe,
-                          "needs_human": human, "applied": bool(args.fix),
-                          "results": results}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "headers_with_findings": len(results),
+                    "safe": safe,
+                    "needs_human": human,
+                    "applied": bool(args.fix),
+                    "results": results,
+                },
+                indent=2,
+            )
+        )
         return 1 if human else 0
 
     if not results:

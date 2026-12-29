@@ -21,8 +21,7 @@ import sys
 from pathlib import Path
 
 
-def main(bench_dir: str, executor_model: str, grader_model: str,
-         baseline_commit: str = "c6dbcc7") -> None:
+def main(bench_dir: str, executor_model: str, grader_model: str, baseline_commit: str = "c6dbcc7") -> None:
     d = Path(bench_dir)
     bench = json.loads((d / "benchmark.json").read_text(encoding="utf-8"))
 
@@ -59,16 +58,16 @@ def main(bench_dir: str, executor_model: str, grader_model: str,
     (d / "benchmark.json").write_text(json.dumps(bench, indent=2) + "\n", encoding="utf-8")
 
     s = bench["run_summary"]
-    print(f"{bench['metadata']['skill_name']}: "
-          f"with_skill={s.get('with_skill', {}).get('pass_rate', {}).get('mean')} "
-          f"old_skill={s.get('old_skill', {}).get('pass_rate', {}).get('mean')} "
-          f"delta={s.get('delta', {}).get('pass_rate')}")
-
+    print(
+        f"{bench['metadata']['skill_name']}: "
+        f"with_skill={s.get('with_skill', {}).get('pass_rate', {}).get('mean')} "
+        f"old_skill={s.get('old_skill', {}).get('pass_rate', {}).get('mean')} "
+        f"delta={s.get('delta', {}).get('pass_rate')}"
+    )
 
 
 if __name__ == "__main__":
     if len(sys.argv) < 4:
         print(__doc__, file=sys.stderr)
         sys.exit(2)
-    main(sys.argv[1], sys.argv[2], sys.argv[3],
-         sys.argv[4] if len(sys.argv) > 4 else "c6dbcc7")
+    main(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "c6dbcc7")
