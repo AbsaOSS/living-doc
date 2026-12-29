@@ -15,8 +15,8 @@
 #
 
 # The blocking Python quality gates over this repository's own Python (tests/, agentic/scripts/ and the skill
-# scripts). Each job runs the Make target a contributor runs locally; the dependency audit is a separate,
-# non-blocking workflow (python-audit.yml).
+# scripts): `make qa`, as a contributor runs it locally. The integration runner's tests run in examples-check.yml;
+# the dependency audit is a separate, non-blocking, weekly workflow (python-audit.yml).
 name: "Python quality"
 
 on:
@@ -34,8 +34,8 @@ permissions:
   contents: read
 
 jobs:
-  lint:
-    name: Ruff Lint (incl. security and complexity)
+  quality:
+    name: Python quality (make qa)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -56,81 +56,5 @@ jobs:
       - name: Install dependencies
         run: make install
 
-      - name: Lint with Ruff
-        run: make lint
-
-  format-check:
-    name: Ruff Format Check
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-          cache: pip
-          cache-dependency-path: |
-            requirements-dev.txt
-            tests/examples/requirements-examples-check.txt
-            agentic/requirements-agentic-tests.txt
-
-      - name: Install dependencies
-        run: make install
-
-      - name: Check formatting with Ruff
-        run: make format-check
-
-  types:
-    name: Mypy Type Check
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-          cache: pip
-          cache-dependency-path: |
-            requirements-dev.txt
-            tests/examples/requirements-examples-check.txt
-            agentic/requirements-agentic-tests.txt
-
-      - name: Install dependencies
-        run: make install
-
-      - name: Check types with Mypy
-        run: make types
-
-  coverage:
-    name: Unit Tests and Coverage (minimum 80 %)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-          cache: pip
-          cache-dependency-path: |
-            requirements-dev.txt
-            tests/examples/requirements-examples-check.txt
-            agentic/requirements-agentic-tests.txt
-
-      - name: Install dependencies
-        run: make install
-
-      # tests/integration runs in examples-check.yml.
-      - name: Run the unit suites with coverage
-        run: make coverage
+      - name: Lint, format check, types and coverage
+        run: make qa
