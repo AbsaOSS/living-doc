@@ -25,8 +25,9 @@ format: ## Apply Ruff fixes, including import sorting, and format the code
 format-check: ## Check formatting without changing files
 	$(PYTHON) -m ruff format --check .
 
+# --select on the command line switches the rules ignored in pyproject.toml back on, so they are repeated here.
 security: ## Ruff security rules only (flake8-bandit S)
-	$(PYTHON) -m ruff check --select S .
+	$(PYTHON) -m ruff check --select S --ignore S603,S607 .
 
 complexity: ## Ruff complexity rule only (mccabe C90)
 	$(PYTHON) -m ruff check --select C90 .

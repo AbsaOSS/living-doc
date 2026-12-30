@@ -263,7 +263,9 @@ Where the settings are and why:
 - Complexity is capped at the current maximum (40), so no function gets worse; lower it as the big checkers
   are split. Several are well above the usual 10.
 - `S603` and `S607` are off: every subprocess call passes a fixed argument list and starts `git` or `python`
-  by name.
+  by name. `make security` repeats them, because its `--select` overrides the `ignore` in `pyproject.toml`.
+- `make format` and `make format-check` also cover the Python code blocks in Markdown, the skills' examples
+  included. Ruff is pinned, so the result changes only when the pin does.
 - Coverage measures the checkers under `tests/`, not the tests themselves. The skill scripts' tests under
   `agentic/.claude/skills/**/test_*.py` run as scripts in `agentic-tests.yml` and are not part of the
   coverage figure. mypy leaves the skill scripts out: several skills ship a script of the same name.
