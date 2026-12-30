@@ -20,7 +20,7 @@ Not here: the agentic layer's tests, which sit next to each script in `agentic/`
 ## Conventions
 
 - Python files are standalone scripts. Add type hints to new public functions.
-- `make qa` (root `Makefile`, settings in `pyproject.toml`) runs Ruff, mypy and the unit suites with an 80 % coverage floor over `tests/`; `python-quality.yml` runs the same targets. The slow `integration/` tests are outside `make coverage` and run in `examples-check.yml`. `examples/check_collector_stage.py`, `examples/check_toolkit_stage.py` and `testbed/testbed_cases.py` are left out of the figure (`omit` in `pyproject.toml`): only `real-collector.yml` runs them. mypy's scope is `tests/` and `agentic/scripts/`; the checkers import each other by flat name, so `mypy_path` lists their folders.
+- `make qa` (root `Makefile`, settings in `pyproject.toml`) runs Ruff, mypy and the unit suites with an 80 % coverage floor over `tests/`; `python-quality.yml` runs the same targets. The slow `integration/` tests are outside `make coverage` and run in `examples-check.yml`. mypy's scope is `tests/` and `agentic/scripts/`; the checkers import each other by flat name, so `mypy_path` lists their folders.
 - Checkers report problems as data (`examples_check.Finding`: file + rule), never through `logging`.
 - Shell runners need bash 3.2+ (macOS) and run from any directory.
 - CI uses Python 3.14; the collector stages need 3.10 or later.

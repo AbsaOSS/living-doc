@@ -48,14 +48,7 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 source = ["tests"]
-omit = [
-    "*/test_*.py",
-    # Run only by real-collector.yml, in the pinned collector's and toolkit's venvs, over real mined output: no unit
-    # test runs them (tests/CONTEXT.md, "Mining behavior is tested by the collector stages").
-    "tests/examples/check_collector_stage.py",
-    "tests/examples/check_toolkit_stage.py",
-    "tests/testbed/testbed_cases.py",
-]
+omit = ["*/test_*.py"]
 patch = ["subprocess"]
 
 [tool.coverage.report]

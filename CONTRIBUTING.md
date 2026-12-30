@@ -264,10 +264,9 @@ Where the settings are and why:
   are split. Several are well above the usual 10.
 - `S603` and `S607` are off: every subprocess call passes a fixed argument list and starts `git` or `python`
   by name.
-- Coverage measures the checkers under `tests/`, not the tests themselves. Three scripts are left out because only
-  `real-collector.yml` runs them, over real mined output: `check_collector_stage.py`, `check_toolkit_stage.py` and
-  `testbed_cases.py`. The skill scripts' tests under `agentic/.claude/skills/**/test_*.py` run as scripts in
-  `agentic-tests.yml` and are not part of the coverage figure. mypy leaves the skill scripts out: several skills ship a script of the same name.
+- Coverage measures the checkers under `tests/`, not the tests themselves. The skill scripts' tests under
+  `agentic/.claude/skills/**/test_*.py` run as scripts in `agentic-tests.yml` and are not part of the
+  coverage figure. mypy leaves the skill scripts out: several skills ship a script of the same name.
 - The audit is a separate, non-blocking workflow (`python-audit.yml`) on pull requests that change a
   requirements file or the `Makefile`, and every Monday. An advisory describes a dependency, not the pull
   request, so it must not turn every open pull request red.
