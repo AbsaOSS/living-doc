@@ -44,6 +44,7 @@ jobs:
   pip-audit:
     name: pip-audit (non-blocking)
     runs-on: ubuntu-latest
+    continue-on-error: true # a failed checkout or Python setup must not fail the run either
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
