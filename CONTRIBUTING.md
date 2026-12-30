@@ -236,7 +236,8 @@ see [`agentic/CONTRIBUTING.md`](agentic/CONTRIBUTING.md).
 
 The repository's own Python (`tests/`, `agentic/scripts/` and the skill scripts under `agentic/.claude/`) is
 checked by Ruff (lint, format, security `S`, complexity `C90`), mypy and pytest with coverage. Dependencies stay
-on pip. The workflow runs the same Make targets, so a clean `make qa` locally is a clean CI:
+on pip. The workflow runs the same Make targets, so a clean `make qa` locally means a clean
+`python-quality.yml`:
 
 ```shell
 python3 -m venv .venv && . .venv/bin/activate
@@ -254,6 +255,7 @@ make qa        # lint, format-check, types, coverage
 | `make test`, `make coverage` | The pytest suites without and with coverage; `coverage` fails below 80 % |
 | `make test-integration` | The local integration runner's tests; they take minutes and run in `examples-check.yml` |
 | `make audit` | `pip-audit` over the dev dependencies; not part of `qa` |
+| `make audit-skill-lint` | `pip-audit` over the skill-format validator (Python 3.11 or newer); not part of `qa` |
 
 Where the settings are and why:
 
@@ -262,12 +264,13 @@ Where the settings are and why:
   are split. Several are well above the usual 10.
 - `S603` and `S607` are off: every subprocess call passes a fixed argument list and starts `git` or `python`
   by name.
-- Coverage measures the checkers under `tests/`, not the tests themselves. The skill scripts' tests under
-  `agentic/.claude/skills/**/test_*.py` run as scripts in `agentic-tests.yml` and are not part of the
-  coverage figure. mypy leaves the skill scripts out: several skills ship a script of the same name.
+- Coverage measures the checkers under `tests/`, not the tests themselves. Three scripts are left out because only
+  `real-collector.yml` runs them, over real mined output: `check_collector_stage.py`, `check_toolkit_stage.py` and
+  `testbed_cases.py`. The skill scripts' tests under `agentic/.claude/skills/**/test_*.py` run as scripts in
+  `agentic-tests.yml` and are not part of the coverage figure. mypy leaves the skill scripts out: several skills ship a script of the same name.
 - The audit is a separate, non-blocking workflow (`python-audit.yml`) on pull requests that change a
-  requirements file and every Monday. An advisory describes a dependency, not the pull request, so it must not
-  turn every open pull request red.
+  requirements file or the `Makefile`, and every Monday. An advisory describes a dependency, not the pull
+  request, so it must not turn every open pull request red.
 
 ## Target Branches
 

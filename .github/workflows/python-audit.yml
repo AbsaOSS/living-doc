@@ -27,6 +27,7 @@ on:
       - "tests/examples/requirements-examples-check.txt"
       - "agentic/requirements-agentic-tests.txt"
       - "agentic/requirements-skill-lint.txt"
+      - "Makefile"
       - ".github/workflows/python-audit.yml"
   schedule:
     - cron: "0 6 * * 1"
@@ -45,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -56,6 +57,8 @@ jobs:
           cache: pip
           cache-dependency-path: |
             requirements-dev.txt
+            tests/examples/requirements-examples-check.txt
+            agentic/requirements-agentic-tests.txt
             agentic/requirements-skill-lint.txt
 
       - name: Install dependencies
@@ -69,25 +72,27 @@ jobs:
           echo "### pip-audit did not run: installing the dev dependencies failed" >> "$GITHUB_STEP_SUMMARY"
           echo "::warning title=pip-audit::Installing the dev dependencies failed, so the audit did not run."
 
-      - name: Audit the dev dependencies for known vulnerabilities
+      - name: Audit each requirements set for known vulnerabilities
         if: steps.install.outcome == 'success'
         shell: bash # explicit bash enables pipefail, so a failing audit is not hidden by tee
         run: |
-          if { make audit; a=$?; make audit-skill-lint; b=$?; [ "$a" -eq 0 ] && [ "$b" -eq 0 ]; } 2>&1 | tee "$RUNNER_TEMP/audit.txt"; then
-            echo "No known vulnerabilities in the dev dependencies." >> "$GITHUB_STEP_SUMMARY"
-          else
-            if grep -qiE 'found [0-9]+ known vulnerabilit' "$RUNNER_TEMP/audit.txt"; then
-              title="pip-audit found vulnerabilities"
-              msg="Known vulnerabilities in the dev dependencies; see the job summary."
+          # One result per target: a finding in one must not hide that the other could not complete.
+          for target in audit audit-skill-lint; do
+            log="$RUNNER_TEMP/$target.txt"
+            if make "$target" 2>&1 | tee "$log"; then
+              echo "### make $target: no known vulnerabilities" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            if grep -qiE 'found [0-9]+ known vulnerabilit' "$log"; then
+              result="found known vulnerabilities"
             else
-              title="pip-audit could not complete"
-              msg="pip-audit failed before confirming any vulnerability (for example dependency resolution); see the job summary."
+              result="could not complete, so nothing is known about its vulnerabilities"
             fi
             {
-              echo "### $title"
+              echo "### make $target: $result"
               echo '```'
-              cat "$RUNNER_TEMP/audit.txt"
+              cat "$log"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=pip-audit::$msg"
-          fi
+            echo "::warning title=pip-audit::make $target $result; see the job summary."
+          done

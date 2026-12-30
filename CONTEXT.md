@@ -9,7 +9,7 @@ Not here: the collectors, toolkit, generators and utilities. Each lives in its o
 ## Tech stack
 
 - Markdown: most changes are prose under `docs/`.
-- Python: standalone scripts under `tests/` and `agentic/`, not a package. Gates: Ruff (lint with `S` and `C90`, format), mypy over `tests/` and `agentic/scripts/`, and pytest-cov with an 80 % floor over `tests/`, run as `make qa` (`Makefile`, settings in `pyproject.toml`, pins in `requirements-dev.txt`) and by `python-quality.yml`. Dependencies stay on pip; `pip-audit` is the non-blocking `python-audit.yml` and `make audit`, outside `qa`.
+- Python: standalone scripts under `tests/` and `agentic/`, not a package. Gates: Ruff (lint with `S` and `C90`, format), mypy over `tests/` and `agentic/scripts/`, and pytest-cov with an 80 % floor over `tests/`, run as `make qa` (`Makefile`, settings in `pyproject.toml`, pins in `requirements-dev.txt`) and by `python-quality.yml`. Dependencies stay on pip; `pip-audit` is the non-blocking `python-audit.yml`, `make audit` and `make audit-skill-lint`, outside `qa`.
 - Bash: the runners `tests/**/*.sh` and `agentic/scripts/*.sh`.
 - Node: only the PageObject scan CLI, a Playwright runner with a lockfile in `agentic/.claude/skills/living-doc-pageobject-scan/scripts/`; its test runs in CI on Node 22. Nothing else here needs Node ([agentic/CONTEXT.md](agentic/CONTEXT.md)).
 - GitHub Actions, Python 3.14; the agentic script tests also run on 3.10.
@@ -84,7 +84,7 @@ The local integration runner, `bash tests/integration/local-integration.sh [--ch
 ## Key decisions
 
 - The pipeline is AI-free; AI exists only in authoring (`agentic/`). Every checker here is deterministic (principles F6) and reads the network only for pinned inputs ([tests/CONTEXT.md](tests/CONTEXT.md)).
-- No lint, type-check or coverage gate, because the Python is a few standalone scripts with no package.
+- The Python gates block; the dependency audit never does, because an advisory describes a dependency, not the PR.
 - Planning docs stay local and gitignored, so tracked docs carry everything normative.
 
 ## Invariants and gotchas

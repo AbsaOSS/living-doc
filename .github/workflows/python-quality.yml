@@ -15,8 +15,9 @@
 #
 
 # The blocking Python quality gates over this repository's own Python (tests/, agentic/scripts/ and the skill
-# scripts): the four targets of `make qa` as independent jobs, so one failure doesn't hide the others. The integration runner's tests run in examples-check.yml;
-# the dependency audit is a separate, non-blocking, weekly workflow (python-audit.yml).
+# scripts): the four targets of `make qa` as independent jobs, so one failure doesn't hide the others. The
+# integration runner's tests run in examples-check.yml; the dependency audit is a separate, non-blocking workflow
+# (python-audit.yml).
 name: "Python quality"
 
 on:
@@ -43,7 +44,7 @@ jobs:
         target: [ lint, format-check, types, coverage ]
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
