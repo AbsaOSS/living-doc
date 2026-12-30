@@ -67,11 +67,12 @@ jobs:
         continue-on-error: true
         run: make install
 
-      - name: Report a failed install
-        if: steps.install.outcome == 'failure'
+      - name: Report that the audit did not run
+        # failure() covers the checkout and Python setup; a failed install only shows in its outcome.
+        if: failure() || steps.install.outcome == 'failure'
         run: |
-          echo "### pip-audit did not run: installing the dev dependencies failed" >> "$GITHUB_STEP_SUMMARY"
-          echo "::warning title=pip-audit::Installing the dev dependencies failed, so the audit did not run."
+          echo "### pip-audit did not run: the setup or the install of the dev dependencies failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=pip-audit::The setup or the install of the dev dependencies failed, so the audit did not run."
 
       - name: Audit each requirements set for known vulnerabilities
         if: steps.install.outcome == 'success'
