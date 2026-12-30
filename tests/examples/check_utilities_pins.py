@@ -58,8 +58,7 @@ PACKAGE = "living-doc-utilities"
 COMPONENTS = {
     "collector-gh": ("COLLECTOR_GH_REF", "AbsaOSS/living-doc-collector-gh", "requirements.txt"),
     "toolkit": ("TOOLKIT_REF", "AbsaOSS/living-doc-toolkit", "requirements.txt"),
-    "generator-markdown": ("GENERATOR_MARKDOWN_REF", "AbsaOSS/living-doc-generator-markdown",
-                           "requirements.txt"),
+    "generator-markdown": ("GENERATOR_MARKDOWN_REF", "AbsaOSS/living-doc-generator-markdown", "requirements.txt"),
 }
 # Requirements files of this repository's own tools, read from the working tree.
 LOCAL = {
@@ -67,8 +66,10 @@ LOCAL = {
 }
 
 # `name[extras] <op> <version> ; <marker>` - one requirement line, comments already stripped.
-_REQUIREMENT_RE = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*"
-                             r"(?P<spec>[^;]*)")
+_REQUIREMENT_RE = re.compile(
+    r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*"
+    r"(?P<spec>[^;]*)"
+)
 # An exact version, or a release candidate of one: `rcN` as PyPI spells it, or `-RCn`, in any case.
 _EXACT_RE = re.compile(r"^==\s*(?P<release>\d+(?:\.\d+)*)(?:-?[rR][cC](?P<candidate>\d+))?$")
 _FETCH_TIMEOUT_SECONDS = 30
@@ -81,8 +82,8 @@ class PinError(Exception):
 @dataclass
 class Pin:
     component: str
-    source: str             # where the requirements were read from
-    spec: Optional[str]     # the version specifier, e.g. '==0.6.0'; None when nothing is pinned
+    source: str  # where the requirements were read from
+    spec: Optional[str]  # the version specifier, e.g. '==0.6.0'; None when nothing is pinned
 
     def _exact(self) -> Optional[re.Match[str]]:
         return _EXACT_RE.match(self.spec or "")
@@ -115,7 +116,7 @@ def utilities_spec(requirements: str) -> Optional[str]:
     for line in requirements.splitlines():
         text = line.split("#", 1)[0].strip()
         if not text or text.startswith("-"):
-            continue        # an option line (-r, -e, --index-url, ...) pins nothing here
+            continue  # an option line (-r, -e, --index-url, ...) pins nothing here
         m = _REQUIREMENT_RE.match(text)
         if m and _canonical(m.group("name")) == PACKAGE:
             return re.sub(r"\s+", "", m.group("spec"))
@@ -153,8 +154,7 @@ def _read_local(path: Path) -> str:
         raise PinError(f"cannot read {path}: {exc}") from exc
 
 
-def collect(pins_file: Path, overrides: dict[str, Path],
-            fetcher: Callable[[str], str] = fetch) -> list[Pin]:
+def collect(pins_file: Path, overrides: dict[str, Path], fetcher: Callable[[str], str] = fetch) -> list[Pin]:
     """Each component's pin, in table order: the pinned components first, then the local tools."""
     result: list[Pin] = []
     refs = read_pins_file(pins_file) if set(COMPONENTS) - set(overrides) else {}
@@ -167,8 +167,7 @@ def collect(pins_file: Path, overrides: dict[str, Path],
         if not ref:
             raise PinError(f"{pins_file.name} sets no {key}")
         url = f"https://raw.githubusercontent.com/{repository}/{ref}/{requirements}"
-        result.append(Pin(component, f"{repository}@{ref[:12]} {requirements}",
-                          utilities_spec(fetcher(url))))
+        result.append(Pin(component, f"{repository}@{ref[:12]} {requirements}", utilities_spec(fetcher(url))))
     for component, relative in LOCAL.items():
         path = overrides.get(component, REPO_ROOT / relative)
         source = relative if component not in overrides else path.as_posix()
@@ -185,8 +184,9 @@ def findings(pins: list[Pin]) -> list[str]:
         elif pin.version is None:
             out.append(f"{pin.component} pins {PACKAGE}{pin.spec}, not one exact '==' version")
         elif pin.candidate:
-            out.append(f"{pin.component} pins the release candidate {PACKAGE} {pin.version}; "
-                       "a gate needs a final version")
+            out.append(
+                f"{pin.component} pins the release candidate {PACKAGE} {pin.version}; a gate needs a final version"
+            )
     minors = {pin.minor for pin in pins if pin.minor is not None}
     if len(minors) > 1:
         pinned = ", ".join(f"{pin.component} {pin.version}" for pin in pins if pin.version)
@@ -203,11 +203,15 @@ def table(pins: list[Pin]) -> list[str]:
 
 def main(argv: Optional[list[str]] = None, fetcher: Callable[[str], str] = fetch) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--strict", action="store_true",
-                        help="fail (exit 1) on any warning - for the release go/no-go")
-    parser.add_argument("--requirements", action="append", default=[], metavar="COMPONENT=PATH",
-                        help="read COMPONENT's requirements from a local file instead "
-                             f"(components: {', '.join([*COMPONENTS, *LOCAL])})")
+    parser.add_argument("--strict", action="store_true", help="fail (exit 1) on any warning - for the release go/no-go")
+    parser.add_argument(
+        "--requirements",
+        action="append",
+        default=[],
+        metavar="COMPONENT=PATH",
+        help="read COMPONENT's requirements from a local file instead "
+        f"(components: {', '.join([*COMPONENTS, *LOCAL])})",
+    )
     parser.add_argument("--pins", type=Path, default=PINS_FILE, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
@@ -215,8 +219,10 @@ def main(argv: Optional[list[str]] = None, fetcher: Callable[[str], str] = fetch
     for item in args.requirements:
         component, sep, path = item.partition("=")
         if not sep or component not in {*COMPONENTS, *LOCAL} or not path:
-            parser.error(f"--requirements expects COMPONENT=PATH with COMPONENT one of "
-                         f"{', '.join([*COMPONENTS, *LOCAL])}; got {item!r}")
+            parser.error(
+                f"--requirements expects COMPONENT=PATH with COMPONENT one of "
+                f"{', '.join([*COMPONENTS, *LOCAL])}; got {item!r}"
+            )
         overrides[component] = Path(path)
 
     try:

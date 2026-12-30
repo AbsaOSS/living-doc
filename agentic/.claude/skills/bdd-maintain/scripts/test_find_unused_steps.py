@@ -7,6 +7,7 @@ from .feature files, never from other step files or PageObjects), so this covers
 core matching logic instead: placeholder conversion, unused detection, and multi-line
 patterns — the parts with no prior test coverage at all.
 """
+
 __test__ = False  # pytest: ignore this helper script
 
 import sys
@@ -29,9 +30,7 @@ def test_used_step_definition_not_flagged_unused():
             encoding="utf-8",
         )
         (features_dir / "login.feature").write_text(
-            "Feature: Login\n"
-            "  Scenario: Visit login\n"
-            "    Given the user is on the login page\n",
+            "Feature: Login\n  Scenario: Visit login\n    Given the user is on the login page\n",
             encoding="utf-8",
         )
 
@@ -55,9 +54,7 @@ def test_unused_step_definition_flagged():
             encoding="utf-8",
         )
         (features_dir / "login.feature").write_text(
-            "Feature: Login\n"
-            "  Scenario: Visit login\n"
-            "    Given something unrelated\n",
+            "Feature: Login\n  Scenario: Visit login\n    Given something unrelated\n",
             encoding="utf-8",
         )
 
@@ -89,5 +86,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

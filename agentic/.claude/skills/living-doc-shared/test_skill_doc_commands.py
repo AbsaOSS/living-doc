@@ -21,6 +21,7 @@ relative to the skill directory in a checkout and after an install.
 No eval assertion can cover this — it is a fact about the text, not about a model's answer —
 so it is checked here instead.
 """
+
 __test__ = False  # pytest: ignore this helper script
 
 import re
@@ -76,9 +77,7 @@ def test_sibling_script_paths_exist():
                 checked += 1
                 target = SKILLS_DIR / m.group(1) / "scripts" / m.group(2)
                 if not target.is_file():
-                    missing.append(
-                        f"{doc.parent.name}/SKILL.md:{line_no}: ../{m.group(1)}/scripts/{m.group(2)}"
-                    )
+                    missing.append(f"{doc.parent.name}/SKILL.md:{line_no}: ../{m.group(1)}/scripts/{m.group(2)}")
     assert not missing, "documented sibling script does not exist:\n  " + "\n  ".join(missing)
     print(f"✓ All {checked} sibling-skill script reference(s) resolve")
 
@@ -93,8 +92,7 @@ def test_skill_with_commands_states_the_path_convention():
         if "Script paths are relative to this skill" not in text:
             silent.append(doc.parent.name)
     assert not silent, (
-        "skill documents a script path but never says it is relative to the skill's own "
-        "directory: " + ", ".join(silent)
+        "skill documents a script path but never says it is relative to the skill's own directory: " + ", ".join(silent)
     )
     print("✓ Every skill documenting a script states the path convention")
 
@@ -112,6 +110,7 @@ def test_no_flag_documented_that_the_script_rejects():
     neither the script nor a resolvable delegate declares any argument, the script is skipped
     rather than guessed at — a check that cannot see the parser must not invent a verdict.
     """
+
     def accepted_flags(script: Path) -> set[str] | None:
         text = script.read_text()
         flags = set(re.findall(r"add_argument\(\s*[\"'](--[a-z0-9-]+)", text))
@@ -128,9 +127,7 @@ def test_no_flag_documented_that_the_script_rejects():
     offenders, skipped = [], set()
     for doc in _skill_docs():
         text = doc.read_text()
-        for m in re.finditer(
-            r"(?:\.\./([a-z0-9-]+)/)?scripts/([a-z0-9_]+\.py)((?:[^\n`]|\\\n)*)", text
-        ):
+        for m in re.finditer(r"(?:\.\./([a-z0-9-]+)/)?scripts/([a-z0-9_]+\.py)((?:[^\n`]|\\\n)*)", text):
             skill_dir = SKILLS_DIR / (m.group(1) or doc.parent.name)
             script = skill_dir / "scripts" / m.group(2)
             if not script.is_file():
@@ -142,8 +139,8 @@ def test_no_flag_documented_that_the_script_rejects():
             for flag in set(re.findall(r"(--[a-z][a-z0-9-]+)", m.group(3))):
                 if flag not in accepted:
                     offenders.append(f"{doc.parent.name}/SKILL.md: {m.group(2)} {flag}")
-    assert not offenders, (
-        "documented flag that the script's parser does not accept:\n  " + "\n  ".join(sorted(set(offenders)))
+    assert not offenders, "documented flag that the script's parser does not accept:\n  " + "\n  ".join(
+        sorted(set(offenders))
     )
     note = f" ({len(skipped)} script(s) skipped: no visible parser)" if skipped else ""
     print(f"✓ No SKILL.md documents a flag its script rejects{note}")
@@ -183,5 +180,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

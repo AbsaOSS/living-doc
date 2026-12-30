@@ -128,9 +128,7 @@ def collect_covered_ac_ids(features_dir: Path) -> dict[str, dict[str, object]]:
     return covered
 
 
-def ac_coverage_state(
-    declared: list[str], entry: dict[str, object] | None
-) -> tuple[str, list[str]]:
+def ac_coverage_state(declared: list[str], entry: dict[str, object] | None) -> tuple[str, list[str]]:
     """An AC's coverage state and the values still missing.
 
     Three states, the coverage matrix's own (living-doc-document-types.md): `covered`,
@@ -179,7 +177,7 @@ def normalise_ac_id(us_id: str, raw_id: str) -> str:
     if raw.startswith("AC:") or raw.startswith("ac:"):
         raw = raw[3:]
     raw = raw.upper()
-    
+
     # Full AC ID format: canonicalize it. canonicalize_ac_id() only normalises US|FUNC
     # (the canonical AC-parent grammar) and returns anything else — e.g. a stray
     # FEAT-prefixed catalog entry — unchanged; such an entry can never have a matching
@@ -187,7 +185,7 @@ def normalise_ac_id(us_id: str, raw_id: str) -> str:
     # coverage gap rather than being silently accepted.
     if re.match(r"^(US|FEAT|FUNC)-(?:\d+|[a-z0-9]+(?:-[a-z0-9]+)*)-\d{2}$", raw, re.IGNORECASE):
         return canonicalize_ac_id(raw)
-    
+
     # Stored as just the suffix: '01' → 'US-001-01' (with parent ID canonicalized)
     if re.match(r"^\d{2}$", raw):
         # Extract parent type and ID from us_id, then canonicalize the numeric part
@@ -200,7 +198,7 @@ def normalise_ac_id(us_id: str, raw_id: str) -> str:
         else:
             # us_id doesn't have the expected format, just use it as-is
             return f"{us_id.upper()}-{raw}"
-    
+
     return raw
 
 
@@ -282,12 +280,12 @@ def main(living_doc_dir: str, features_dir: str) -> None:
                 if missing and declared:
                     print(f"       ↳ NOT COVERED — add scenarios for: {', '.join(missing)}")
                 else:
-                    print(f"       ↳ NOT COVERED — add to scenario generation queue")
+                    print("       ↳ NOT COVERED — add to scenario generation queue")
 
     pct = (total_covered * 100 // total_active) if total_active else 0
 
     print(f"\n{'=' * 60}")
-    print(f"  COVERAGE SUMMARY")
+    print("  COVERAGE SUMMARY")
     print(f"{'=' * 60}")
     print(f"  ACTIVE / IN_REVIEW ACs : {total_active}")
     print(f"  Covered by scenarios                : {total_covered}  ({pct}%)")

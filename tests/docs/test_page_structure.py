@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import pytest
 import yaml
-
 from pages import (
     ANCHOR_PAGES,
     CARD_MAX_LINES,

@@ -160,7 +160,9 @@ def findings(page: Page, open_issues: set[tuple[str, int]], state_of: Callable[[
             state = state_of(*key)
             found.append(
                 f"{row.ref}: row whose issue "
-                + {"closed": "is closed", "open": "is no longer labelled tech debt or epic"}.get(state, "does not exist")
+                + {"closed": "is closed", "open": "is no longer labelled tech debt or epic"}.get(
+                    state, "does not exist"
+                )
             )
     found += [
         f"{repository}#{number}: open tech-debt or epic issue without a row"

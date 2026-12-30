@@ -8,6 +8,7 @@ Covers Authoring formats' "Common mistakes" table: `status:` and `deprecated_at:
 keys that stay are left alone, `feature_dependencies: none` and a missing required key are
 reported for a human, and a header already at the canon reports nothing.
 """
+
 __test__ = False  # pytest: ignore this helper script
 
 import sys
@@ -108,7 +109,9 @@ def test_value_column_is_preserved():
     columns = {
         line.index(line.split(":", 1)[1].strip())
         for line in migrated.splitlines()
-        if ":" in line and line.strip().startswith("*") and line.split(":", 1)[1].strip()
+        if ":" in line
+        and line.strip().startswith("*")
+        and line.split(":", 1)[1].strip()
         and not line.strip().startswith("* LIVING DOC")
     }
     assert len(columns) == 1, f"values should share one column, got {sorted(columns)}"
@@ -134,8 +137,8 @@ def test_stub_status_without_reason_needs_a_human():
 def test_stub_status_with_reason_is_removed():
     """With `stub-reason:` already written, the status carries nothing and can go."""
     text = CANONICAL.replace(
-        " * route:",
-        " * stub-reason:           No test-id attributes yet.\n * status:                STUB\n * route:")
+        " * route:", " * stub-reason:           No test-id attributes yet.\n * status:                STUB\n * route:"
+    )
     result = _scan(text)
     assert _actions(result, "status") == ["remove"], result["findings"]
     print("✓ status: STUB alongside a stub-reason: is removed")
@@ -185,5 +188,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

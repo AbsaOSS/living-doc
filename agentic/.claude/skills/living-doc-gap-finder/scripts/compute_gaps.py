@@ -28,7 +28,7 @@ import argparse
 import json
 import sys
 from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 
 # Gap type → (sort priority, severity label)
@@ -143,8 +143,7 @@ def compute_gaps(snapshot: dict) -> list[dict]:
             add_gap(
                 "PARTIALLY_TESTED_AC",
                 ac_id,
-                f"AC '{ac_id}' has no scenario for every declared value{figure}: "
-                f"{', '.join(missing)}",
+                f"AC '{ac_id}' has no scenario for every declared value{figure}: {', '.join(missing)}",
                 "Generate one scenario per missing value with "
                 "living-doc-scenario-creator, each tagged "
                 f"@{ac_id}/<name>:<value> with the AC's own variant name",
@@ -153,8 +152,7 @@ def compute_gaps(snapshot: dict) -> list[dict]:
             add_gap(
                 "UNTESTED_AC",
                 ac_id,
-                f"AC '{ac_id}' has no linked test{figure}"
-                + (f": {', '.join(missing)}" if missing else ""),
+                f"AC '{ac_id}' has no linked test{figure}" + (f": {', '.join(missing)}" if missing else ""),
                 "Generate a BDD scenario using living-doc-scenario-creator, "
                 "or add a unit/integration test and link it to this AC",
             )
@@ -162,10 +160,7 @@ def compute_gaps(snapshot: dict) -> list[dict]:
     # ── Gap 2 — UNDOCUMENTED_SURFACE ──────────────────────────────────────────
     for surface in ui_screens + api_endpoints:
         surface_lower = surface.lower().lstrip("/")
-        matched = any(
-            surface_lower in token or token in surface_lower
-            for token in documented_surface_tokens
-        )
+        matched = any(surface_lower in token or token in surface_lower for token in documented_surface_tokens)
         if not matched:
             add_gap(
                 "UNDOCUMENTED_SURFACE",
@@ -269,7 +264,6 @@ def compute_gaps(snapshot: dict) -> list[dict]:
     return gaps
 
 
-
 # ── AC variants: coverage per declared value ─────────────────────────────────────────
 # An AC that declares variants is `covered` only when every declared value has a scenario,
 # `not_covered` when none has, `partially_covered` otherwise — the coverage matrix's three
@@ -361,9 +355,7 @@ def coverage_stats(snapshot: dict, gaps: list[dict]) -> dict:
         # Decimal with ROUND_HALF_UP: Python's round() is banker's rounding, which would
         # turn 16.25 into 16.2 where the decision says 16.3.
         pct = float(
-            (Decimal(exact.numerator) / Decimal(exact.denominator)).quantize(
-                Decimal("0.1"), rounding=ROUND_HALF_UP
-            )
+            (Decimal(exact.numerator) / Decimal(exact.denominator)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
         )
     return {
         "total_acs": counted,
@@ -398,10 +390,7 @@ def print_summary(report: dict) -> None:
     cov = report["documentation_coverage"]
     summ = report["summary"]
     print(f"\n=== Living Doc Gap Report — {report['generated_at']} ===")
-    print(
-        f"Coverage: {cov['covered_acs']}/{cov['total_acs']} ACs covered "
-        f"({cov['coverage_percentage']}%)"
-    )
+    print(f"Coverage: {cov['covered_acs']}/{cov['total_acs']} ACs covered ({cov['coverage_percentage']}%)")
     print(
         f"Gaps: {summ['total_gaps']} total  |  "
         f"{summ['blockers']} Blocker  |  "
@@ -419,16 +408,10 @@ def main() -> None:
     # without this the report's non-ASCII markers raise UnicodeEncodeError and exit 1.
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(
-        description="Compute living doc gaps from a catalog snapshot."
-    )
+    parser = argparse.ArgumentParser(description="Compute living doc gaps from a catalog snapshot.")
     parser.add_argument("snapshot", help="Path to catalog-snapshot.json")
-    parser.add_argument(
-        "--output", "-o", help="Write JSON gap report to this file (default: stdout)"
-    )
-    parser.add_argument(
-        "--summary", "-s", action="store_true", help="Print human-readable summary"
-    )
+    parser.add_argument("--output", "-o", help="Write JSON gap report to this file (default: stdout)")
+    parser.add_argument("--summary", "-s", action="store_true", help="Print human-readable summary")
     args = parser.parse_args()
 
     snapshot = load_snapshot(args.snapshot)

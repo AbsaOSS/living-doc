@@ -259,7 +259,7 @@ For each generated scenario step:
    # Case A — PageObject method exists
    # PageObject candidate: CheckoutPage (FEAT-<id>)
    # Suggested step file: tests/steps/checkout_steps.py
-   @when('the customer confirms the order')
+   @when("the customer confirms the order")
    def step_confirm_order(context):
        context.checkout_page.confirm_order()
    ```

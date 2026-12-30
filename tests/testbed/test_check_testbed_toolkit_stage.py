@@ -46,8 +46,10 @@ MATRICES = ("inner", "release")
 # scenarios are skipped. The fixture skips a criterion's only scenario, one with no declared values that links nothing
 # else, as tests/integration/test_local_integration.py's does.
 SKIPPED_AC = "FUNC-009-02"
-SKIPPED_SCENARIO_ID = ("AbsaOSS/living-doc-testbed/projects/core/tests/e2e/features/liv_doc_func/"
-                       "func-009-loan-list-states.feature/member-without-loans-sees-the-empty-state")
+SKIPPED_SCENARIO_ID = (
+    "AbsaOSS/living-doc-testbed/projects/core/tests/e2e/features/liv_doc_func/"
+    "func-009-loan-list-states.feature/member-without-loans-sees-the-empty-state"
+)
 
 
 @pytest.fixture
@@ -77,8 +79,13 @@ def _matrix(root: Path, view: str) -> Path:
 def criterion(root: Path, state: str) -> str:
     """The first criterion of ``doc-source`` in ``state``."""
     doc_source = _json(root / "collector-gh" / "doc-source" / "doc-source.json")
-    return next(ac["id"] for kind in ("user_stories", "functionalities") for entity in doc_source[kind]
-                for ac in entity["acceptance_criteria"] if ac["state"] == state)
+    return next(
+        ac["id"]
+        for kind in ("user_stories", "functionalities")
+        for entity in doc_source[kind]
+        for ac in entity["acceptance_criteria"]
+        if ac["state"] == state
+    )
 
 
 def link(root: Path, scenario: int, ac_id: str, aspect: str | None = None) -> str:
@@ -93,9 +100,15 @@ def warn(root: Path, code: str, ac_id: str, scenario_id: str, views: tuple[str, 
     """Adds the warning the toolkit writes for a link from ``scenario_id`` to ``ac_id`` to the views' matrices."""
     for view in views:
         data = _json(_matrix(root, view))
-        data["warnings"].append({"code": code, "message": f"Scenario {scenario_id!r} links {ac_id!r}.",
-                                 "context": f"scenario_id={scenario_id!r}", "entity_id": ac_id.rsplit("-", 1)[0],
-                                 "ac_id": ac_id})
+        data["warnings"].append(
+            {
+                "code": code,
+                "message": f"Scenario {scenario_id!r} links {ac_id!r}.",
+                "context": f"scenario_id={scenario_id!r}",
+                "entity_id": ac_id.rsplit("-", 1)[0],
+                "ac_id": ac_id,
+            }
+        )
         by_code = data["metadata"]["stats"]["cardinality"]["warnings_by_code"]
         by_code[code] = by_code.get(code, 0) + 1
         _write(_matrix(root, view), data)
@@ -128,8 +141,18 @@ def skip_scenario(root: Path) -> None:
 
 def check(root: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(CHECK), "--runner", str(root), str(root / "collector-gh" / "doc-source" / "doc-source.json"),
-         str(_ui_tests(root))], capture_output=True, text=True, encoding="utf-8")
+        [
+            sys.executable,
+            str(CHECK),
+            "--runner",
+            str(root),
+            str(root / "collector-gh" / "doc-source" / "doc-source.json"),
+            str(_ui_tests(root)),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
 
 
 def test_the_output_with_no_link_to_a_planned_or_in_review_criterion_passes(root: Path) -> None:
@@ -138,8 +161,9 @@ def test_the_output_with_no_link_to_a_planned_or_in_review_criterion_passes(root
     assert result.returncode == 0, result.stdout
 
 
-@pytest.mark.parametrize(("state", "code"), [("planned", "PLANNED_AC_HAS_TESTS"),
-                                             ("in_review", "IN_REVIEW_AC_HAS_TESTS")])
+@pytest.mark.parametrize(
+    ("state", "code"), [("planned", "PLANNED_AC_HAS_TESTS"), ("in_review", "IN_REVIEW_AC_HAS_TESTS")]
+)
 def test_a_link_to_a_criterion_the_matrix_does_not_count_expects_its_warning(root: Path, state: str, code: str) -> None:
     ac_id = criterion(root, state)
     warn(root, code, ac_id, link(root, 0, ac_id))
@@ -229,14 +253,19 @@ def test_a_skipped_scenario_without_its_warning_fails(root: Path) -> None:
     result = check(root)
 
     assert result.returncode == 1
-    assert (f"SKIPPED_SCENARIO for AC:{SKIPPED_AC} (scenario_id={SKIPPED_SCENARIO_ID!r}) reported 0 time(s), "
-            "expected once: the scenario is tagged @skip") in result.stdout
+    assert (
+        f"SKIPPED_SCENARIO for AC:{SKIPPED_AC} (scenario_id={SKIPPED_SCENARIO_ID!r}) reported 0 time(s), "
+        "expected once: the scenario is tagged @skip"
+    ) in result.stdout
 
 
 def test_a_skipped_scenario_linking_a_planned_criterion_expects_the_planned_warning(root: Path) -> None:
     ac_id = criterion(root, "planned")
-    index = next(index for index, scenario in enumerate(_json(_ui_tests(root))["scenarios"])
-                 if scenario["scenario_id"] == SKIPPED_SCENARIO_ID)
+    index = next(
+        index
+        for index, scenario in enumerate(_json(_ui_tests(root))["scenarios"])
+        if scenario["scenario_id"] == SKIPPED_SCENARIO_ID
+    )
     warn(root, "PLANNED_AC_HAS_TESTS", ac_id, link(root, index, ac_id))
 
     result = check(root)

@@ -67,14 +67,31 @@ def core(tmp_path: Path, declaration: str, tag: str = "@AC:US-001-01") -> subpro
     story = STORY.format(declaration=declaration, tag=tag)
     (checkout / "features" / "us" / "us-001-borrow-a-book.feature").write_text(story, encoding="utf-8")
     return subprocess.run(
-        [sys.executable, str(CHECK), "core", str(tmp_path / "output"), str(checkout), "--us", "features/us",
-         "--func", "features/func", "--pages", "pages", "--scenarios", "features"],
-        capture_output=True, text=True, encoding="utf-8")
+        [
+            sys.executable,
+            str(CHECK),
+            "core",
+            str(tmp_path / "output"),
+            str(checkout),
+            "--us",
+            "features/us",
+            "--func",
+            "features/func",
+            "--pages",
+            "pages",
+            "--scenarios",
+            "features",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
 
 
 @pytest.mark.parametrize("declaration", ["(v1.2.0 - planned)", "(planned)", "(v1.1.0 - in_review)"])
-def test_a_scenario_that_links_a_planned_or_in_review_criterion_meets_the_floor(tmp_path: Path,
-                                                                               declaration: str) -> None:
+def test_a_scenario_that_links_a_planned_or_in_review_criterion_meets_the_floor(
+    tmp_path: Path, declaration: str
+) -> None:
     result = core(tmp_path, declaration)
 
     assert "nothing to assert: the checkout has no Feature" in result.stdout, result.stdout + result.stderr

@@ -185,9 +185,11 @@ print("  OK: the stand-in collector check")
 SHA = "0123456789abcdef0123456789abcdef01234567"
 TAG = "v9.9.9"
 # What a run falls back to when its configuration names no ref: full SHAs, which the runner accepts without a remote.
-TEST_PINS = ("COLLECTOR_GH_REF=1111111111111111111111111111111111111111\n"
-             "TOOLKIT_REF=2222222222222222222222222222222222222222\n"
-             "GENERATOR_MARKDOWN_REF=3333333333333333333333333333333333333333\n")
+TEST_PINS = (
+    "COLLECTOR_GH_REF=1111111111111111111111111111111111111111\n"
+    "TOOLKIT_REF=2222222222222222222222222222222222222222\n"
+    "GENERATOR_MARKDOWN_REF=3333333333333333333333333333333333333333\n"
+)
 COMPONENTS = ("living-doc-collector-gh", "living-doc-toolkit", "living-doc-generator-markdown")
 DOCUMENTS = ("technical-project", "ui-test-catalog", "coverage-matrix")
 
@@ -215,10 +217,17 @@ def invoke(tmp_path: Path, **env: str) -> tuple[subprocess.CompletedProcess[str]
     """Run the installed runner with ``env`` added; its result, and every git command it started."""
     calls = tmp_path / "git-calls.txt"
     calls.unlink(missing_ok=True)
+    assert BASH is not None  # the module is skipped when bash is missing
     path = f"{tmp_path / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}"
-    result = subprocess.run([BASH, str(tmp_path / "tests" / "integration" / RUNNER.name)], cwd=tmp_path,
-                            env={**os.environ, "PATH": path, **env}, capture_output=True, text=True, timeout=120,
-                            check=False)
+    result = subprocess.run(
+        [BASH, str(tmp_path / "tests" / "integration" / RUNNER.name)],
+        cwd=tmp_path,
+        env={**os.environ, "PATH": path, **env},
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
     return result, calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
 
 
@@ -228,8 +237,9 @@ def run(tmp_path: Path, config: str) -> tuple[subprocess.CompletedProcess[str], 
     return invoke(tmp_path)
 
 
-def install_chain(tmp_path: Path, config: str, tag: str = TAG, requirements: Path = CHECKER_REQUIREMENTS,
-                  skipped: bool = True) -> Path:
+def install_chain(
+    tmp_path: Path, config: str, tag: str = TAG, requirements: Path = CHECKER_REQUIREMENTS, skipped: bool = True
+) -> Path:
     """The runner over ``config`` with the chain's ``git`` and stand-ins, its remote knowing ``tag``, each clone's
     ``requirements.txt`` a copy of ``requirements``, and the verdict's two checks; the folder the stand-ins record in.
     What the stand-in components write is under ``tmp_path/fixture``: the run's outputs, with ``SKIPPED_AC``'s only
@@ -237,29 +247,44 @@ def install_chain(tmp_path: Path, config: str, tag: str = TAG, requirements: Pat
     record = tmp_path / "record"
     record.mkdir()
     fixture = tmp_path / "fixture"
-    shutil.copytree(RUN_OUTPUT, fixture, ignore=shutil.ignore_patterns("local-integration.log", "env.local",
-                                                                       "pin-report.txt"))
+    shutil.copytree(
+        RUN_OUTPUT, fixture, ignore=shutil.ignore_patterns("local-integration.log", "env.local", "pin-report.txt")
+    )
     if skipped:
         skip_scenario(fixture)
     stub = tmp_path / "stub-local-integration.sh"
-    stub.write_text(STUB_COMPONENT.format(record=record.as_posix(), fixture=fixture.as_posix(),
-                                          python=python_setting()), encoding="utf-8", newline="\n")
-    install(tmp_path, config, CHAIN_GIT.format(calls=(tmp_path / "git-calls.txt").as_posix(), tag=tag,
-                                               stub=stub.as_posix(), requirements=requirements.as_posix(),
-                                               sha=SHA))
+    stub.write_text(
+        STUB_COMPONENT.format(record=record.as_posix(), fixture=fixture.as_posix(), python=python_setting()),
+        encoding="utf-8",
+        newline="\n",
+    )
+    install(
+        tmp_path,
+        config,
+        CHAIN_GIT.format(
+            calls=(tmp_path / "git-calls.txt").as_posix(),
+            tag=tag,
+            stub=stub.as_posix(),
+            requirements=requirements.as_posix(),
+            sha=SHA,
+        ),
+    )
     checks = tmp_path / "tests" / "testbed"
     checks.mkdir(parents=True)
     shutil.copy(TOOLKIT_CHECK, checks / TOOLKIT_CHECK.name)
     (checks / "check_testbed_stage.py").write_text(
-        STAND_IN_COLLECTOR_CHECK.format(calls=(record / "collector-check.txt").as_posix()), encoding="utf-8")
+        STAND_IN_COLLECTOR_CHECK.format(calls=(record / "collector-check.txt").as_posix()), encoding="utf-8"
+    )
     return record
 
 
 # The fixture's `core` skips no scenario, and today's `core` does: the testbed's `@skip` on FUNC-009-03's only scenario.
 # The fixture skips a criterion's only scenario the same way, one with no declared values that links nothing else.
 SKIPPED_AC = "FUNC-009-02"
-SKIPPED_SCENARIO_ID = ("AbsaOSS/living-doc-testbed/projects/core/tests/e2e/features/liv_doc_func/"
-                       "func-009-loan-list-states.feature/member-without-loans-sees-the-empty-state")
+SKIPPED_SCENARIO_ID = (
+    "AbsaOSS/living-doc-testbed/projects/core/tests/e2e/features/liv_doc_func/"
+    "func-009-loan-list-states.feature/member-without-loans-sees-the-empty-state"
+)
 
 
 def skip_scenario(fixture: Path) -> None:
@@ -286,17 +311,26 @@ def skip_scenario(fixture: Path) -> None:
                     row.update(status="not_covered", scenario_ids=[])
             entity["summary"] = summary(entity["acceptance_criteria"])
         data["summary"] = summary([row for entity in data["entities"] for row in entity["acceptance_criteria"]])
-        data["warnings"].append({"code": "SKIPPED_SCENARIO", "message": "planted by the test",
-                                 "context": f"scenario_id={SKIPPED_SCENARIO_ID!r}",
-                                 "entity_id": SKIPPED_AC.rsplit("-", 1)[0], "ac_id": SKIPPED_AC})
+        data["warnings"].append(
+            {
+                "code": "SKIPPED_SCENARIO",
+                "message": "planted by the test",
+                "context": f"scenario_id={SKIPPED_SCENARIO_ID!r}",
+                "entity_id": SKIPPED_AC.rsplit("-", 1)[0],
+                "ac_id": SKIPPED_AC,
+            }
+        )
         data["metadata"]["stats"]["cardinality"]["warnings_by_code"]["SKIPPED_SCENARIO"] = 1
         matrix.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
 def settings(path: Path) -> dict[str, str]:
     """The KEY=value lines of an `.env.local` the runner wrote."""
-    return dict(line.split("=", 1) for line in path.read_text(encoding="utf-8").splitlines()
-                if line and not line.startswith("#"))
+    return dict(
+        line.split("=", 1)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line and not line.startswith("#")
+    )
 
 
 def settings_of_the_testbed_stage() -> dict[str, str]:
@@ -315,15 +349,22 @@ def settings_of_the_testbed_stage() -> dict[str, str]:
 
 
 # The stand-ins' calls of a whole run, `<clone> <--check or run> <OUT_DIR's name>`: each step's --check, then its run.
-FULL_CHAIN = [f"{clone} {mode} {folder}"
-              for clone, folder in (("living-doc-collector-gh", "run"),
-                                    ("living-doc-toolkit", "inner"), ("living-doc-generator-markdown", "inner"),
-                                    ("living-doc-toolkit", "release"), ("living-doc-generator-markdown", "release"))
-              for mode in ("--check", "run")]
+FULL_CHAIN = [
+    f"{clone} {mode} {folder}"
+    for clone, folder in (
+        ("living-doc-collector-gh", "run"),
+        ("living-doc-toolkit", "inner"),
+        ("living-doc-generator-markdown", "inner"),
+        ("living-doc-toolkit", "release"),
+        ("living-doc-generator-markdown", "release"),
+    )
+    for mode in ("--check", "run")
+]
 
 
-def assert_refused(tmp_path: Path, result: subprocess.CompletedProcess[str], git_calls: list[str],
-                   *expected: str) -> None:
+def assert_refused(
+    tmp_path: Path, result: subprocess.CompletedProcess[str], git_calls: list[str], *expected: str
+) -> None:
     """Non-zero, one line naming the problem, and nothing cloned or written."""
     assert result.returncode != 0
     assert result.stdout == ""
@@ -347,15 +388,19 @@ def test_an_unknown_key_is_refused_by_its_line_number(tmp_path: Path) -> None:
     assert git_calls == []
 
 
-@pytest.mark.parametrize("key, ref", [
-    ("COLLECTOR_GH_REF", "93faed7"),
-    ("TOOLKIT_REF", "master"),
-    ("GENERATOR_MARKDOWN_REF", "e6b1c2d6525fe5fb9ee8418f29672c902831134"),
-    ("TESTBED_REF", "master"),
-])
+@pytest.mark.parametrize(
+    "key, ref",
+    [
+        ("COLLECTOR_GH_REF", "93faed7"),
+        ("TOOLKIT_REF", "master"),
+        ("GENERATOR_MARKDOWN_REF", "e6b1c2d6525fe5fb9ee8418f29672c902831134"),
+        ("TESTBED_REF", "master"),
+    ],
+)
 def test_a_ref_that_is_neither_a_full_sha_nor_a_tag_is_refused(tmp_path: Path, key: str, ref: str) -> None:
-    result, git_calls = run(tmp_path, f"TARGET=testbed\n{key}={ref}\nRELEASE_VERSION={RELEASE}\n"
-                                      f"PYTHON={python_setting()}\n")
+    result, git_calls = run(
+        tmp_path, f"TARGET=testbed\n{key}={ref}\nRELEASE_VERSION={RELEASE}\nPYTHON={python_setting()}\n"
+    )
 
     assert_refused(tmp_path, result, git_calls, f"{key} '{ref}'", "neither a full 40-hex commit SHA nor a tag")
     assert any(f"refs/tags/{ref}" in call for call in git_calls), git_calls
@@ -371,8 +416,9 @@ def test_a_pin_report_setting_other_than_strict_or_warn_is_refused(tmp_path: Pat
 def test_a_missing_release_version_is_refused(tmp_path: Path) -> None:
     result, git_calls = run(tmp_path, f"TARGET=testbed\nPYTHON={python_setting()}\n")
 
-    assert_refused(tmp_path, result, git_calls, "RELEASE_VERSION is not set",
-                   "the release of the content the run collects")
+    assert_refused(
+        tmp_path, result, git_calls, "RELEASE_VERSION is not set", "the release of the content the run collects"
+    )
 
 
 def test_a_missing_target_is_refused(tmp_path: Path) -> None:
@@ -389,8 +435,10 @@ def test_an_unknown_target_is_refused(tmp_path: Path) -> None:
     assert git_calls == []
 
 
-@pytest.mark.parametrize("missing", ["PROJECT_ID", "TARGET_CHECKOUT", "ORGANIZATION_NAME", "REPOSITORY_NAME",
-                                     "DOC_SOURCE_US_PATHS", "UI_TESTS_PATHS"])
+@pytest.mark.parametrize(
+    "missing",
+    ["PROJECT_ID", "TARGET_CHECKOUT", "ORGANIZATION_NAME", "REPOSITORY_NAME", "DOC_SOURCE_US_PATHS", "UI_TESTS_PATHS"],
+)
 def test_a_project_without_a_required_collector_key_is_refused(tmp_path: Path, missing: str) -> None:
     settings = {key: value for key, value in PROJECT.items() if key != missing}
 
@@ -425,8 +473,10 @@ def test_a_testbed_run_chains_the_components_in_both_views_into_one_root(tmp_pat
     assert f"\nrelease version:     {RELEASE}\n" in header, header
     assert any("/out/testbed -c " in call and call.endswith(" --detach origin/master") for call in git_calls), git_calls
     for repository in (*COMPONENTS, "living-doc-testbed"):
-        assert any(call.startswith(f"clone --quiet --filter=blob:none https://github.com/AbsaOSS/{repository} ")
-                   for call in git_calls), git_calls
+        assert any(
+            call.startswith(f"clone --quiet --filter=blob:none https://github.com/AbsaOSS/{repository} ")
+            for call in git_calls
+        ), git_calls
 
     collector = settings(record / "living-doc-collector-gh.run.env")
     assert {key: collector[key] for key in settings_of_the_testbed_stage()} == settings_of_the_testbed_stage()
@@ -472,7 +522,9 @@ def test_a_failing_step_stops_the_chain_and_the_runners_log_names_it(tmp_path: P
     result, _ = invoke(tmp_path, FAIL_AT="living-doc-toolkit:release")
 
     assert result.returncode != 0
-    assert read(record / "calls.txt").splitlines() == FULL_CHAIN[:FULL_CHAIN.index("living-doc-toolkit run release") + 1]
+    assert (
+        read(record / "calls.txt").splitlines() == FULL_CHAIN[: FULL_CHAIN.index("living-doc-toolkit run release") + 1]
+    )
     assert not (tmp_path / "run" / "pin-report.txt").exists()
     assert "toolkit, release view failed" in result.stderr
     assert "toolkit, release view failed" in read(tmp_path / "run" / "local-integration.log").splitlines()[-1]
@@ -496,8 +548,10 @@ def test_a_rerun_into_the_same_root_leaves_nothing_of_the_earlier_run(tmp_path: 
 
 def test_a_run_clears_only_the_paths_the_chain_writes(tmp_path: Path) -> None:
     install_chain(tmp_path, a_testbed_run())
-    kept = [tmp_path / "run" / folder / "notes.txt"
-            for folder in ("collector-gh", "inner", "release", "inner/toolkit", "release/toolkit")]
+    kept = [
+        tmp_path / "run" / folder / "notes.txt"
+        for folder in ("collector-gh", "inner", "release", "inner/toolkit", "release/toolkit")
+    ]
     for path in kept:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("not the runner's\n", encoding="utf-8")
@@ -509,10 +563,16 @@ def test_a_run_clears_only_the_paths_the_chain_writes(tmp_path: Path) -> None:
 
 
 def test_a_project_run_forwards_its_checkout_and_every_collector_setting(tmp_path: Path) -> None:
-    project = {**PROJECT, "TARGET_CHECKOUT": "project-checkout", "DOC_SOURCE_FUNC_PATHS": "features/func",
-               "DOC_SOURCE_PAGES_PATHS": "pages", "GITHUB_SERVER_URL": "https://ghe.example.com"}
-    record = install_chain(tmp_path, lines({**project, "OUT_DIR": "run", "RELEASE_VERSION": RELEASE,
-                                            "PYTHON": python_setting()}))
+    project = {
+        **PROJECT,
+        "TARGET_CHECKOUT": "project-checkout",
+        "DOC_SOURCE_FUNC_PATHS": "features/func",
+        "DOC_SOURCE_PAGES_PATHS": "pages",
+        "GITHUB_SERVER_URL": "https://ghe.example.com",
+    }
+    record = install_chain(
+        tmp_path, lines({**project, "OUT_DIR": "run", "RELEASE_VERSION": RELEASE, "PYTHON": python_setting()})
+    )
     (tmp_path / "project-checkout" / ".git").mkdir(parents=True)
 
     result, git_calls = invoke(tmp_path)
@@ -540,8 +600,10 @@ def test_a_reused_clone_of_another_repository_is_cloned_again(tmp_path: Path) ->
 
     assert second.returncode == 0, second.stderr
     assert not (toolkit / "planted.txt").exists()
-    assert any(call.startswith("clone --quiet --filter=blob:none https://github.com/AbsaOSS/living-doc-toolkit ")
-               for call in git_calls), git_calls
+    assert any(
+        call.startswith("clone --quiet --filter=blob:none https://github.com/AbsaOSS/living-doc-toolkit ")
+        for call in git_calls
+    ), git_calls
     assert not any(call.startswith("clone ") and "living-doc-collector-gh" in call for call in git_calls), git_calls
 
 
@@ -553,26 +615,41 @@ def test_every_clone_is_cleaned_after_checkout_and_the_testbed_of_ignored_files_
     assert result.returncode == 0, result.stderr
     for clone, flags in (("testbed", "-ffdx"), *((f"components/{c}", "-ffd") for c in COMPONENTS)):
         checkout = next(i for i, call in enumerate(git_calls) if f"/out/{clone} -c " in call and " checkout " in call)
-        assert git_calls[checkout + 1].endswith(f"/out/{clone} clean -q {flags}"), git_calls[checkout:checkout + 2]
+        assert git_calls[checkout + 1].endswith(f"/out/{clone} clean -q {flags}"), git_calls[checkout : checkout + 2]
 
 
-@pytest.mark.parametrize("target, out_dir, inside", [
-    ("TARGET=testbed\n", "out/testbed", "the runner's testbed clone"),
-    ("TARGET=testbed\n", "out/components/living-doc-toolkit/output", "the runner's component clones"),
-    (lines(PROJECT), "../some-checkout", "TARGET_CHECKOUT"),
-    (lines(PROJECT), "../some-checkout/docs", "TARGET_CHECKOUT"),
-])
+@pytest.mark.parametrize(
+    "target, out_dir, inside",
+    [
+        ("TARGET=testbed\n", "out/testbed", "the runner's testbed clone"),
+        ("TARGET=testbed\n", "out/components/living-doc-toolkit/output", "the runner's component clones"),
+        (lines(PROJECT), "../some-checkout", "TARGET_CHECKOUT"),
+        (lines(PROJECT), "../some-checkout/docs", "TARGET_CHECKOUT"),
+    ],
+)
 def test_an_output_root_inside_a_checkout_the_run_reads_or_a_clone_is_refused(
-        tmp_path: Path, target: str, out_dir: str, inside: str) -> None:
-    result, git_calls = run(tmp_path, f"{target}OUT_DIR={out_dir}\nRELEASE_VERSION={RELEASE}\n"
-                                      f"PYTHON={python_setting()}\n")
+    tmp_path: Path, target: str, out_dir: str, inside: str
+) -> None:
+    result, git_calls = run(
+        tmp_path, f"{target}OUT_DIR={out_dir}\nRELEASE_VERSION={RELEASE}\nPYTHON={python_setting()}\n"
+    )
 
     assert_refused(tmp_path, result, git_calls, "OUT_DIR", f"is inside {inside}")
 
 
 def test_an_untracked_file_in_the_target_marks_its_commit(tmp_path: Path) -> None:
-    install_chain(tmp_path, lines({**PROJECT, "TARGET_CHECKOUT": "project-checkout", "OUT_DIR": "run",
-                                   "RELEASE_VERSION": RELEASE, "PYTHON": python_setting()}))
+    install_chain(
+        tmp_path,
+        lines(
+            {
+                **PROJECT,
+                "TARGET_CHECKOUT": "project-checkout",
+                "OUT_DIR": "run",
+                "RELEASE_VERSION": RELEASE,
+                "PYTHON": python_setting(),
+            }
+        ),
+    )
     (tmp_path / "project-checkout" / ".git").mkdir(parents=True)
     (tmp_path / "project-checkout" / "untracked.feature").write_text("Feature: not committed\n", encoding="utf-8")
 
@@ -614,8 +691,7 @@ def test_a_tracked_change_outside_the_output_root_marks_living_doc(tmp_path: Pat
 
 
 def test_a_tag_named_master_is_checked_out_as_the_tag(tmp_path: Path) -> None:
-    install_chain(tmp_path, a_testbed_run() + "TOOLKIT_REF=master\n",
-                  tag="master")
+    install_chain(tmp_path, a_testbed_run() + "TOOLKIT_REF=master\n", tag="master")
 
     result, git_calls = invoke(tmp_path)
 
@@ -718,8 +794,16 @@ def test_a_testbed_run_passes_when_its_checks_pass_over_the_testbeds_settings_an
     command, output, testbed, *folders = calls[0].split("\t")
     assert (command, output.endswith("/run/collector-gh"), testbed.endswith("/out/testbed")) == ("core", True, True)
     stage = settings_of_the_testbed_stage()
-    assert folders == ["--us", stage["DOC_SOURCE_US_PATHS"], "--func", stage["DOC_SOURCE_FUNC_PATHS"],
-                       "--pages", stage["DOC_SOURCE_PAGES_PATHS"], "--scenarios", stage["UI_TESTS_PATHS"]]
+    assert folders == [
+        "--us",
+        stage["DOC_SOURCE_US_PATHS"],
+        "--func",
+        stage["DOC_SOURCE_FUNC_PATHS"],
+        "--pages",
+        stage["DOC_SOURCE_PAGES_PATHS"],
+        "--scenarios",
+        stage["UI_TESTS_PATHS"],
+    ]
     for artifact in ("generator-ready", "coverage-matrix", "ui-test-catalog"):
         for view in ("inner", "release"):
             assert f"  {artifact}.{view}: valid" in result.stdout, result.stdout
@@ -728,9 +812,14 @@ def test_a_testbed_run_passes_when_its_checks_pass_over_the_testbeds_settings_an
     assert read(tmp_path / "run" / "local-integration.log").splitlines()[-1] == last
 
 
-@pytest.mark.parametrize("artifact", ["inner/toolkit/normalize-docs/generator-ready.json",
-                                      "release/toolkit/coverage-matrix/coverage-matrix.json",
-                                      "release/toolkit/normalize-tests/ui-test-catalog.json"])
+@pytest.mark.parametrize(
+    "artifact",
+    [
+        "inner/toolkit/normalize-docs/generator-ready.json",
+        "release/toolkit/coverage-matrix/coverage-matrix.json",
+        "release/toolkit/normalize-tests/ui-test-catalog.json",
+    ],
+)
 def test_a_warning_in_an_artifact_fails_a_testbed_run(tmp_path: Path, artifact: str) -> None:
     install_chain(tmp_path, a_testbed_run())
     plant_warning(tmp_path / "fixture" / artifact)
@@ -755,8 +844,10 @@ def test_a_broken_toolkit_invariant_fails_a_testbed_run(tmp_path: Path) -> None:
     install_chain(tmp_path, a_testbed_run())
     # The release view then holds the inner view's records, the planned and in-review ones among them.
     toolkit = tmp_path / "fixture"
-    shutil.copy(toolkit / "inner" / "toolkit" / "normalize-docs" / "generator-ready.json",
-                toolkit / "release" / "toolkit" / "normalize-docs" / "generator-ready.json")
+    shutil.copy(
+        toolkit / "inner" / "toolkit" / "normalize-docs" / "generator-ready.json",
+        toolkit / "release" / "toolkit" / "normalize-docs" / "generator-ready.json",
+    )
 
     result, _ = invoke(tmp_path)
 
@@ -786,8 +877,10 @@ def test_a_toolkit_that_counts_a_skipped_scenario_fails_a_testbed_run(tmp_path: 
     result, _ = invoke(tmp_path)
 
     assert_failed_check(tmp_path, result, "the toolkit's invariants over both views failed")
-    assert (f"  FAIL coverage-matrix.release: AC:{SKIPPED_AC} is ('covered', {{}}), doc-source and ui-tests give "
-            "('not_covered', {})") in result.stdout
+    assert (
+        f"  FAIL coverage-matrix.release: AC:{SKIPPED_AC} is ('covered', {{}}), doc-source and ui-tests give "
+        "('not_covered', {})"
+    ) in result.stdout
 
 
 def test_a_skipped_scenario_warning_on_a_running_scenario_fails_a_testbed_run(tmp_path: Path) -> None:
@@ -801,7 +894,9 @@ def test_a_skipped_scenario_warning_on_a_running_scenario_fails_a_testbed_run(tm
     result, _ = invoke(tmp_path)
 
     assert_failed_check(tmp_path, result, "the toolkit's invariants over both views failed")
-    assert "  FAIL coverage-matrix.inner: warning SKIPPED_SCENARIO entity=FUNC-009: planted by the test" in result.stdout
+    assert (
+        "  FAIL coverage-matrix.inner: warning SKIPPED_SCENARIO entity=FUNC-009: planted by the test" in result.stdout
+    )
 
 
 def test_a_testbed_run_over_a_core_that_skips_no_scenario_fails(tmp_path: Path) -> None:
@@ -810,15 +905,19 @@ def test_a_testbed_run_over_a_core_that_skips_no_scenario_fails(tmp_path: Path) 
     result, _ = invoke(tmp_path)
 
     assert_failed_check(tmp_path, result, "the toolkit's invariants over both views failed")
-    assert ("  FAIL nothing to assert: the artifacts have no criterion whose only scenarios are skipped"
-            in result.stdout)
+    assert "  FAIL nothing to assert: the artifacts have no criterion whose only scenarios are skipped" in result.stdout
 
 
-@pytest.mark.parametrize(("dropped", "missing"), [
-    ("inner/generator-markdown/coverage-matrix.md", "inner/generator-markdown/coverage-matrix-inner.md"),
-    ("release/generator-markdown/technical-project.run-report.json",
-     f"release/generator-markdown/technical-project-release-v{RELEASE}.run-report.json"),
-])
+@pytest.mark.parametrize(
+    ("dropped", "missing"),
+    [
+        ("inner/generator-markdown/coverage-matrix.md", "inner/generator-markdown/coverage-matrix-inner.md"),
+        (
+            "release/generator-markdown/technical-project.run-report.json",
+            f"release/generator-markdown/technical-project-release-v{RELEASE}.run-report.json",
+        ),
+    ],
+)
 def test_a_missing_document_or_run_report_fails_a_testbed_run(tmp_path: Path, dropped: str, missing: str) -> None:
     install_chain(tmp_path, a_testbed_run())
     (tmp_path / "fixture" / dropped).unlink()
@@ -855,8 +954,10 @@ def test_a_release_candidate_pin_fails_a_testbed_run_before_its_checks(tmp_path:
     assert result.returncode != 0
     assert "pin report:          strict" in result.stdout
     assert "the pin report failed" in result.stderr.splitlines()[-1], result.stderr
-    assert ("error: toolkit pins the release candidate living-doc-utilities 0.9.0rc1; a gate needs a final version"
-            in read(tmp_path / "run" / "pin-report.txt"))
+    assert (
+        "error: toolkit pins the release candidate living-doc-utilities 0.9.0rc1; a gate needs a final version"
+        in read(tmp_path / "run" / "pin-report.txt")
+    )
     assert "== check:" not in result.stdout
 
 
@@ -867,18 +968,32 @@ def test_pin_report_warn_lets_a_testbed_run_with_a_release_candidate_pin_reach_i
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "pin report:          warn (PIN_REPORT=warn): no gate run" in result.stdout
-    assert ("warning: toolkit pins the release candidate living-doc-utilities 0.9.0rc1; a gate needs a final version"
-            in read(tmp_path / "run" / "pin-report.txt"))
+    assert (
+        "warning: toolkit pins the release candidate living-doc-utilities 0.9.0rc1; a gate needs a final version"
+        in read(tmp_path / "run" / "pin-report.txt")
+    )
     assert "== check: the toolkit's invariants over both views" in result.stdout
     last = result.stdout.splitlines()[-1]
-    assert last.startswith(f"{ME}: the chain and the testbed's invariants passed, and the pin report only warned "
-                           "(PIN_REPORT=warn), so this is no gate run: "), last
+    assert last.startswith(
+        f"{ME}: the chain and the testbed's invariants passed, and the pin report only warned "
+        "(PIN_REPORT=warn), so this is no gate run: "
+    ), last
     assert read(tmp_path / "run" / "local-integration.log").splitlines()[-1] == last
 
 
 def test_a_project_run_with_a_warning_is_not_judged(tmp_path: Path) -> None:
-    record = install_chain(tmp_path, lines({**PROJECT, "TARGET_CHECKOUT": "project-checkout", "OUT_DIR": "run",
-                                            "RELEASE_VERSION": RELEASE, "PYTHON": python_setting()}))
+    record = install_chain(
+        tmp_path,
+        lines(
+            {
+                **PROJECT,
+                "TARGET_CHECKOUT": "project-checkout",
+                "OUT_DIR": "run",
+                "RELEASE_VERSION": RELEASE,
+                "PYTHON": python_setting(),
+            }
+        ),
+    )
     (tmp_path / "project-checkout" / ".git").mkdir(parents=True)
     plant_warning(tmp_path / "fixture" / "collector-gh" / "doc-source" / "doc-source.json")
     plant_warning(tmp_path / "fixture" / "release" / "toolkit" / "coverage-matrix" / "coverage-matrix.json")

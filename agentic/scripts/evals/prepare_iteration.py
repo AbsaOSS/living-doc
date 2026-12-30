@@ -44,7 +44,11 @@ def main(workspace: str, new_it: int, prev_it: int, runs: int, targets: list[str
         if scaffold.main(target, workspace, new_it, eval_file) != 0:
             rc = 1
             continue
-        prev = {(_meta(d)["eval_id"]): d for d in (prev_root / target).glob("eval-*") if (d / "eval_metadata.json").is_file()}
+        prev = {
+            (_meta(d)["eval_id"]): d
+            for d in (prev_root / target).glob("eval-*")
+            if (d / "eval_metadata.json").is_file()
+        }
         reused, need = 0, []
         for ed in sorted((ws / f"iteration-{new_it}" / target).glob("eval-*")):
             m = _meta(ed)
@@ -52,7 +56,12 @@ def main(workspace: str, new_it: int, prev_it: int, runs: int, targets: list[str
                 (ed / "with_skill" / f"run-{k}" / "outputs").mkdir(parents=True, exist_ok=True)
             src = prev.get(m["eval_id"])
             src_run = src / "with_skill" / "run-1" if src else None
-            if src and _meta(src)["prompt"] == m["prompt"] and (src_run / "outputs" / "answer.md").is_file():
+            if (
+                src
+                and src_run
+                and _meta(src)["prompt"] == m["prompt"]
+                and (src_run / "outputs" / "answer.md").is_file()
+            ):
                 dst = ed / "old_skill" / "run-1"
                 for name in ("outputs/answer.md", "timing.json"):
                     if (src_run / name).is_file():

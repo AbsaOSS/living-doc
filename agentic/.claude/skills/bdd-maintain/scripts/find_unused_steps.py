@@ -7,14 +7,14 @@ Usage:
 
 Exits with code 1 if any unused steps are found (useful in CI).
 """
+
 from __future__ import annotations
 
 import argparse
 import re
 import sys
-from pathlib import Path
 from dataclasses import dataclass
-
+from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # Patterns
@@ -39,10 +39,10 @@ DECORATOR_RE = re.compile(
 
 @dataclass
 class StepDefinition:
-    pattern: str          # raw pattern string from source
+    pattern: str  # raw pattern string from source
     file: Path
     line: int
-    regex: re.Pattern     # compiled regex for matching
+    regex: re.Pattern  # compiled regex for matching
 
 
 def cucumber_to_regex(pattern: str) -> re.Pattern:
@@ -65,16 +65,13 @@ def collect_step_definitions(steps_dir: Path) -> list[StepDefinition]:
                     compiled = cucumber_to_regex(raw_pattern)
                     defs.append(StepDefinition(raw_pattern, ts_file, line, compiled))
                 except re.error:
-                    print(f"  WARN: could not compile pattern at {ts_file}:{line}: {raw_pattern!r}",
-                          file=sys.stderr)
+                    print(f"  WARN: could not compile pattern at {ts_file}:{line}: {raw_pattern!r}", file=sys.stderr)
     return defs
 
 
 def collect_feature_steps(features_dir: Path) -> list[str]:
     """Return every step line from every .feature file (stripped of keyword)."""
-    step_line_re = re.compile(
-        r"^\s*(?:Given|When|Then|And|But)\s+(.+)$", re.IGNORECASE
-    )
+    step_line_re = re.compile(r"^\s*(?:Given|When|Then|And|But)\s+(.+)$", re.IGNORECASE)
     steps: list[str] = []
     for feat_file in sorted(features_dir.rglob("*.feature")):
         for line in feat_file.read_text(encoding="utf-8").splitlines():

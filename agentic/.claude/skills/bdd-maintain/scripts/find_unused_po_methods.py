@@ -7,14 +7,14 @@ Usage:
 
 Exits with code 1 if any unused methods are found (useful in CI).
 """
+
 from __future__ import annotations
 
 import argparse
 import re
 import sys
-from pathlib import Path
 from dataclasses import dataclass
-
+from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # Patterns
@@ -25,20 +25,68 @@ from dataclasses import dataclass
 CALL_RE = re.compile(r"\.([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(")
 
 # Excluded names — too generic or framework-level
-EXCLUDED_NAMES = frozenset({
-    "constructor", "toString", "valueOf", "then", "catch", "finally",
-    "nth", "first", "last", "locator", "getByTestId", "getByRole",
-    "getByText", "fill", "click", "isVisible", "isDisabled", "isEnabled",
-    "waitFor", "expectToBeVisible", "expect", "goto", "reload",
-    "setTimeout", "setInputFiles", "hover", "press", "type", "check",
-    "uncheck", "selectOption", "evaluate", "dispatchEvent", "focus",
-    "blur", "screenshot", "textContent", "innerText", "inputValue",
-    "getAttribute", "scrollIntoViewIfNeeded",
-    # common Angular/Playwright helpers
-    "map", "filter", "forEach", "push", "join", "split", "trim",
-    "toLowerCase", "toUpperCase", "replace", "includes", "startsWith",
-    "endsWith", "slice", "substring", "indexOf",
-})
+EXCLUDED_NAMES = frozenset(
+    {
+        "constructor",
+        "toString",
+        "valueOf",
+        "then",
+        "catch",
+        "finally",
+        "nth",
+        "first",
+        "last",
+        "locator",
+        "getByTestId",
+        "getByRole",
+        "getByText",
+        "fill",
+        "click",
+        "isVisible",
+        "isDisabled",
+        "isEnabled",
+        "waitFor",
+        "expectToBeVisible",
+        "expect",
+        "goto",
+        "reload",
+        "setTimeout",
+        "setInputFiles",
+        "hover",
+        "press",
+        "type",
+        "check",
+        "uncheck",
+        "selectOption",
+        "evaluate",
+        "dispatchEvent",
+        "focus",
+        "blur",
+        "screenshot",
+        "textContent",
+        "innerText",
+        "inputValue",
+        "getAttribute",
+        "scrollIntoViewIfNeeded",
+        # common Angular/Playwright helpers
+        "map",
+        "filter",
+        "forEach",
+        "push",
+        "join",
+        "split",
+        "trim",
+        "toLowerCase",
+        "toUpperCase",
+        "replace",
+        "includes",
+        "startsWith",
+        "endsWith",
+        "slice",
+        "substring",
+        "indexOf",
+    }
+)
 
 
 @dataclass
@@ -64,7 +112,7 @@ def collect_po_methods(pages_dir: Path) -> list[MethodDef]:
             r"^[ \t]+(?:(?:private|public|protected|readonly|static)\s+)*(?:async\s+)?(?!(?:if|for|while|switch|do|try|catch)\s*[\(\{])"
             r"([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(",
             text,
-            re.MULTILINE
+            re.MULTILINE,
         ):
             name = m.group(1)
             if name in EXCLUDED_NAMES:
@@ -115,9 +163,7 @@ def main() -> int:
     # without this the report's non-ASCII markers raise UnicodeEncodeError and exit 1.
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(
-        description="Find PageObject methods never called from step files."
-    )
+    parser = argparse.ArgumentParser(description="Find PageObject methods never called from step files.")
     parser.add_argument(
         "--pages-dir",
         default="playwright/pages",

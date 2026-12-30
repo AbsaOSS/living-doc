@@ -44,8 +44,8 @@ def main(argv: list[str]) -> int:
         if len(parts) == 3 and parts[2] == "missing":
             eval_id, arm, payload = parts[0], parts[1], None
         elif len(parts) == 4:
-            eval_id, arm, tokens, ms = parts
-            payload = (int(tokens), int(ms))
+            eval_id, arm, tokens_text, ms_text = parts
+            payload = (int(tokens_text), int(ms_text))
         else:
             print(f"error: cannot parse {spec!r}", file=sys.stderr)
             rc = 1
@@ -60,12 +60,21 @@ def main(argv: list[str]) -> int:
             continue
 
         if payload is None:
-            data = {"model": model, "total_tokens": 0, "duration_ms": 0,
-                    "total_duration_seconds": 0.0, "note": MISSING_NOTE}
+            data = {
+                "model": model,
+                "total_tokens": 0,
+                "duration_ms": 0,
+                "total_duration_seconds": 0.0,
+                "note": MISSING_NOTE,
+            }
         else:
             tokens, ms = payload
-            data = {"model": model, "total_tokens": tokens, "duration_ms": ms,
-                    "total_duration_seconds": round(ms / 1000, 1)}
+            data = {
+                "model": model,
+                "total_tokens": tokens,
+                "duration_ms": ms,
+                "total_duration_seconds": round(ms / 1000, 1),
+            }
 
         (matches[0] / "timing.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         # matches[0] is <eval-dir>/<arm>/<run>, so the eval directory is two levels up.

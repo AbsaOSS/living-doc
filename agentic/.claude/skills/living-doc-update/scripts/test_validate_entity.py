@@ -9,6 +9,7 @@ own AC_ID_PATTERN rejected the canonical AC:<parent>-<nn> format this skill's ow
 SKILL.md and evals prescribe (via a stale US-042-AC-1 example that has been fixed
 alongside this).
 """
+
 __test__ = False  # pytest: ignore this helper script
 
 import json
@@ -17,7 +18,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from validate_entity import ID_PATTERNS, AC_ID_PATTERN, validate, load_ac_states_from_profile, format_report
+from validate_entity import AC_ID_PATTERN, ID_PATTERNS, format_report, load_ac_states_from_profile, validate
 
 VALIDATE_ENTITY_PY = Path(__file__).parent / "validate_entity.py"
 
@@ -116,6 +117,7 @@ def test_feature_surface_type_canonical_set_only():
     are the only surface types. Service/Worker/Module/Library are not canon and must be
     rejected, even though an older living-doc-create-feature/SKILL.md draft once documented
     them — that skill has since been realigned to UI/API only."""
+
     def make_feature(surface_type: str) -> dict:
         return {
             "entity_type": "Feature",
@@ -204,7 +206,9 @@ def test_feature_without_user_story_suppressed_by_catalog_back_link():
     }
     issues = validate(feat, catalog)
     without_us_issues = [i for i in issues if i["field"] == "FEATURE_WITHOUT_USER_STORY"]
-    assert not without_us_issues, f"did not expect FEATURE_WITHOUT_USER_STORY for a catalog back-linked Feature, got: {without_us_issues}"
+    assert not without_us_issues, (
+        f"did not expect FEATURE_WITHOUT_USER_STORY for a catalog back-linked Feature, got: {without_us_issues}"
+    )
     print("✓ A Feature linked only via a catalog User Story's forward link is not flagged orphan")
 
 
@@ -233,7 +237,9 @@ def test_functionality_warning_suppressed_by_catalog_back_link():
     }
     issues = validate(feat, catalog)
     func_issues = [i for i in issues if i["field"] == "functionalities"]
-    assert not func_issues, f"did not expect a functionalities warning for a catalog back-linked Feature, got: {func_issues}"
+    assert not func_issues, (
+        f"did not expect a functionalities warning for a catalog back-linked Feature, got: {func_issues}"
+    )
     print("✓ A Feature linked only via a catalog Functionality's parent_feature back-link is not flagged")
 
 
@@ -277,9 +283,7 @@ def test_profile_missing_pyyaml_hard_fails():
         except SystemExit as exc:
             assert exc.code == 1, f"expected exit code 1, got: {exc.code}"
         else:
-            raise AssertionError(
-                "expected load_ac_states_from_profile to exit(1) when pyyaml is unavailable"
-            )
+            raise AssertionError("expected load_ac_states_from_profile to exit(1) when pyyaml is unavailable")
     finally:
         if original == "__absent__":
             del sys.modules["yaml"]
@@ -305,6 +309,7 @@ def test_profile_ac_states_subset_accepted():
     for a bug where the excluded-state check was a warning, not an error, so it produced
     a state issue but still returned exit code 0 / valid: true — silently failing to
     enforce the configured vocabulary (PR #40 review 5234392828)."""
+
     def make_us(state: str) -> dict:
         return {
             "entity_type": "User Story",
@@ -328,7 +333,9 @@ def test_profile_ac_states_subset_accepted():
         payload = json.loads(result.stdout)
         assert payload["valid"], payload
         state_issues = [i for i in payload["issues"] if i["field"].endswith(".state")]
-        assert not state_issues, f"did not expect a state issue for 'active' inside the narrowed profile, got: {state_issues}"
+        assert not state_issues, (
+            f"did not expect a state issue for 'active' inside the narrowed profile, got: {state_issues}"
+        )
 
         excluded_path = Path(tmp) / "entity-excluded.json"
         excluded_path.write_text(json.dumps(make_us("in_review")), encoding="utf-8")
@@ -377,14 +384,18 @@ def test_profile_narrows_entity_status_too():
         assert result.returncode == 0, result.stderr
         payload = json.loads(result.stdout)
         status_issues = [i for i in payload["issues"] if i["field"] == "status"]
-        assert not status_issues, f"did not expect a status issue for 'active' inside the narrowed profile, got: {status_issues}"
+        assert not status_issues, (
+            f"did not expect a status issue for 'active' inside the narrowed profile, got: {status_issues}"
+        )
 
         excluded_path = Path(tmp) / "entity-excluded.json"
         excluded_path.write_text(json.dumps(make_us("in_review")), encoding="utf-8")
         result = _run_validate_entity(str(excluded_path), "--profile", str(profile_path), "--json")
         payload = json.loads(result.stdout)
         status_issues = [i for i in payload["issues"] if i["field"] == "status"]
-        assert status_issues, f"expected a status issue for 'in_review' excluded by the narrowed profile, got: {payload}"
+        assert status_issues, (
+            f"expected a status issue for 'in_review' excluded by the narrowed profile, got: {payload}"
+        )
 
     print("✓ --profile ac_states narrows the entity 'status' field, not just AC 'state'")
 
@@ -572,16 +583,22 @@ def test_profile_empty_file_treated_as_omitted():
     with tempfile.TemporaryDirectory() as tmp:
         entity_path = Path(tmp) / "entity.json"
         entity_path.write_text(
-            json.dumps({
-                "entity_type": "User Story",
-                "id": "US-1",
-                "name": "Place an order",
-                "status": "in_review",
-                "features": ["FEAT-1"],
-                "acceptance_criteria": [
-                    {"id": "AC:US-1-01", "description": "Order fails when payment is invalid", "state": "in_review"},
-                ],
-            }),
+            json.dumps(
+                {
+                    "entity_type": "User Story",
+                    "id": "US-1",
+                    "name": "Place an order",
+                    "status": "in_review",
+                    "features": ["FEAT-1"],
+                    "acceptance_criteria": [
+                        {
+                            "id": "AC:US-1-01",
+                            "description": "Order fails when payment is invalid",
+                            "state": "in_review",
+                        },
+                    ],
+                }
+            ),
             encoding="utf-8",
         )
         profile_path = Path(tmp) / ".project-profile.yaml"
@@ -609,7 +626,7 @@ def test_profile_falsey_non_mapping_roots_rejected():
             result = _run_validate_entity(str(entity_path), "--profile", str(profile_path))
         assert result.returncode == 1, f"content={content!r}, stdout={result.stdout}"
         assert "must be a mapping" in result.stderr, f"content={content!r}, stderr={result.stderr}"
-    print("✓ Falsey non-mapping --profile roots (false/0/\"\"/[]) are rejected, not silently treated as {}")
+    print('✓ Falsey non-mapping --profile roots (false/0/""/[]) are rejected, not silently treated as {}')
 
 
 def test_profile_null_ac_states_rejected():
@@ -718,7 +735,9 @@ def test_deprecated_user_story_missing_metadata_warns():
         ],
     }
     dep_fields = {i["field"] for i in validate(us) if i["field"] in ("deprecated_at", "deprecation_reason")}
-    assert dep_fields == {"deprecated_at", "deprecation_reason"}, f"expected both deprecation warnings, got: {dep_fields}"
+    assert dep_fields == {"deprecated_at", "deprecation_reason"}, (
+        f"expected both deprecation warnings, got: {dep_fields}"
+    )
     print("✓ A deprecated User Story missing deprecation metadata warns for both fields")
 
 
@@ -867,10 +886,7 @@ def test_feature_with_no_markers_and_no_catalog_is_silent():
         "owners": ["Team"],
     }
     issues = validate(feat)
-    assert not [
-        i for i in issues
-        if i["field"] in ("deprecation", "deprecated_at", "deprecation_reason")
-    ], issues
+    assert not [i for i in issues if i["field"] in ("deprecation", "deprecated_at", "deprecation_reason")], issues
     print("✓ A Feature with no deprecation metadata and no catalog draws no state claim")
 
 
@@ -951,14 +967,15 @@ def test_functionality_missing_func_type_flagged():
         "parent_feature": "FEAT-1",
         "status": "planned",
         "acceptance_criteria": [
-            {"id": "AC:FUNC-1-01", "description": "When the password is under 8 characters, "
-                                                  "validation returns INVALID with code PWD_TOO_SHORT"},
+            {
+                "id": "AC:FUNC-1-01",
+                "description": "When the password is under 8 characters, "
+                "validation returns INVALID with code PWD_TOO_SHORT",
+            },
         ],
     }
     issues = validate(func)
-    assert any(
-        i["field"] == "func_type" and i["severity"] == "error" for i in issues
-    ), issues
+    assert any(i["field"] == "func_type" and i["severity"] == "error" for i in issues), issues
     print("✓ A Functionality without func_type is an error")
 
 
@@ -973,8 +990,11 @@ def test_functionality_invalid_func_type_flagged():
         "func_type": "form_validation",  # not one of the seven — the real value is field_validation
         "status": "planned",
         "acceptance_criteria": [
-            {"id": "AC:FUNC-1-01", "description": "When the password is under 8 characters, "
-                                                  "validation returns INVALID with code PWD_TOO_SHORT"},
+            {
+                "id": "AC:FUNC-1-01",
+                "description": "When the password is under 8 characters, "
+                "validation returns INVALID with code PWD_TOO_SHORT",
+            },
         ],
     }
     issues = validate(func)
@@ -988,8 +1008,13 @@ def test_functionality_all_canonical_func_types_accepted():
     """Each of the seven canonical values must pass — a narrowed set here would silently
     block a legitimate Functionality."""
     for value in (
-        "component_state", "component_action", "button_action",
-        "field_validation", "calculation", "visibility", "navigation_rule",
+        "component_state",
+        "component_action",
+        "button_action",
+        "field_validation",
+        "calculation",
+        "visibility",
+        "navigation_rule",
     ):
         func = {
             "entity_type": "Functionality",
@@ -999,8 +1024,11 @@ def test_functionality_all_canonical_func_types_accepted():
             "func_type": value,
             "status": "planned",
             "acceptance_criteria": [
-                {"id": "AC:FUNC-1-01", "description": "When the password is under 8 characters, "
-                                                      "validation returns INVALID with code PWD_TOO_SHORT"},
+                {
+                    "id": "AC:FUNC-1-01",
+                    "description": "When the password is under 8 characters, "
+                    "validation returns INVALID with code PWD_TOO_SHORT",
+                },
             ],
         }
         assert not [i for i in validate(func) if i["field"] == "func_type"], value
@@ -1187,9 +1215,7 @@ def test_reference_missing_feature_for_user_story_warns():
     }
     catalog = {"catalog": {"features": [], "user_stories": [], "functionalities": []}}
     issues = validate(us, catalog)
-    assert any(
-        i["field"] == "features" and "not found in catalog" in i["message"] for i in issues
-    ), issues
+    assert any(i["field"] == "features" and "not found in catalog" in i["message"] for i in issues), issues
     print("✓ A User Story referencing a Feature missing from the catalog is flagged")
 
 
@@ -1208,12 +1234,8 @@ def test_reference_missing_links_for_feature_warns():
     }
     catalog = {"catalog": {"features": [], "user_stories": [], "functionalities": []}}
     issues = validate(feat, catalog)
-    assert any(
-        i["field"] == "user_stories" and "not found in catalog" in i["message"] for i in issues
-    ), issues
-    assert any(
-        i["field"] == "functionalities" and "not found in catalog" in i["message"] for i in issues
-    ), issues
+    assert any(i["field"] == "user_stories" and "not found in catalog" in i["message"] for i in issues), issues
+    assert any(i["field"] == "functionalities" and "not found in catalog" in i["message"] for i in issues), issues
     print("✓ A Feature referencing a User Story and Functionality missing from the catalog is flagged for both")
 
 
@@ -1232,9 +1254,7 @@ def test_reference_missing_parent_feature_for_functionality_warns():
     }
     catalog = {"catalog": {"features": [], "user_stories": [], "functionalities": []}}
     issues = validate(func, catalog)
-    assert any(
-        i["field"] == "parent_feature" and "not found in catalog" in i["message"] for i in issues
-    ), issues
+    assert any(i["field"] == "parent_feature" and "not found in catalog" in i["message"] for i in issues), issues
     print("✓ A Functionality whose parent_feature is missing from the catalog is flagged")
 
 
@@ -1309,8 +1329,9 @@ def test_feature_dependency_non_api_target_errors():
 def test_feature_dependency_deprecated_target_warns():
     """Rule 3 — the target is not deprecated. Its state is derived from its Functionalities,
     and the warning points at the replacement when the target names one."""
-    catalog = _dependency_catalog(func_status="deprecated", superseded_by="FEAT-3",
-                                  deprecation_reason="Replaced by the v2 events API")
+    catalog = _dependency_catalog(
+        func_status="deprecated", superseded_by="FEAT-3", deprecation_reason="Replaced by the v2 events API"
+    )
     deps = _dependency_issues(validate(_calling_functionality(["FEAT-2"]), catalog))
     assert len(deps) == 1, deps
     assert deps[0]["severity"] == "warning", deps
@@ -1346,8 +1367,8 @@ def test_feature_dependency_malformed_entries_error():
     name is an external_dependencies entry on the Feature, not a target."""
     deps = _dependency_issues(validate(_calling_functionality(["payment-events", "FEAT-2"])))
     assert any(
-        i["severity"] == "error" and i["field"] == "feature_dependencies[0]"
-        and "external_dependencies" in i["message"] for i in deps
+        i["severity"] == "error" and i["field"] == "feature_dependencies[0]" and "external_dependencies" in i["message"]
+        for i in deps
     ), deps
     deps = _dependency_issues(validate(_calling_functionality("FEAT-2")))
     assert any(i["severity"] == "error" and "must be a list" in i["message"] for i in deps), deps
@@ -1471,23 +1492,21 @@ def _us_with_ac(ac: dict) -> dict:
 
 def _variant_issues(ac: dict) -> list[dict]:
     issues = validate(_us_with_ac(ac))
-    return [
-        i
-        for i in issues
-        if "placeholder_values" in i["field"] or i["field"].endswith(".aspect")
-    ]
+    return [i for i in issues if "placeholder_values" in i["field"] or i["field"].endswith(".aspect")]
 
 
 def test_ac_keyword_variant_accepted():
     """The named keyword is the other spelling of `Aspect:`: a lowercase kebab-case name, the
     same in the AC text as `{name}`, with its values. Nothing to report."""
-    issues = _variant_issues({
-        "id": "AC:US-1-01",
-        "description": "the reset link is sent to the customer's {channel}",
-        "state": "active",
-        "aspect": ["email", "sms"],
-        "placeholder_values": {"channel": ["email", "sms"]},
-    })
+    issues = _variant_issues(
+        {
+            "id": "AC:US-1-01",
+            "description": "the reset link is sent to the customer's {channel}",
+            "state": "active",
+            "aspect": ["email", "sms"],
+            "placeholder_values": {"channel": ["email", "sms"]},
+        }
+    )
     assert not issues, issues
     print("\u2713 A well-formed keyword variant is accepted")
 
@@ -1495,12 +1514,14 @@ def test_ac_keyword_variant_accepted():
 def test_ac_aspect_spelling_accepted():
     """`- Aspect:` declares the values without naming them, so the AC text needs no
     placeholder and `placeholder_values` stays empty."""
-    issues = _variant_issues({
-        "id": "AC:US-1-01",
-        "description": "the reset link is sent to the customer",
-        "state": "active",
-        "aspect": ["email", "sms"],
-    })
+    issues = _variant_issues(
+        {
+            "id": "AC:US-1-01",
+            "description": "the reset link is sent to the customer",
+            "state": "active",
+            "aspect": ["email", "sms"],
+        }
+    )
     assert not issues, issues
     print("\u2713 The Aspect: spelling is accepted without a keyword name")
 
@@ -1508,27 +1529,30 @@ def test_ac_aspect_spelling_accepted():
 def test_ac_two_keywords_rejected():
     """Two keywords are two declarations — MALFORMED_AC. `Aspect:` plus a keyword and
     `Aspect:` twice collapse into this same shape once parsed."""
-    issues = _variant_issues({
-        "id": "AC:US-1-01",
-        "description": "the reset link is sent to {channel} for {role}",
-        "state": "active",
-        "aspect": ["email"],
-        "placeholder_values": {"channel": ["email"], "role": ["email"]},
-    })
-    assert any(i["severity"] == "error" and "more than one variant" in i["message"]
-               for i in issues), issues
+    issues = _variant_issues(
+        {
+            "id": "AC:US-1-01",
+            "description": "the reset link is sent to {channel} for {role}",
+            "state": "active",
+            "aspect": ["email"],
+            "placeholder_values": {"channel": ["email"], "role": ["email"]},
+        }
+    )
+    assert any(i["severity"] == "error" and "more than one variant" in i["message"] for i in issues), issues
     print("\u2713 An AC declaring two variants is rejected")
 
 
 def test_ac_keyword_named_aspect_rejected():
     """`aspect` is reserved: it names the `- Aspect:` spelling, so no keyword may take it."""
-    issues = _variant_issues({
-        "id": "AC:US-1-01",
-        "description": "the reset link is sent for each {aspect}",
-        "state": "active",
-        "aspect": ["email"],
-        "placeholder_values": {"aspect": ["email"]},
-    })
+    issues = _variant_issues(
+        {
+            "id": "AC:US-1-01",
+            "description": "the reset link is sent for each {aspect}",
+            "state": "active",
+            "aspect": ["email"],
+            "placeholder_values": {"aspect": ["email"]},
+        }
+    )
     assert any(i["severity"] == "error" and "reserved" in i["message"] for i in issues), issues
     print("\u2713 A keyword named 'aspect' is rejected")
 
@@ -1536,13 +1560,15 @@ def test_ac_keyword_named_aspect_rejected():
 def test_ac_keyword_not_named_in_text_reported():
     """A `- <name>:` bullet is a keyword only when the AC text names it as `{<name>}`;
     otherwise it is UNPARSED_AC_LINE, reported so the author either names it or drops it."""
-    issues = _variant_issues({
-        "id": "AC:US-1-01",
-        "description": "the reset link is sent to the customer",
-        "state": "active",
-        "aspect": ["email"],
-        "placeholder_values": {"channel": ["email"]},
-    })
+    issues = _variant_issues(
+        {
+            "id": "AC:US-1-01",
+            "description": "the reset link is sent to the customer",
+            "state": "active",
+            "aspect": ["email"],
+            "placeholder_values": {"channel": ["email"]},
+        }
+    )
     assert any("is not a keyword of this AC" in i["message"] for i in issues), issues
     print("\u2713 A keyword the AC text never names is reported")
 
@@ -1550,13 +1576,15 @@ def test_ac_keyword_not_named_in_text_reported():
 def test_ac_keyword_name_must_be_kebab_case():
     """The name is written identically in the text, the declaration and the tag, which only
     holds if it is one lowercase kebab-case word."""
-    issues = _variant_issues({
-        "id": "AC:US-1-01",
-        "description": "the reset link is sent to {Channel}",
-        "state": "active",
-        "aspect": ["email"],
-        "placeholder_values": {"Channel": ["email"]},
-    })
+    issues = _variant_issues(
+        {
+            "id": "AC:US-1-01",
+            "description": "the reset link is sent to {Channel}",
+            "state": "active",
+            "aspect": ["email"],
+            "placeholder_values": {"Channel": ["email"]},
+        }
+    )
     assert any(i["severity"] == "error" and "kebab-case" in i["message"] for i in issues), issues
     print("\u2713 A keyword name that is not lowercase kebab-case is rejected")
 
@@ -1564,13 +1592,15 @@ def test_ac_keyword_name_must_be_kebab_case():
 def test_ac_keyword_and_aspect_values_must_agree():
     """One declaration means one set of values: the keyword's values and `aspect` are two
     views of the same list, and a disagreement means the AC was edited in one place only."""
-    issues = _variant_issues({
-        "id": "AC:US-1-01",
-        "description": "the reset link is sent to {channel}",
-        "state": "active",
-        "aspect": ["email", "sms"],
-        "placeholder_values": {"channel": ["email", "push"]},
-    })
+    issues = _variant_issues(
+        {
+            "id": "AC:US-1-01",
+            "description": "the reset link is sent to {channel}",
+            "state": "active",
+            "aspect": ["email", "sms"],
+            "placeholder_values": {"channel": ["email", "push"]},
+        }
+    )
     assert any(i["severity"] == "error" and "disagree" in i["message"] for i in issues), issues
     print("\u2713 Disagreeing keyword and aspect values are rejected")
 
@@ -1578,11 +1608,13 @@ def test_ac_keyword_and_aspect_values_must_agree():
 def test_ac_placeholder_without_declaration_reported():
     """The AC text names a varying value but declares none: the scenarios have nothing to
     cover value by value, and a tag naming one would be STALE_AC_REF."""
-    issues = _variant_issues({
-        "id": "AC:US-1-01",
-        "description": "the reset link is sent to {channel}",
-        "state": "active",
-    })
+    issues = _variant_issues(
+        {
+            "id": "AC:US-1-01",
+            "description": "the reset link is sent to {channel}",
+            "state": "active",
+        }
+    )
     assert any("declares no values" in i["message"] for i in issues), issues
     print("\u2713 A placeholder with no declared values is reported")
 
@@ -1676,5 +1708,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

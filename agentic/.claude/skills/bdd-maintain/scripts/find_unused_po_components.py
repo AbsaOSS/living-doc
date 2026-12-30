@@ -7,14 +7,14 @@ Usage:
 
 Exits with code 1 if any unused PageObject classes are found (useful in CI).
 """
+
 from __future__ import annotations
 
 import argparse
 import re
 import sys
-from pathlib import Path
 from dataclasses import dataclass
-
+from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # Patterns
@@ -27,7 +27,6 @@ CLASS_DEF_RE = re.compile(r"export\s+class\s+([A-Z][a-zA-Z0-9_$]*)")
 IMPORT_BRACE_RE = re.compile(r"import\s*\{([^}]+)\}\s*from")
 # Match default imports: `import Foo from './...'`
 IMPORT_DEFAULT_RE = re.compile(r"import\s+([A-Z][a-zA-Z0-9_$]*)\s+from")
-
 
 
 @dataclass
@@ -86,9 +85,7 @@ def main() -> int:
     # without this the report's non-ASCII markers raise UnicodeEncodeError and exit 1.
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(
-        description="Find PageObject classes never imported in step files or fixtures."
-    )
+    parser = argparse.ArgumentParser(description="Find PageObject classes never imported in step files or fixtures.")
     parser.add_argument(
         "--pages-dir",
         default="playwright/pages",

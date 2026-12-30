@@ -9,6 +9,7 @@ Feature's own `user_stories` back-link; it ignored `features_linked_from_us`
 only from the User Story side was falsely reported FEATURE_WITHOUT_USER_STORY — inconsistent
 with Gap 4, which honours both directions.
 """
+
 __test__ = False  # pytest: ignore this helper script
 
 import sys
@@ -73,14 +74,16 @@ def _variant_snapshot() -> dict:
     0 of 2 — the three coverage states in one snapshot."""
     return {
         "catalog": {
-            "user_stories": [{
-                "id": "US-001",
-                "acceptance_criteria": [
-                    {"id": "AC:US-001-01", "aspect": ["email", "sms", "push"]},
-                    {"id": "AC:US-001-02"},
-                    {"id": "AC:US-001-03", "aspect": ["blank", "malformed"]},
-                ],
-            }],
+            "user_stories": [
+                {
+                    "id": "US-001",
+                    "acceptance_criteria": [
+                        {"id": "AC:US-001-01", "aspect": ["email", "sms", "push"]},
+                        {"id": "AC:US-001-02"},
+                        {"id": "AC:US-001-03", "aspect": ["blank", "malformed"]},
+                    ],
+                }
+            ],
             "features": [],
             "functionalities": [],
         },
@@ -151,9 +154,16 @@ def test_weighted_coverage_figure():
 def test_coverage_figure_rounds_half_up():
     """Rounded half up, not with Python's banker's rounding: 81.25 is 81.3, not 81.2."""
     snapshot = {
-        "catalog": {"user_stories": [{"id": "US-001", "acceptance_criteria": [
-            {"id": "AC:US-001-01", "aspect": [f"v{i}" for i in range(16)]}]}],
-            "features": [], "functionalities": []},
+        "catalog": {
+            "user_stories": [
+                {
+                    "id": "US-001",
+                    "acceptance_criteria": [{"id": "AC:US-001-01", "aspect": [f"v{i}" for i in range(16)]}],
+                }
+            ],
+            "features": [],
+            "functionalities": [],
+        },
         "inventory": {},
         "known_test_links": {f"AC:US-001-01/a:v{i}": ("t" if i < 13 else None) for i in range(16)},
     }
@@ -187,5 +197,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

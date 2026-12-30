@@ -57,7 +57,7 @@ def before_scenario(context, scenario):
 
 
 def after_scenario(context, scenario):
-    context.browser_context.close()   # closes the context and every page in it
+    context.browser_context.close()  # closes the context and every page in it
 ```
 
 **Cucumber TypeScript (Playwright):** use a typed `World` class and show `setWorldConstructor(...)` explicitly before the hooks.
@@ -193,14 +193,15 @@ When('I select a domain', async function (this: AppWorld) {
 
 ```python
 # ✅ thin; delegates to PageObject
-@when('the customer confirms the order')
+@when("the customer confirms the order")
 def step_confirm_order(context):
     context.checkout_page.confirm_order()
 
+
 # ❌ business logic in the step
-@when('the customer confirms the order')
+@when("the customer confirms the order")
 def step_confirm_order(context):
-    context.cart.total *= (1 - context.discount / 100)
+    context.cart.total *= 1 - context.discount / 100
     context.order_status = "placed"
 ```
 
@@ -251,6 +252,7 @@ Never use global or module-level variables to share step state — they contamin
 @given('a customer with a "{tier}" membership')
 def step_given_customer(context, tier):
     context.customer = Customer(tier=tier)
+
 
 @then("the discount is {rate:d}%")
 def step_assert_discount(context, rate):
@@ -307,6 +309,7 @@ def step_add_items(context):
     for row in context.table:
         context.cart.add_item(row["sku"], int(row["quantity"]))
 
+
 # ✅ DocString as raw text
 @when("the system receives the following payload")
 def step_receive_payload(context):
@@ -329,6 +332,7 @@ def step_receive_payload(context):
 def before_scenario(context, scenario):
     if "database" in context.tags:
         context.db = create_test_db()
+
 
 def after_scenario(context, scenario):
     if "database" in context.tags:

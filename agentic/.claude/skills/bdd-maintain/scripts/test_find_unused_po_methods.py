@@ -8,6 +8,7 @@ helpers) or from fixtures.ts read as a false-positive "unused". The docstring cl
 fixtures were scanned — they weren't (the sibling find_unused_po_components.py does
 include fixtures.ts correctly).
 """
+
 __test__ = False  # pytest: ignore this helper script
 
 import sys
@@ -26,9 +27,7 @@ def test_method_called_only_from_fixtures_is_not_unused():
         steps_dir.mkdir(parents=True)
 
         (pages_dir / "LoginPage.ts").write_text(
-            "export class LoginPage {\n"
-            "  async loginAsAdmin() { /* ... */ }\n"
-            "}\n",
+            "export class LoginPage {\n  async loginAsAdmin() { /* ... */ }\n}\n",
             encoding="utf-8",
         )
         (steps_dir.parent / "fixtures.ts").write_text(
@@ -56,17 +55,11 @@ def test_method_called_only_from_another_pageobject_is_not_unused():
         steps_dir.mkdir(parents=True)
 
         (pages_dir / "BasePage.ts").write_text(
-            "export class BasePage {\n"
-            "  async waitForReady() { /* ... */ }\n"
-            "}\n",
+            "export class BasePage {\n  async waitForReady() { /* ... */ }\n}\n",
             encoding="utf-8",
         )
         (pages_dir / "DashboardPage.ts").write_text(
-            "export class DashboardPage extends BasePage {\n"
-            "  async open() {\n"
-            "    await this.waitForReady();\n"
-            "  }\n"
-            "}\n",
+            "export class DashboardPage extends BasePage {\n  async open() {\n    await this.waitForReady();\n  }\n}\n",
             encoding="utf-8",
         )
 
@@ -85,9 +78,7 @@ def test_genuinely_unused_method_still_flagged():
         steps_dir.mkdir(parents=True)
 
         (pages_dir / "LoginPage.ts").write_text(
-            "export class LoginPage {\n"
-            "  async neverCalled() { /* ... */ }\n"
-            "}\n",
+            "export class LoginPage {\n  async neverCalled() { /* ... */ }\n}\n",
             encoding="utf-8",
         )
         (steps_dir / "login.steps.ts").write_text(
@@ -114,5 +105,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

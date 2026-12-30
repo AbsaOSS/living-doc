@@ -19,6 +19,7 @@ Why the ecosystem is designed as it is: the [decision archive](docs/_archive/dec
 - [Regenerating the collector snapshots](#regenerating-the-collector-snapshots)
 - [The collector stage over the testbed](#the-collector-stage-over-the-testbed)
 - [The agentic layer](#the-agentic-layer)
+- [Python quality checks](#python-quality-checks)
 - [Target Branches](#target-branches)
 - [Planning ecosystem work](#planning-ecosystem-work)
 - [Releasing the ecosystem](#releasing-the-ecosystem)
@@ -230,6 +231,47 @@ AI-free and runs without them.
 
 A change there has its own conventions, its own test commands and its own PR checklist:
 see [`agentic/CONTRIBUTING.md`](agentic/CONTRIBUTING.md).
+
+## Python quality checks
+
+The repository's own Python (`tests/`, `agentic/scripts/` and the skill scripts under `agentic/.claude/`) is
+checked by Ruff (lint, format, security `S`, complexity `C90`), mypy and pytest with coverage. Dependencies stay
+on pip. The workflow runs the same Make targets, so a clean `make qa` locally means a clean
+`python-quality.yml`:
+
+```shell
+python3 -m venv .venv && . .venv/bin/activate
+make install   # the pinned dev dependencies, requirements-dev.txt
+make qa        # lint, format-check, types, coverage
+```
+
+| Target | What it does |
+| --- | --- |
+| `make lint` | Ruff lint, including the security and complexity rules |
+| `make format` | Apply Ruff fixes (import sorting included) and format the code |
+| `make format-check` | Fail if a file is not formatted |
+| `make security`, `make complexity` | Only the `S` rules, only the `C90` rule |
+| `make types` | mypy over `tests/` and `agentic/scripts/` |
+| `make test`, `make coverage` | The pytest suites without and with coverage; `coverage` fails below 80 % |
+| `make test-integration` | The local integration runner's tests; they take minutes and run in `examples-check.yml` |
+| `make audit` | `pip-audit` over the dev dependencies; not part of `qa` |
+| `make audit-skill-lint` | `pip-audit` over the skill-format validator (Python 3.11 or newer); not part of `qa` |
+
+Where the settings are and why:
+
+- Configuration is in `pyproject.toml`. Line length is 120, owned by `ruff format`, so `E501` is off.
+- Complexity is capped at the current maximum (40), so no function gets worse; lower it as the big checkers
+  are split. Several are well above the usual 10.
+- `S603` and `S607` are off: every subprocess call passes a fixed argument list and starts `git` or `python`
+  by name. `make security` repeats them, because its `--select` overrides the `ignore` in `pyproject.toml`.
+- `make format` and `make format-check` also cover the Python code blocks in Markdown, the skills' examples
+  included. Ruff is pinned, so the result changes only when the pin does.
+- Coverage measures the checkers under `tests/`, not the tests themselves. The skill scripts' tests under
+  `agentic/.claude/skills/**/test_*.py` run as scripts in `agentic-tests.yml` and are not part of the
+  coverage figure. mypy leaves the skill scripts out: several skills ship a script of the same name.
+- The audit is a separate, non-blocking workflow (`python-audit.yml`) on pull requests that change a
+  requirements file or the `Makefile`, and every Monday. An advisory describes a dependency, not the pull
+  request, so it must not turn every open pull request red.
 
 ## Target Branches
 

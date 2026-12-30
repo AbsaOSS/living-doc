@@ -6,6 +6,7 @@ Regression coverage for the bug flagged in PR #9 review: the keyword had to be t
 key's exact prefix, so db_password:, aws_secret_access_key:, admin_token: all slipped
 through; a YAML list item (- password: hunter2) also escaped the ^\\s* anchor.
 """
+
 import json
 import sys
 import tempfile
@@ -19,17 +20,29 @@ def _schema(name: str) -> dict:
 
 
 def _manifest(route: dict) -> dict:
-    base = {"url": "/orders", "title": "Orders", "pageobject_path": "pages/OrdersPage.ts",
-            "feature_id": "FEAT-001", "navigation_context": "log in, open Orders"}
-    return {"generated": "2026-12-17T00:00:00Z", "scan_version": "v1", "test_id_attribute": "data-cy",
-            "routes": [{**base, **route}]}
+    base = {
+        "url": "/orders",
+        "title": "Orders",
+        "pageobject_path": "pages/OrdersPage.ts",
+        "feature_id": "FEAT-001",
+        "navigation_context": "log in, open Orders",
+    }
+    return {
+        "generated": "2026-12-17T00:00:00Z",
+        "scan_version": "v1",
+        "test_id_attribute": "data-cy",
+        "routes": [{**base, **route}],
+    }
 
 
 def _seed(app: dict) -> dict:
-    return {"app": {"name": "App", "base_url": "https://app.example.com", "auth_entry_path": "/home", **app},
-            "credentials_source": ".env", "test_id_attribute": "data-cy",
-            "business_domains": [{"name": "Auth", "route_prefix": "/login", "feature_id": "FEAT-001"}],
-            "user_roles": [{"role": "user", "description": "Test user"}]}
+    return {
+        "app": {"name": "App", "base_url": "https://app.example.com", "auth_entry_path": "/home", **app},
+        "credentials_source": ".env",
+        "test_id_attribute": "data-cy",
+        "business_domains": [{"name": "Auth", "route_prefix": "/login", "feature_id": "FEAT-001"}],
+        "user_roles": [{"role": "user", "description": "Test user"}],
+    }
 
 
 EVIDENCE = {"last_scanned": "2026-12-01T00:00:00Z", "elements": [], "coverage_gaps": []}
@@ -103,8 +116,12 @@ def test_coverage_gap_needs_a_descriptor():
 
 def test_not_scanned_route_needs_no_title_or_pageobject():
     schema = _schema("manifest.schema.json")
-    bare = {"url": "/reports", "scan_status": "not_scanned", "feature_id": "FEAT-UNKNOWN",
-            "navigation_context": "linked from Orders, not visited"}
+    bare = {
+        "url": "/reports",
+        "scan_status": "not_scanned",
+        "feature_id": "FEAT-UNKNOWN",
+        "navigation_context": "linked from Orders, not visited",
+    }
     document = {**_manifest({}), "routes": [bare]}
     assert not _schema_errors(document, schema), "a listed, unscanned route has no title or PageObject yet"
     scanned = {k: v for k, v in _manifest(EVIDENCE)["routes"][0].items() if k not in ("title", "pageobject_path")}
@@ -148,8 +165,11 @@ def test_login_test_ids_name_controls_not_secrets():
 
 def test_seed_login_fields():
     schema = _schema("seed.schema.json")
-    app = {"login_path": "/login", "auth_marker_test_ids": ["user-menu"],
-           "login_test_ids": {"username": "email", "password": "password", "submit": "sign-in"}}
+    app = {
+        "login_path": "/login",
+        "auth_marker_test_ids": ["user-menu"],
+        "login_test_ids": {"username": "email", "password": "password", "submit": "sign-in"},
+    }
     assert not _schema_errors(_seed(app), schema)
     assert _schema_errors(_seed({"login_test_ids": {"username": "email"}}), schema), "password is required"
     assert _schema_errors(_seed({"auth_marker_test_ids": "user-menu"}), schema), "markers are a list"
@@ -175,5 +195,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

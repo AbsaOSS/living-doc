@@ -165,3 +165,4 @@ a search would use: a path, a symbol, a code. A row only points to its issue, wh
 | [living-doc-utilities#260](https://github.com/AbsaOSS/living-doc-utilities/issues/260) | `epic` `security` `ci` | `AVD-PIPELINE-0003` `.github/workflows/agd-update.yml` `.github/workflows/link-check.yml` `.github/workflows/test.yml` | — |
 | [living-doc-utilities#266](https://github.com/AbsaOSS/living-doc-utilities/issues/266) | `epic` `security` `ci` | `AVD-PIPELINE-0006` `.github/workflows/check-pr-requirements.yml` | — |
 | [living-doc-utilities#273](https://github.com/AbsaOSS/living-doc-utilities/issues/273) | `epic` `security` `ci` | `AVD-PIPELINE-0022` `.github/workflows/test.yml` | — |
+| [living-doc-utilities#286](https://github.com/AbsaOSS/living-doc-utilities/issues/286) | `epic` `security` `ci` | `AVD-PIPELINE-0008` | — |

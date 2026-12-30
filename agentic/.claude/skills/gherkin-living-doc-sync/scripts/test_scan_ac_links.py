@@ -7,6 +7,7 @@ Regression coverage for the bug flagged in PR #9 review: without an end anchor,
 malformed tag was accepted under the wrong (truncated) ID instead of being
 flagged as malformed.
 """
+
 __test__ = False  # pytest: ignore this helper script
 
 import sys
@@ -15,7 +16,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "living-doc-shared" / "lib"))
 from ac_tag import match_ac_tag  # noqa: E402 — path must be set up first
-
 from scan_ac_links import main, scan_file  # noqa: E402
 
 
@@ -53,12 +53,7 @@ def test_feat_parent_still_rejected():
 def test_scan_file_flags_truncated_tag_as_malformed():
     """End-to-end: a scenario tagged @AC:US-1-011 must be reported malformed,
     not silently accepted as AC:US-1-01."""
-    content = (
-        "Feature: Example\n"
-        "  @AC:US-1-011\n"
-        "  Scenario: Something\n"
-        "    Given a step\n"
-    )
+    content = "Feature: Example\n  @AC:US-1-011\n  Scenario: Something\n    Given a step\n"
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "features" / "liv_doc_us" / "us-1-example.feature"
         path.parent.mkdir(parents=True)
@@ -106,5 +101,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"✗ Unexpected error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

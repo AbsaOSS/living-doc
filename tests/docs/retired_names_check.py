@@ -54,12 +54,24 @@ THIS_REPOSITORY = "living-doc"
 # and command names the contracts replaced.
 RETIRED_NAMES = (
     # artifacts
-    "doc-issues.json", "work-items.json", "output/doc-issues",
+    "doc-issues.json",
+    "work-items.json",
+    "output/doc-issues",
     # fields
-    "content.user_stories", "items[]", '"items"', "meta.audit", "original_metadata", "descoped_at",
-    "descoped_reason", "future_release", "meta.view", "$schema_version", "contracts_digest",
+    "content.user_stories",
+    "items[]",
+    '"items"',
+    "meta.audit",
+    "original_metadata",
+    "descoped_at",
+    "descoped_reason",
+    "future_release",
+    "meta.view",
+    "$schema_version",
+    "contracts_digest",
     # the toolkit command
-    "normalize-issues", "normalize_issues",
+    "normalize-issues",
+    "normalize_issues",
 )
 # Per repository, the paths it keeps aside on purpose.
 KEPT_ASIDE = {"living-doc-collector-gh": ("doc_issues/",)}
@@ -73,8 +85,8 @@ class CheckError(Exception):
 
 @dataclass(frozen=True)
 class Checkout:
-    path: Path          # the work tree's top level
-    repository: str     # `<owner>/<name>` from `origin`, else the directory name
+    path: Path  # the work tree's top level
+    repository: str  # `<owner>/<name>` from `origin`, else the directory name
 
     @property
     def name(self) -> str:
@@ -84,7 +96,7 @@ class Checkout:
 @dataclass(frozen=True)
 class Hit:
     path: str
-    line: int | None    # None: the name is in the path itself
+    line: int | None  # None: the name is in the path itself
     name: str
 
     def __str__(self) -> str:
@@ -94,14 +106,13 @@ class Hit:
 
 @dataclass(frozen=True)
 class Entry:
-    line: int           # in the allow-list
+    line: int  # in the allow-list
     path: str
     reason: str
 
 
 def _git(path: Path, *args: str) -> str:
-    result = subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True,
-                            encoding="utf-8")
+    result = subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True, encoding="utf-8")
     if result.returncode != 0:
         raise CheckError(f"{path}: git {' '.join(args)}: {result.stderr.strip()}")
     return result.stdout
@@ -119,8 +130,9 @@ def open_checkout(path: Path) -> Checkout:
 
 def skipped(checkout: Checkout, path: str) -> bool:
     parts = path.split("/")
-    return ("tests" in parts[:-1] or parts[-1].startswith("CHANGELOG")
-            or path.startswith(KEPT_ASIDE.get(checkout.name, ())))
+    return (
+        "tests" in parts[:-1] or parts[-1].startswith("CHANGELOG") or path.startswith(KEPT_ASIDE.get(checkout.name, ()))
+    )
 
 
 def hits(checkout: Checkout) -> list[Hit]:
@@ -132,10 +144,10 @@ def hits(checkout: Checkout) -> list[Hit]:
         found += [Hit(path, None, name) for name in RETIRED_NAMES if name in path]
         file = checkout.path / path
         if not file.is_file():
-            continue        # a file deleted from the work tree, or a submodule
+            continue  # a file deleted from the work tree, or a submodule
         data = file.read_bytes()
         if b"\0" in data:
-            continue        # binary
+            continue  # binary
         for number, line in enumerate(data.decode("utf-8", errors="replace").split("\n"), 1):
             found += [Hit(path, number, name) for name in RETIRED_NAMES if name in line]
     return found
@@ -168,16 +180,19 @@ def findings(checkouts: list[Checkout], entries: list[Entry], allow_list: str) -
                 if not entry.reason:
                     out.append(f"{allow_list}:{entry.line}  {entry.path} gives no reason")
                 if entry.path not in used:
-                    out.append(f"{allow_list}:{entry.line}  {entry.path} skips no hit in "
-                               f"{checkout.repository}: remove the entry")
+                    out.append(
+                        f"{allow_list}:{entry.line}  {entry.path} skips no hit in "
+                        f"{checkout.repository}: remove the entry"
+                    )
     return out
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--strict", action="store_true", help="fail (exit 1) on any finding")
-    parser.add_argument("checkouts", nargs="*", type=Path, metavar="CHECKOUT",
-                        help="a git work tree of living-doc or a component")
+    parser.add_argument(
+        "checkouts", nargs="*", type=Path, metavar="CHECKOUT", help="a git work tree of living-doc or a component"
+    )
     parser.add_argument("--allow-list", type=Path, default=ALLOW_LIST, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
@@ -202,8 +217,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"OK: none of the {len(RETIRED_NAMES)} retired names appears.")
         return 0
     level = "error" if args.strict else "warning"
-    print(f"{level}: {len(problems)} finding(s). Remove each retired name, or list its living-doc file "
-          f"in {allow_list_name} with the reason it is not a use.")
+    print(
+        f"{level}: {len(problems)} finding(s). Remove each retired name, or list its living-doc file "
+        f"in {allow_list_name} with the reason it is not a use."
+    )
     return 1 if args.strict else 0
 
 

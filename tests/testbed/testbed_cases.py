@@ -61,6 +61,13 @@ _HEADER_LINE_RE = re.compile(r"^#(?P<indent>[ \t]*)(?P<text>.*?)\r?\n?$")
 _AC_HEADER_RE = re.compile(r"^AC:\S+\s*\(")
 
 
+def _header_line(line: str) -> re.Match[str]:
+    """The parts of a header comment line; every line that starts with ``#`` matches."""
+    match = _HEADER_LINE_RE.match(line)
+    assert match is not None
+    return match
+
+
 def _functionality_files(core: Path) -> Iterator[Path]:
     """Every Functionality .feature file under ``core``, in path order."""
     for path in sorted(core.rglob("*.feature")):
@@ -77,7 +84,7 @@ def _ac_blocks(lines: list[str]) -> Iterator[list[int]]:
     for line in lines:
         if not line.startswith("#"):
             break
-        header.append(_HEADER_LINE_RE.match(line))
+        header.append(_header_line(line))
     index = 0
     while index < len(header):
         match = header[index]
@@ -87,9 +94,9 @@ def _ac_blocks(lines: list[str]) -> Iterator[list[int]]:
         ac_indent = len(match.group("indent"))
         block = []
         while index < len(header):
-            line = header[index]
-            if line.group("text"):
-                if len(line.group("indent")) <= ac_indent:
+            entry = header[index]
+            if entry.group("text"):
+                if len(entry.group("indent")) <= ac_indent:
                     break
                 block.append(index)
             index += 1
@@ -110,18 +117,19 @@ def misindented_ac_line(core: Path) -> Expected:
         with open(path, encoding="utf-8", newline="") as handle:
             lines = handle.readlines()
         for block in _ac_blocks(lines):
-            bullets = [number for number in block if _HEADER_LINE_RE.match(lines[number]).group("text").startswith("- ")]
+            bullets = [number for number in block if _header_line(lines[number]).group("text").startswith("- ")]
             if len(bullets) < 2 or bullets[-1] != block[-1]:
                 continue
-            content_indent = len(_HEADER_LINE_RE.match(lines[bullets[0]]).group("indent"))
+            content_indent = len(_header_line(lines[bullets[0]]).group("indent"))
             last = bullets[-1]
-            if len(_HEADER_LINE_RE.match(lines[last]).group("indent")) != content_indent:
+            if len(_header_line(lines[last]).group("indent")) != content_indent:
                 continue
             lines[last] = "#" + lines[last][2:]
             with open(path, "w", encoding="utf-8", newline="") as handle:
                 handle.writelines(lines)
-            return Expected("MISINDENTED_LINE", last + 1, path,
-                            f"line {last + 1} dedented by one space: {lines[last].rstrip()}")
+            return Expected(
+                "MISINDENTED_LINE", last + 1, path, f"line {last + 1} dedented by one space: {lines[last].rstrip()}"
+            )
     raise LookupError(f"no Functionality file under {core} has a block whose last line is a non-first bullet")
 
 

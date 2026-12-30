@@ -5,6 +5,7 @@ The runner prompt of an eval that runs on a staged Shop project (agentic/scripts
 Such an eval edits the project's PageObject and re-runs a scenario there, so its prompt must allow
 that; the prompt of an eval with no project keeps its blanket "do not fix anything".
 """
+
 import json
 import shutil
 import subprocess
@@ -37,7 +38,9 @@ def _generate(requires: list[str]) -> str:
         )
         subprocess.run(
             [sys.executable, str(evals / GENERATOR.name), str(iteration), str(repo / "baseline")],
-            check=True, capture_output=True, text=True,
+            check=True,
+            capture_output=True,
+            text=True,
         )
         return (run / "prompt.txt").read_text(encoding="utf-8")
 

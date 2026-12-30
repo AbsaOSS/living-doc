@@ -79,8 +79,11 @@ SKIP_TAG = "@skip"
 SKIPPED_SCENARIO = "SKIPPED_SCENARIO"
 VIEWS = ("inner", "release")
 # A toolkit command, the artifact it writes, and that artifact's contract.
-COMMANDS = (("normalize-docs", "generator-ready"), ("coverage-matrix", "coverage-matrix"),
-            ("normalize-tests", "ui-test-catalog"))
+COMMANDS = (
+    ("normalize-docs", "generator-ready"),
+    ("coverage-matrix", "coverage-matrix"),
+    ("normalize-tests", "ui-test-catalog"),
+)
 
 
 def layout(root: Path, runner: bool) -> dict[str, tuple[Path, str]]:
@@ -93,8 +96,11 @@ def layout(root: Path, runner: bool) -> dict[str, tuple[Path, str]]:
             "coverage-matrix": (headers / "coverage-matrix.json", "coverage-matrix"),
             "ui-test-catalog": (root / "tests" / "ui-test-catalog.json", "ui-test-catalog"),
         }
-    return {f"{artifact}.{view}": (root / view / "toolkit" / command / f"{artifact}.json", artifact)
-            for command, artifact in COMMANDS for view in VIEWS}
+    return {
+        f"{artifact}.{view}": (root / view / "toolkit" / command / f"{artifact}.json", artifact)
+        for command, artifact in COMMANDS
+        for view in VIEWS
+    }
 
 
 def _read(name: str, path: Path, contract: str, failures: list[str]):
@@ -111,23 +117,27 @@ def _entities(doc_source) -> list:
 
 def _records(entities: list) -> tuple[list[tuple], list[tuple]]:
     """Each entity's and each criterion's id and state, each list sorted."""
-    return (sorted((entity.entity_id, entity.state) for entity in entities),
-            sorted((ac.id, ac.state) for entity in entities for ac in entity.acceptance_criteria))
+    return (
+        sorted((entity.entity_id, entity.state) for entity in entities),
+        sorted((ac.id, ac.state) for entity in entities for ac in entity.acceptance_criteria),
+    )
 
 
 def check_views(inner, release, doc_source, failures: list[str]) -> int:
     """Asserts both views against `doc-source`; returns how many records the release view drops."""
     entities = _entities(doc_source)
     if _records(inner.content.entities) != _records(entities):
-        failures.append(f"generator-ready.inner: holds {_records(inner.content.entities)}, "
-                        f"doc-source holds {_records(entities)}")
+        failures.append(
+            f"generator-ready.inner: holds {_records(inner.content.entities)}, doc-source holds {_records(entities)}"
+        )
 
     kept_entities, kept_acs = _records([entity for entity in entities if entity.state not in RELEASE_DROPS])
     expected = (kept_entities, [(ac_id, state) for ac_id, state in kept_acs if state not in RELEASE_DROPS])
     got = _records(release.content.entities)
     if got != expected:
-        failures.append(f"generator-ready.release: holds {got}, expected the records not in {RELEASE_DROPS}: "
-                        f"{expected}")
+        failures.append(
+            f"generator-ready.release: holds {got}, expected the records not in {RELEASE_DROPS}: {expected}"
+        )
     selection = release.document.selection_summary
     return selection.excluded_entities + selection.excluded_acceptance_criteria
 
@@ -144,8 +154,9 @@ def _verdict(declared: list[str], linked: set) -> tuple[str, dict[str, str]]:
 
 
 def _counted(doc_source) -> dict:
-    return {ac.id: ac for entity in _entities(doc_source) for ac in entity.acceptance_criteria
-            if ac.state in COUNTED_STATES}
+    return {
+        ac.id: ac for entity in _entities(doc_source) for ac in entity.acceptance_criteria if ac.state in COUNTED_STATES
+    }
 
 
 def skipped_only(doc_source, ui_tests) -> list[str]:
@@ -185,13 +196,16 @@ def expected_warnings(doc_source, ui_tests) -> Counter:
     links that the matrix gives no row, by the criterion's state in `doc-source`, and otherwise one per scenario tagged
     `@skip` and each counted criterion it links, as the toolkit decides them in that order. The matrix reads the
     criteria of the User Stories and Functionalities only, as this does."""
-    states = {ac.id: ac.state for entity in [*doc_source.user_stories, *doc_source.functionalities]
-              for ac in entity.acceptance_criteria}
+    states = {
+        ac.id: ac.state
+        for entity in [*doc_source.user_stories, *doc_source.functionalities]
+        for ac in entity.acceptance_criteria
+    }
     expected = set()
     for scenario in ui_tests.scenarios:
         for link in scenario.acceptance_criteria:
             state = states.get(link.id)
-            code = UNCOUNTED_LINK_WARNINGS.get(state)
+            code = UNCOUNTED_LINK_WARNINGS.get(state) if state is not None else None
             if code is None and state in COUNTED_STATES and SKIP_TAG in scenario.tags:
                 code = SKIPPED_SCENARIO
             if code is not None:
@@ -207,17 +221,25 @@ def check_matrix_warnings(name: str, matrix, expected: Counter, failures: list[s
         if got[key] == expected[key]:
             continue
         if expected[key]:
-            reason = (f"the scenario is tagged {SKIP_TAG}" if code == SKIPPED_SCENARIO
-                      else "the scenario links a criterion the matrix does not count")
-            failures.append(f"{name}: {code} for AC:{ac_id} ({context}) reported {got[key]} time(s), expected once: "
-                            f"{reason}")
+            reason = (
+                f"the scenario is tagged {SKIP_TAG}"
+                if code == SKIPPED_SCENARIO
+                else "the scenario links a criterion the matrix does not count"
+            )
+            failures.append(
+                f"{name}: {code} for AC:{ac_id} ({context}) reported {got[key]} time(s), expected once: {reason}"
+            )
         elif code in UNCOUNTED_LINK_WARNINGS.values():
-            failures.append(f"{name}: {code} for AC:{ac_id} ({context}), which no link in ui-tests to a criterion in "
-                            f"that state warrants")
+            failures.append(
+                f"{name}: {code} for AC:{ac_id} ({context}), which no link in ui-tests to a criterion in "
+                f"that state warrants"
+            )
         else:
-            failures.extend(f"{name}: warning {warning.code} entity={warning.entity_id or '-'}: {warning.message}"
-                            for warning in matrix.warnings
-                            if (warning.code, warning.ac_id, warning.context) == key)
+            failures.extend(
+                f"{name}: warning {warning.code} entity={warning.entity_id or '-'}: {warning.message}"
+                for warning in matrix.warnings
+                if (warning.code, warning.ac_id, warning.context) == key
+            )
 
 
 USAGE = "usage: check_testbed_toolkit_stage.py [--runner] <output-root> <doc-source.json> <ui-tests.json>"
@@ -233,8 +255,9 @@ def main(argv: list[str]) -> int:
     failures: list[str] = []
     doc_source = _read("doc-source", Path(argv[1]), "doc-source", failures)
     ui_tests = _read("ui-tests", Path(argv[2]), "ui-tests", failures)
-    results = {name: _read(name, path, contract, failures)
-               for name, (path, contract) in layout(Path(argv[0]), runner).items()}
+    results = {
+        name: _read(name, path, contract, failures) for name, (path, contract) in layout(Path(argv[0]), runner).items()
+    }
 
     expected = expected_warnings(doc_source, ui_tests) if doc_source is not None and ui_tests is not None else Counter()
     for name, result in results.items():
@@ -243,8 +266,10 @@ def main(argv: list[str]) -> int:
             if name.startswith("coverage-matrix"):
                 check_matrix_warnings(name, result, expected, failures)
             else:
-                failures.extend(f"{name}: warning {warning.code} entity={warning.entity_id or '-'}: {warning.message}"
-                                for warning in result.warnings)
+                failures.extend(
+                    f"{name}: warning {warning.code} entity={warning.entity_id or '-'}: {warning.message}"
+                    for warning in result.warnings
+                )
 
     dropped = 0
     inner, release = results["generator-ready.inner"], results["generator-ready.release"]
@@ -259,10 +284,14 @@ def main(argv: list[str]) -> int:
 
     only_skipped = skipped_only(doc_source, ui_tests) if doc_source is not None and ui_tests is not None else []
     # A floor, not core's counts, which are read at run time: both sides empty would pass every comparison above.
-    floors = [(f"partially_covered criterion in {name}", counter["partially_covered"])
-              for name, counter in statuses.items()]
-    for construct, count in (*floors, ("record the release view drops", dropped),
-                             ("criterion whose only scenarios are skipped", len(only_skipped))):
+    floors = [
+        (f"partially_covered criterion in {name}", counter["partially_covered"]) for name, counter in statuses.items()
+    ]
+    for construct, count in (
+        *floors,
+        ("record the release view drops", dropped),
+        ("criterion whose only scenarios are skipped", len(only_skipped)),
+    ):
         if count == 0:
             failures.append(f"nothing to assert: the artifacts have no {construct}")
 
@@ -273,15 +302,21 @@ def main(argv: list[str]) -> int:
         return 1
 
     for name, counter in statuses.items():
-        print(f"  OK: {name}: {sum(counter.values())} counted criteria, each verdict equal to what doc-source and "
-              f"ui-tests give: {counter['covered']} covered, {counter['partially_covered']} partially covered, "
-              f"{counter['not_covered']} not covered")
-    print(f"      the inner view holds every record of doc-source; the release view drops {dropped}, "
-          f"none left in {RELEASE_DROPS}")
+        print(
+            f"  OK: {name}: {sum(counter.values())} counted criteria, each verdict equal to what doc-source and "
+            f"ui-tests give: {counter['covered']} covered, {counter['partially_covered']} partially covered, "
+            f"{counter['not_covered']} not covered"
+        )
+    print(
+        f"      the inner view holds every record of doc-source; the release view drops {dropped}, "
+        f"none left in {RELEASE_DROPS}"
+    )
     print(f"      skipped: {', '.join(only_skipped)}, whose only scenarios are tagged {SKIP_TAG}, covered by none")
-    print(f"      warnings: {len(expected)} in each matrix, one per scenario and criterion it links that is in "
-          f"{tuple(UNCOUNTED_LINK_WARNINGS)}, or counted and linked by a scenario tagged {SKIP_TAG}, and none "
-          "elsewhere:")
+    print(
+        f"      warnings: {len(expected)} in each matrix, one per scenario and criterion it links that is in "
+        f"{tuple(UNCOUNTED_LINK_WARNINGS)}, or counted and linked by a scenario tagged {SKIP_TAG}, and none "
+        "elsewhere:"
+    )
     for code, ac_id, context in sorted(expected):
         print(f"        {code} for AC:{ac_id} ({context})")
     return 0

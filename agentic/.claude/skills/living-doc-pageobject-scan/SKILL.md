@@ -209,17 +209,22 @@ export class CheckoutPage {
 # get_by_test_id() reads the attribute set once with
 # playwright.selectors.set_test_id_attribute(<profile test_id_attribute>)
 class CheckoutPage:
-    ROUTE = '/checkout'
+    ROUTE = "/checkout"
 
-    def __init__(self, page, base_url=''):
+    def __init__(self, page, base_url=""):
         self.page = page
-        self.confirm_button = page.get_by_test_id('confirm-order-btn')
-        self.promo_input    = page.get_by_test_id('promo-code-input')
-        self.error_banner   = page.get_by_test_id('error-banner')
+        self.confirm_button = page.get_by_test_id("confirm-order-btn")
+        self.promo_input = page.get_by_test_id("promo-code-input")
+        self.error_banner = page.get_by_test_id("error-banner")
 
-    def confirm_order(self): self.confirm_button.click()
-    def enter_promo_code(self, code): self.promo_input.fill(code)
-    def assert_error_visible(self, msg): expect(self.error_banner).to_contain_text(msg)
+    def confirm_order(self):
+        self.confirm_button.click()
+
+    def enter_promo_code(self, code):
+        self.promo_input.fill(code)
+
+    def assert_error_visible(self, msg):
+        expect(self.error_banner).to_contain_text(msg)
 ```
 
 Choose each locator by the constitution's ladder (C-01): `getByTestId` where the attribute exists, otherwise the best remaining rung (`getByRole` with name, then label/placeholder, then text) marked `@pending` (C-04). Flag fragile selectors with `# FRAGILE`, recommend adding the profile `test_id_attribute` (for example `data-cy='<descriptive-name>'`), and keep the current selector so authoring is not blocked.
